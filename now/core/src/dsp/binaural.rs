@@ -42,8 +42,7 @@ fn sphere(ka: f64, ct: f64) -> C {
     }
     // Wronskian leaves a factor of -i / (ka)^2
     let s = mul(sum, (0.0, -1.0));
-    // Conjugate: the series is written for the opposite time convention
-    (s.0 / (ka * ka), -s.1 / (ka * ka))
+    (s.0 / (ka * ka), s.1 / (ka * ka))
 }
 
 /// Outer ear: a notch that climbs with height, and shade from behind.
@@ -133,8 +132,9 @@ mod tests {
     use super::*;
     fn lowpassed_delay(a: &[f32], b: &[f32]) -> f32 { // interaural delay by cross-correlation of the low band
         let lp = |x: &[f32]| { let (mut z, mut y) = (0.0, 0.0); x.iter().map(|v| { z += 0.12 * (v - z); y += 0.12 * (z - y); y }).collect::<Vec<f32>>() };
-        let (a, b) = (lp(a), lp(b));
-        (-60i32..=60).map(|d| (d, (60..300).map(|i| a[i] * b[(i as i32 + d) as usize]).sum::<f32>())).max_by(|x, y| x.1.total_cmp(&y.1)).unwrap().0 as f32
+        let pad = |x: &[f32]| { let mut v = vec![0.0; 80]; v.extend(x); v.resize(x.len() + 160, 0.0); lp(&v) };
+        let (a, b) = (pad(a), pad(b));
+        (-60i32..=60).map(|d| (d, (70..450).map(|i| a[i] * b[(i as i32 + d) as usize]).sum::<f32>())).max_by(|x, y| x.1.total_cmp(&y.1)).unwrap().0 as f32
     }
     fn en(x: &[f32]) -> f32 { 10.0 * x.iter().map(|v| v * v).sum::<f32>().log10() }
     #[test]
