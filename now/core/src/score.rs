@@ -110,30 +110,46 @@ pub fn theme(s: &Sense) -> Vec<Tone> {
         let set = [even, uneven, morae][k];
         r.pick(set).to_vec()
     };
-    let leap = 0.10 + 0.14 * s.tone;
+    let leap = 0.16 + 0.16 * s.tone;
+    // A figure short enough to remember, with one leap or turn to know it by
+    let rhythm = loop { let c = cell_for(&mut head); if c.len() >= 3 { break c; } };
+    let first: i32 = [0, 2, 4][head.int(3)];
+    let mut dirn = if first == 4 || head.chance(0.4) { -1 } else { 1 };
+    let mark = 1 + head.int(rhythm.len() - 1);
+    let mut figure = vec![first];
+    for k in 1..rhythm.len() {
+        let j = if k == mark { if head.chance(0.35 + leap) { 3 + head.int(2) as i32 } else { 2 } } else { 1 };
+        let q = figure[k - 1] + dirn * j;
+        if !(-3..=7).contains(&q) { dirn = -dirn; }
+        figure.push(figure[k - 1] + dirn * j);
+        if k == mark || head.chance(0.3) { dirn = -dirn; }
+    }
+    let span: f32 = rhythm.iter().sum::<f32>();
+    let gap = (span + 0.5).ceil().max(3.0);
+    let up = if head.chance(0.35) { 0.5 } else { 0.0 };
     let mut out: Vec<Tone> = vec![];
-    let mut at = if head.chance(0.35) { 0.5 } else { 0.0 };
-    let mut step: i32 = [0, 2, 4][head.int(3)];
-    let mut dirn = if step == 4 || head.chance(0.4) { -1 } else { 1 };
-    let mut last_leap = 0;
-    for (k, r) in [&mut head, &mut mid, &mut tail].into_iter().enumerate() {
-        for len in cell_for(r) {
-            out.push(Tone { at, len, step });
-            at += len;
-            if last_leap != 0 { dirn = -last_leap; } else if r.chance(0.34) { dirn = -dirn; }
-            if step >= 5 { dirn = -1; } else if step <= -2 { dirn = 1; }
-            let j = if last_leap == 0 && r.chance(leap) { 3 + r.int(2) as i32 } else if r.chance(0.26) { 2 } else { 1 };
-            last_leap = if j >= 3 { dirn } else { 0 };
-            step = (step + dirn * j).clamp(-3, 7);
+    let mut lay = |start: f32, steps: &[i32], last: Option<f32>| {
+        let mut at = start + up;
+        for (k, (len, st)) in rhythm.iter().zip(steps).enumerate() {
+            let len = if k + 1 == steps.len() { last.unwrap_or(*len) } else { *len };
+            out.push(Tone { at, len, step: *st }); at += len;
         }
-        if k < 2 && r.chance(0.3) { at += 0.5; }
-    }
-    // Come to rest on a stable degree
-    if let Some(l) = out.last_mut() {
-        l.len = 2.5;
-        l.step = *[-3, 0, 2, 4, 7].iter().min_by_key(|x| (**x - l.step).abs()).unwrap();
-    }
-    if out.len() > 1 { let n = out.len(); if out[n - 2].step == out[n - 1].step { out[n - 2].step += 1; } }
+    };
+    // Said, said again from another step, then said once more and brought home
+    lay(0.0, &figure, None);
+    let mean = figure.iter().sum::<i32>() as f32 / figure.len() as f32;
+    let shift = [1, 2, 3][mid.weighted(&[1.4, 1.0, 0.5])] * if mean > 2.5 || (mean > 1.0 && mid.chance(0.45)) { -1 } else { 1 };
+    let mut again: Vec<i32> = figure.iter().map(|x| x + shift).collect();
+    if mid.chance(0.5) { let n = again.len(); again[n - 1] = again[n - 2] - (again[n - 1] - again[n - 2]).signum(); }
+    lay(gap, &again, Some(1.0f32.max(*rhythm.last().unwrap())));
+    let mut home = figure.clone();
+    let n = home.len();
+    if n > 3 { home[n - 2] = home[n - 3] + if tail.chance(0.5) { 1 } else { -1 }; }
+    let near = home[n - 2];
+    let mut rests: Vec<i32> = [-3, 0, 2, 4, 7].into_iter().filter(|x| *x != near && (x - near).abs() <= 3).collect();
+    if rests.is_empty() { rests.push(near - 1); }
+    home[n - 1] = *tail.pick(&rests);
+    lay(gap * 2.0, &home, Some(2.5));
     out
 }
 
@@ -169,9 +185,9 @@ pub fn realise(tones: &[Tone], start: f32, stretch: f32, anchor: f32, lo: i32, h
             let (mut best, mut bi) = (f32::MAX, 0);
             for (i, (q, _)) in layers[k - 1].iter().enumerate() {
                 let iv = m - q;
-                let mut t = (iv as f32 - wanted as f32 * 1.71).abs() * 0.45;
+                let mut t = (iv as f32 - wanted as f32 * 1.71).abs() * 0.75;
                 if wanted != 0 && iv == 0 { t += 3.5; }
-                if wanted != 0 && iv.signum() != wanted.signum() { t += 2.6; }
+                if wanted != 0 && iv.signum() != wanted.signum() { t += 4.5; }
                 if iv.abs() == 6 || iv.abs() == 11 || iv.abs() > 12 { t += 3.0; }
                 let v = score[k - 1][i] + t;
                 if v < best { best = v; bi = i; }
@@ -331,6 +347,10 @@ impl Composer {
         let pulse = note(Role::Pulse, struck(&mut r, None));
         let counter = note(Role::Counter, struck(&mut r, Some(pulse)));
         let lead = if r.chance(0.42) { choose(&mut r, None, false, &[(Breath, 1.2, &[(D::Open, s.open), (D::Wind, s.wind)]), (Strings, 0.8, &[]), (BowedGlass, 0.0, &[(D::Cold, cold * 1.2)]), (Choir, 0.0, &[(D::People, 0.3 * s.human)])]) } else { struck(&mut r, Some(pulse)) };
+        // Each place has a usual voice for its tune, so it can be recognised from one hour to the next.
+        let voice_of_place = *Rng::at(place, 83, 0).pick(&[Felt, Harp, Steel, Vibes, Breath, Tine, Kalimba, Strings]);
+        let usual = Rng::at(place, 84, idx).chance(0.6);
+        let lead = if usual && voice_of_place != pulse { (voice_of_place, D::Chance) } else { lead };
         let lead = note(Role::Lead, lead);
         let answer = note(Role::Answer, struck(&mut r, Some(lead)));
         let ground = note(Role::Ground, held(&mut r, Some(bed)));
@@ -360,7 +380,7 @@ impl Composer {
                 recast(&mut parts, Role::Bed, mk(*nr.pick(&[Tine, Felt, Vibes]), 0.0, 0.0, 0.9));
                 recast(&mut parts, Role::Bass, mk(Upright, 0.24, 0.0, 0.95));
                 recast(&mut parts, Role::Beat, mk(Skin, 0.32, 0.0, 0.55));
-                recast(&mut parts, Role::Lead, mk(*nr.pick(&[Breath, Vibes, Felt, Steel]), 0.3, -side * 0.3, 1.0));
+                recast(&mut parts, Role::Lead, mk(if usual { voice_of_place } else { *nr.pick(&[Breath, Vibes, Felt, Steel]) }, 0.3, -side * 0.3, 1.0));
             }
             Night::Tide => {
                 recast(&mut parts, Role::Pulse, mk(*nr.pick(&[Harp, Felt, Steel]), 0.0, side * 0.6, 0.95));
@@ -370,12 +390,12 @@ impl Composer {
                 let a = *nr.pick(&[Marimba, Kalimba]);
                 recast(&mut parts, Role::Pulse, mk(a, 0.0, side * 0.9, 0.9));
                 recast(&mut parts, Role::Counter, mk(if a == Marimba { Kalimba } else { Marimba }, 0.28, -side * 1.0, 0.75));
-                recast(&mut parts, Role::Lead, mk(*nr.pick(&[Breath, Choir, Harp]), 0.34, -side * 0.3, 1.0));
+                recast(&mut parts, Role::Lead, mk(if usual { voice_of_place } else { *nr.pick(&[Breath, Choir, Harp]) }, 0.34, -side * 0.3, 1.0));
                 parts[Role::Beat as usize] = None;
             }
             Night::Open => {
                 parts[Role::Pulse as usize] = None; parts[Role::Counter as usize] = None; parts[Role::Beat as usize] = None;
-                recast(&mut parts, Role::Lead, mk(*nr.pick(&[Breath, Steel, Bowl, Strings]), 0.0, -side * 0.35, 1.1));
+                recast(&mut parts, Role::Lead, mk(if usual { voice_of_place } else { *nr.pick(&[Breath, Steel, Bowl, Strings]) }, 0.0, -side * 0.35, 1.1));
                 recast(&mut parts, Role::Answer, mk(*nr.pick(&[Steel, Harp, Kalimba]), 0.2, side * 1.2, 0.85));
             }
             Night::Frost => {
@@ -386,7 +406,7 @@ impl Composer {
             }
             Night::Vigil => {
                 recast(&mut parts, Role::Bed, mk(*nr.pick(&[Felt, Harp, Choir]), 0.0, 0.0, 1.0));
-                recast(&mut parts, Role::Lead, mk(*nr.pick(&[Strings, Choir, Felt]), 0.26, -side * 0.3, 1.0));
+                recast(&mut parts, Role::Lead, mk(if usual { voice_of_place } else { *nr.pick(&[Strings, Choir, Felt]) }, 0.26, -side * 0.3, 1.0));
                 parts[Role::Pulse as usize] = None; parts[Role::Beat as usize] = None;
             }
             Night::Not => {}
@@ -599,11 +619,11 @@ impl Composer {
             };
             if let Some((part, g)) = on(Role::Lead, &mut r) {
                 // A repeating plan of statements and silences, so the ear learns to expect the tune
-                let plan: [[Option<usize>; 2]; 4] = [[Some(0), Some(1)], [Some(0), None], [Some(2), Some(1)], [None, Some(3)]];
+                let plan: [[Option<usize>; 2]; 4] = [[Some(0), None], [Some(3), Some(0)], [Some(2), None], [Some(0), Some(1)]];
                 let span = (part.hi - part.lo) as f32;
                 for (slot, v) in plan[(p + (c.seed % 4) as usize) % 4].iter().enumerate() {
                     let Some(v) = v else { continue };
-                    if !r.chance(0.55 + 0.5 * x) { continue; }
+                    if !r.chance(if *v == 0 { 0.85 + 0.3 * x } else { 0.5 + 0.4 * x }) { continue; }
                     let v = c.variants[*v];
                     let th = shape_theme(&c.theme, v);
                     let end = th.last().map_or(0.0, |l| l.at) * v.stretch;
@@ -743,6 +763,21 @@ mod night_tests {
     const DESERT: &[(&str, f64)] = &[("lat", 23.0), ("lon", 10.0), ("temp_month", 13.0), ("temp_year", 23.0), ("rain_year", 20.0), ("rain_month", 1.0), ("pop_density", 0.1), ("coast_km", 1100.0)];
     const FROZEN: &[(&str, f64)] = &[("lat", 62.0), ("lon", 129.7), ("temp_month", -38.0), ("temp_year", -9.0), ("rain_year", 240.0), ("rain_month", 10.0), ("pop_density", 20.0), ("coast_km", 700.0)];
     const MIDNIGHT: f64 = 1798329600.0;
+    #[test]
+    fn tunes_repeat_and_differ() {
+        let tune = |lat: f64, lon: f64| { let mut w = World::default(); w.lat = lat; w.lon = lon; theme(&Sense::new(&w, MIDNIGHT)) };
+        let mut seen = std::collections::HashSet::new();
+        for i in 0..200 {
+            let t = tune(-60.0 + (i % 20) as f64 * 6.1, -170.0 + (i / 20) as f64 * 33.7);
+            let n = t.len() / 3;
+            assert!(t.len() % 3 == 0 && n >= 3, "{t:?}");
+            for k in 0..n - 1 { assert_eq!(t[k].len, t[k + n].len); assert_eq!(t[k].len, t[k + 2 * n].len); }
+            assert!(t.iter().all(|x| (-7..=11).contains(&x.step)), "{t:?}");
+            assert!(t.windows(2).all(|w| w[1].at >= w[0].at + w[0].len - 0.01), "{t:?}");
+            seen.insert(t.iter().map(|x| format!("{}:{} ", x.step, x.len)).collect::<String>());
+        }
+        assert!(seen.len() > 185, "{}", seen.len());
+    }
     #[test]
     fn day_has_no_kind_of_night() { assert_eq!(chapter(DESERT, MIDNIGHT + 11.5 * 3600.0).ch.night, Night::Not); }
     #[test]
