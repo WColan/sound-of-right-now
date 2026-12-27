@@ -1,0 +1,129 @@
+//! What riding adds to the music: drums and bass that build, the tune under your board, and the
+//! sound of snow and air. Everything is played by Sound of Now's own instruments, in its own room.
+use crate::math::ease;
+use now_core::dsp::ambi::{encode_wide, CH};
+use now_core::dsp::instruments::Inst;
+use now_core::dsp::{hz, Noise, OnePole, Svf, BLOCK};
+use now_core::engine::Engine;
+use now_core::rng::Rng;
+use now_core::score::{Ev, Role, CHAPTER};
+
+/// Told to the sound about thirty times a second
+#[derive(Clone, Copy, Default, Debug)]
+#[repr(C)]
+pub struct Ride { /// 0 still, 1 very fast
+    pub speed: f32, /// How much of the band to bring in, 0..1
+    pub flow: f32, pub air: f32, pub slip: f32, pub rail: f32, pub boost: f32, pub down: f32, /// 0 snow, 1 bare ground
+    pub ground: f32, pub lean: f32, pub on: f32 }
+
+struct Soon { wait: usize, ev: Ev }
+pub struct Drive {
+    sr: f32, pub want: Ride, is: Ride, band: f32, step: i64, soon: Vec<Soon>, r: Rng, hp: [Svf; 2], lp: [Svf; 2], cut: f32, close: f32,
+    nz: [Noise; 3], wind: [Svf; 2], edge: [Svf; 2], ring: Svf, thump: (f32, f32), hiss: OnePole, enc: [[f32; CH]; 4], tone: f32,
+}
+
+fn ev(role: Role, inst: Inst, midi: f32, vel: f32, dur: f32, az: f32, el: f32, gain: f32, verb: f32) -> Ev { Ev { t: 0.0, role, inst, midi, vel, dur, atk: 0.02, rel: 0.25, bright: 0.6, glide: 0.0, az, el, size: 0.15, gain, verb, echo: 0.0, players: 1 } }
+
+impl Drive {
+    pub fn new(sr: f32) -> Drive {
+        Drive { sr, want: Ride::default(), is: Ride::default(), band: 0.0, step: i64::MIN, soon: vec![], r: Rng::new(11), hp: [Svf::default(); 2], lp: [Svf::default(); 2], cut: 14.0, close: 19000.0, nz: [Noise::new(77), Noise::new(1234567), Noise::new(991)],
+            wind: [Svf::default(); 2], edge: [Svf::default(); 2], ring: Svf::default(), thump: (0.0, 0.0), hiss: OnePole::default(), enc: [encode_wide(1.1, 0.1, 0.4), encode_wide(-1.1, 0.1, 0.4), encode_wide(0.0, -0.5, 0.3), encode_wide(0.0, -0.3, 0.6)], tone: 0.0 }
+    }
+    fn later(&mut self, secs: f32, ev: Ev) { if self.soon.len() < 96 { self.soon.push(Soon { wait: (secs.max(0.0) * self.sr) as usize, ev }); } }
+    /// Seconds from now to the next sixteenth, or none if one has only just gone by
+    fn snap(&self, e: &Engine) -> f32 { let c = &e.comp.ch; let st = c.beat / c.sub as f64; let into = e.now - c.idx as f64 * CHAPTER; let f = (into / st).fract(); if f < 0.3 { 0.0 } else { ((1.0 - f) * st) as f32 } }
+
+    /// Something happened. 0 note (which, streak, side) 1 jump 2 landing (how hard, clean, on the beat) 3 trick (points, chain, on the beat) 4 crash 5 rail 6 near miss 7 finish 8 count 9 whole phrase 10 boost
+    pub fn event(&mut self, e: &Engine, kind: i32, a: f32, b: f32, c: f32) {
+        let ch = &e.comp.ch; let (now, _, _) = e.harmony(); let beat = ch.beat as f32; let voice = ch.parts[Role::Lead as usize].as_ref().map_or(Inst::Glass, |p| p.inst);
+        let bell = match voice { Inst::Felt | Inst::Steel | Inst::Harp => Inst::Vibes, Inst::Vibes | Inst::Glass | Inst::Bowl => Inst::Harp, _ => Inst::Kalimba };
+        match kind {
+            0 => {
+                let th = &ch.theme; if th.is_empty() { return; } let t = th[(a.max(0.0) as usize) % th.len()]; let mean = th.iter().map(|t| t.step as f32).sum::<f32>() / th.len() as f32;
+                let aim = 74.0 + (t.step as f32 - mean) * 12.0 / 7.0; let long = t.len >= 1.0;
+                let m = now.scale_ladder(60, 91).into_iter().min_by(|p, q| { let k = |m: i32| (m as f32 - aim).abs() + if now.has(m) { 0.0 } else if long { 2.6 } else { 0.7 }; k(*p).total_cmp(&k(*q)) }).unwrap_or(74);
+                let w = self.snap(e); let v = 0.62 + 0.03 * b.min(10.0); let f = now.tune(m, 0.5);
+                let mut n = ev(Role::Lead, bell, f, v, 1.6, -c * 0.5, 0.15, 0.62, 0.32); n.echo = 0.22; n.bright = 0.7; self.later(w, n);
+                if b >= 6.0 { let h = now.nearest(m as f32 - 4.5) as f32; self.later(w, ev(Role::Lead, bell, h, v * 0.8, 1.4, -c * 0.5 + 0.4, 0.2, 0.40, 0.4)); }
+                if b >= 14.0 { let mut o = ev(Role::Lead, Inst::Glass, f + 12.0, 0.5, 1.8, -c * 0.5 - 0.4, 0.5, 0.34, 0.55); o.echo = 0.3; self.later(w, o); }
+            }
+            1 => { let up = now.ladder(60, 84); for (k, m) in up.iter().rev().take(2).rev().enumerate() { self.later(k as f32 * beat / 8.0, ev(Role::Answer, Inst::Tine, *m as f32, 0.35 + 0.2 * a, 0.8, 0.3 - 0.6 * k as f32, 0.4, 0.3, 0.6)); } }
+            2 => { self.thump = (0.0, 0.25 + 0.75 * a); if a > 0.22 { self.later(0.0, ev(Role::Beat, Inst::Kick, 30.0, 0.6 + 0.4 * a, 0.5, 0.0, -0.2, 0.85, 0.12)); } if c > 0.5 { self.later(0.0, ev(Role::Beat, Inst::Wood, 84.0, 0.7, 0.2, 0.5, 0.2, 0.4, 0.4)); } }
+            3 => {
+                // A run up the chord, longer for a better trick
+                let size = (a / 700.0).clamp(1.0, 6.0) as usize + 1; let up = now.ladder(62 + (b as i32).min(5) * 2, 100); let w = self.snap(e); let gap = beat / if ch.sub == 3 { 6.0 } else { 8.0 };
+                for (k, m) in up.iter().take(size + 1).enumerate() { let mut n = ev(Role::Lead, if k % 2 == 0 { bell } else { Inst::Glass }, *m as f32, 0.5 + 0.06 * k as f32, 1.2, 0.7 - 1.4 * k as f32 / size as f32, 0.3 + 0.08 * k as f32, 0.46, 0.5); n.echo = 0.25; self.later(w + k as f32 * gap, n); }
+                if c > 0.5 { let root = now.root_in(48) as f32; self.later(w, ev(Role::Bed, Inst::Bowl, root + 12.0, 0.6, 3.0, 0.0, 0.6, 0.5, 0.7)); }
+            }
+            4 => { self.thump = (0.0, 1.3); self.close = 700.0; self.band = 0.0; for k in 0..3 { self.later(0.09 * k as f32 * (k as f32 + 1.0), ev(Role::Beat, Inst::Skin, 40.0 - k as f32 * 3.0, 0.8 - 0.2 * k as f32, 0.6, 0.4 - 0.4 * k as f32, 0.0, 0.7, 0.4)); } }
+            5 => { let m = now.root_in(72) as f32; self.later(0.0, ev(Role::Beat, if a > 0.5 { Inst::Wood } else { Inst::Tine }, m, 0.8, 0.5, 0.0, -0.2, 0.55, 0.35)); }
+            6 => { let m = now.root_in(84) as f32 + 7.0; self.later(0.0, ev(Role::Sky, Inst::Glass, m, 0.4, 0.8, b * 1.4, 0.1, 0.35, 0.6)); }
+            7 => { let up = now.ladder(48, 96); for (k, m) in up.iter().step_by(2).take(9).enumerate() { let mut n = ev(Role::Lead, [bell, Inst::Glass, Inst::Harp][k % 3], *m as f32, 0.7, 3.0, 1.0 - 0.25 * k as f32, 0.1 * k as f32, 0.5, 0.6); n.echo = 0.3; self.later(k as f32 * beat / 6.0, n); } self.later(0.0, ev(Role::Bed, Inst::Bowl, now.root_in(48) as f32, 0.8, 5.0, 0.0, 0.7, 0.7, 0.8)); }
+            8 => { let m = now.root_in(if a > 0.5 { 84 } else { 72 }) as f32; let w = self.snap(e); self.later(w, ev(Role::Beat, Inst::Tine, m, 0.8, 0.5, 0.0, 0.1, 0.7, 0.3)); self.later(w, ev(Role::Beat, Inst::Kick, 30.0, 0.7, 0.4, 0.0, 0.0, 0.7, 0.1)); }
+            9 => { let up = now.ladder(72, 100); let w = self.snap(e); for (k, m) in up.iter().take(5).enumerate() { self.later(w + k as f32 * beat / 8.0, ev(Role::Sky, Inst::Glass, *m as f32, 0.55, 2.0, 1.2 - 0.6 * k as f32, 0.7, 0.42, 0.7)); } }
+            10 => { let m = now.root_in(36) as f32; self.later(0.0, ev(Role::Bass, Inst::Sub, m, 0.8, 1.2, 0.0, -0.2, 0.6, 0.1)); }
+            _ => {}
+        }
+    }
+
+    /// One sixteenth of the band
+    fn sixteenth(&mut self, e: &Engine, k: i64, w: f32) {
+        let c = &e.comp.ch; let sub = c.sub as i64; let b = self.band; let pos = k.rem_euclid(sub * c.beats as i64); let (on, beat) = (pos % sub, pos / sub); let half = if sub == 4 { 2 } else { -1 };
+        let (now, _, _) = e.harmony(); let st = (c.beat / c.sub as f64) as f32; let w = w + if sub == 4 && on % 2 == 1 { c.swing * st * 2.0 } else { 0.0 }; let j = 0.88 + 0.2 * self.r.f(); let tuned = 26.0 + (c.key + 10).rem_euclid(12) as f32;
+        let gain = 1.2 * (b * 1.6).min(1.0); let mut out: Vec<(f32, Ev)> = vec![]; let mut hit = |inst, midi, vel: f32, az, g: f32, verb| out.push((w, ev(Role::Beat, inst, midi, vel * j, 0.4, az, 0.0, g * gain, verb)));
+        let wild = b > 0.72;
+        // Kick: on the strong beats, then every beat, then twice as often with a push
+        if on == 0 && (b > 0.38 || (b > 0.12 && beat % 2 == 0)) || wild && on == half && beat % 2 == 1 || wild && on == sub - 1 && beat as usize == c.beats - 1 { hit(Inst::Kick, tuned, 0.62 + 0.3 * b, 0.0, 0.92, 0.05); }
+        // Backbeat, moving to the off-beats when the pace doubles
+        if b > 0.30 && !wild && on == 0 && beat % 2 == 1 || wild && on == half.max(1) { hit(Inst::Skin, 58.0, 0.55 + 0.35 * b, 0.12, 0.70, 0.22); hit(Inst::Brush, 60.0, 0.6 + 0.4 * b, -0.12, 0.62, 0.28); }
+        if b > 0.18 && (on == 0 || on == half || b > 0.5) { let acc = if on == half { 1.0 } else if on == 0 { 0.7 } else { 0.45 }; hit(Inst::Shaker, 60.0, acc * (0.45 + 0.4 * b), if k % 2 == 0 { 0.8 } else { -0.8 }, 0.55, 0.12); }
+        if b > 0.55 && [3, 6, 10, 13].contains(&(k.rem_euclid(16))) { hit(Inst::Wood, 74.0 + (k.rem_euclid(3) * 5) as f32, 0.5, -0.9, 0.34, 0.3); }
+        // Bass: roots, walking up in octaves and fifths as it fills
+        let root = now.root_in(28) as f32; if b > 0.22 {
+            let play = if wild { on % 2 == 0 || sub == 3 } else if b > 0.45 { on == 0 || on == half } else { on == 0 && beat % 2 == 0 || on == half && beat as usize == c.beats - 1 };
+            if play { let up = if wild && on == half { 12.0 } else if b > 0.45 && on == half && beat % 2 == 1 { 7.0 } else { 0.0 }; let fifth = now.has((root + 7.0) as i32); let m = root + if up == 7.0 && !fifth { 12.0 } else { up }; let mut n = ev(Role::Bass, Inst::Upright, m, (0.55 + 0.3 * b) * j, st * 1.8, 0.0, -0.1, 0.62 * gain, 0.06); n.rel = 0.08; out.push((w, n)); }
+        }
+        // A bright pattern over the top at speed
+        if b > 0.5 && (on % 2 == 0 || wild) { let l = now.ladder(64, 88); if !l.is_empty() { let n = l.len() as i64; let q = k.rem_euclid(2 * n - 2); let m = l[(if q < n { q } else { 2 * n - 2 - q }) as usize]; let mut x = ev(Role::Pulse, if e.sense.night > 0.5 { Inst::Kalimba } else { Inst::Marimba }, m as f32, 0.35 + 0.25 * b * if on == 0 { 1.2 } else { 0.9 }, 0.4, if k % 2 == 0 { 0.9 } else { -0.9 }, 0.2, 0.34 * ((b - 0.5) * 3.0).min(1.0), 0.25); x.echo = 0.12; out.push((w, x)); } }
+        for (w, n) in out { self.later(w, n); }
+    }
+
+    /// Render the next block of everything.
+    pub fn render(&mut self, e: &mut Engine, l: &mut [f32; BLOCK], r: &mut [f32; BLOCK]) {
+        let dt = BLOCK as f32 / self.sr; let w = self.want; let q = &mut self.is;
+        for (a, b, up, down) in [(&mut q.speed, w.speed, 0.4, 0.4), (&mut q.flow, w.flow, 1.0, 2.5), (&mut q.air, w.air, 0.10, 0.05), (&mut q.slip, w.slip, 0.03, 0.06), (&mut q.rail, w.rail, 0.02, 0.05), (&mut q.boost, w.boost, 0.15, 0.4), (&mut q.down, w.down, 0.03, 0.8), (&mut q.ground, w.ground, 0.3, 0.3), (&mut q.on, w.on, 0.5, 0.5)] { *a = ease(*a, b, if b > *a { up } else { down }, dt); }
+        let is = self.is; let c = &e.comp.ch; let st = c.beat / c.sub as f64; let into = e.now - c.idx as f64 * CHAPTER; let id = c.idx * 1_000_000 + (into / st) as i64;
+        if id != self.step {
+            self.step = id; let k = (into / st) as i64;             if k % (c.sub * c.beats) as i64 == 0 || self.band < 0.05 || is.flow < self.band - 0.25 { self.band = is.flow; } else if k % c.sub as i64 == 0 { self.band += (is.flow - self.band).clamp(-0.12, 0.10); }
+            if is.on > 0.5 && self.want.down < 0.5 { self.sixteenth(e, k, 0.0); }
+        }
+        // The place's own band makes room, and its tune steps forward when you are flying
+        let b = self.band * is.on; let lv = &mut e.level; let to = |x: &mut f32, y: f32| *x = ease(*x, y, 0.4, dt);
+        to(&mut lv[Role::Beat as usize], 1.0); to(&mut lv[Role::Bass as usize], 1.0); to(&mut lv[Role::Bed as usize], 1.0 - 0.22 * b); to(&mut lv[Role::Ground as usize], 1.0 - 0.45 * b); to(&mut lv[Role::Lead as usize], 1.0 + 0.35 * b + 0.25 * is.boost); to(&mut lv[Role::Pulse as usize], 1.0 + 0.25 * b);
+        let mut k = 0; while k < self.soon.len() { if self.soon[k].wait < BLOCK { let s = self.soon.swap_remove(k); e.play(s.ev, s.wait); } else { self.soon[k].wait -= BLOCK; k += 1; } }
+        e.block(); self.foley(e, &is);
+        e.finish(l, r);
+        // In the air the low end falls away; after a fall everything closes in, then opens again.
+        let sr = self.sr; let calm = 0.80 + 0.20 * b; self.cut = ease(self.cut, if is.air > 0.02 { 14.0 * 26f32.powf(is.air) } else { 14.0 }, 0.03, dt); self.close = ease(self.close, 19000.0, 1.3, dt);
+        for (ch, x) in [&mut *l, &mut *r].into_iter().enumerate() {
+            self.hp[ch].set(self.cut, 0.6, sr); self.lp[ch].set(self.close.min(19000.0), 0.6, sr); let open = self.close > 17500.0;
+            for v in x.iter_mut() { let h = self.hp[ch].tick(*v).2; let y = self.lp[ch].tick(h).0; *v = if open { h } else { y } * calm; }
+        }
+    }
+
+    /// Wind past the ears, the edge in the ground, and the weight of a landing
+    fn foley(&mut self, e: &mut Engine, s: &Ride) {
+        let sr = self.sr; let v = s.speed * s.on; let wind = 0.085 * v * v * (1.0 + 0.5 * s.air); let grit = s.ground; let chord = e.harmony().0;
+        let aim = hz(chord.root_in(if grit > 0.5 { 72 } else { 84 }) as f32 + 7.0); self.tone = if self.tone < 1.0 { aim } else { ease(self.tone, aim, 0.2, BLOCK as f32 / sr) };
+        for (i, w) in self.wind.iter_mut().enumerate() { w.set(260.0 + 1150.0 * v + 90.0 * i as f32 + 160.0 * s.air, 0.75, sr); }
+        self.edge[0].set((2300.0 + 2100.0 * s.slip) * (1.0 - 0.6 * grit), 0.7, sr); self.edge[1].set(700.0 - 250.0 * grit, 0.6, sr); self.ring.set(self.tone, 7.0, sr); self.hiss.set(3800.0, sr);
+        let touch = (1.0 - s.air).max(0.0) * (1.0 - s.rail); let glide = 0.020 * v * touch; let cut = 0.20 * s.slip * (0.25 + 0.75 * v) * touch; let scrape = 0.10 * s.rail * (0.4 + 0.6 * v); let (mut t, a) = self.thump; let body = 0.10 * s.down;
+        for k in 0..BLOCK {
+            let (n0, n1, n2) = (self.nz[0].next(), self.nz[1].next(), self.nz[2].next()); let (a0, a1) = (self.wind[0].tick(n0).1 * wind, self.wind[1].tick(n1).1 * wind);
+            let hi = self.edge[0].tick(n2).1; let lo = self.edge[1].tick(n2).1; let ring = self.ring.tick(n2).1; let mut x = hi * (cut + glide * 0.6) + lo * (glide + cut * 0.45 + body) + ring * (cut * 0.30 + scrape);
+            if a > 0.0 { let env = (-t * 17.0).exp(); x += a * 0.34 * (env * (std::f32::consts::TAU * (62.0 * t + 0.9 * (1.0 - (-t * 30.0).exp()))).sin() + (-t * 26.0).exp() * self.hiss.lp(n1) * 0.55); t += 1.0 / sr; }
+            for c in 0..CH { e.bus[c][k] += a0 * self.enc[0][c] + a1 * self.enc[1][c] + x * self.enc[if s.rail > 0.5 { 2 } else { 3 }][c]; }
+        }
+        self.thump = if t > 0.6 { (0.0, 0.0) } else { (t, a) };
+    }
+}

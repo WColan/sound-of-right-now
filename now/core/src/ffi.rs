@@ -13,7 +13,7 @@ const EV: usize = 9;
 pub const WHY: usize = DRIVES.len() * 2 + 8 + ROLES * 3 + 6 * 3;
 const ALL_ROLES: [Role; ROLES] = [Role::Ground, Role::Bed, Role::Pulse, Role::Counter, Role::Lead, Role::Answer, Role::Bass, Role::Beat, Role::Sky, Role::Rain];
 
-pub struct Now { e: Option<Box<Engine>>, sr: f32, world: Vec<f64>, l: [f32; BLOCK], r: [f32; BLOCK], ev: Vec<f32>, st: Vec<f32>, why: Vec<f32>, mode: i32, ring: Vec<[f32; BLOCK]> }
+pub struct Now { pub e: Option<Box<Engine>>, sr: f32, pub world: Vec<f64>, pub l: [f32; BLOCK], pub r: [f32; BLOCK], ev: Vec<f32>, st: Vec<f32>, why: Vec<f32>, mode: i32, ring: Vec<[f32; BLOCK]> }
 
 fn fill(s: &Sense, st: &mut [f32]) {
     let v = [s.sky.sun.alt as f32, s.az(s.sky.sun.az), s.sky.moon.alt as f32, s.az(s.sky.moon.az), s.sky.moon_lit as f32, s.light, s.golden, s.night, s.warmth, s.ease, s.cloud, s.wet, s.rain, s.snow, s.wind, s.az(s.wind_dir as f64), s.haze, s.storm, s.sea, s.open, s.green, s.arid,

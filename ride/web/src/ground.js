@@ -4,29 +4,43 @@ import { N, POINT } from './core.js';
 import { GLSL, U } from './light.js';
 
 const TOP = 2048, LEVELS = 7, REACH = 2.4, V = (N + 1) ** 2 + 4 * (N + 1);
-const VERT = `attribute vec4 aN;attribute float aC;uniform vec2 uReach;varying vec3 vP;varying vec4 vN;
-void main(){vec4 w=modelMatrix*vec4(position,1.);float d=distance(w.xz,cameraPosition.xz);w.y+=(aC-position.y)*smoothstep(uReach.x,uReach.y,d);vP=w.xyz;vN=aN;gl_Position=projectionMatrix*viewMatrix*w;}`;
-const FRAG = `precision highp float;varying vec3 vP;varying vec4 vN;uniform vec4 uRider;uniform vec3 uRiderUp;${GLSL}
-// Shadow of the rider: how close the way to the light passes to three points on the body
-float shade(){vec3 a=uRider.xyz-vP;if(dot(a,a)>900.||uSun.y<.02)return 1.;float s=1.;for(int i=0;i<4;i++){vec3 q=a+uRiderUp*(.08+.5*float(i));float t=max(dot(q,uSun),0.);vec3 r=q-uSun*t;if(i==0)r*=.62;s*=smoothstep(.12,.34+t*.045,length(r));}return s;}
-void main(){vec3 v=vP-cameraPosition;float dist=length(v);vec3 e=v/dist;
- vec3 n=vec3(vN.x,0.,vN.y);n.y=sqrt(max(1.-dot(n,n),.01));
- float near=exp(-dist/42.),mid=exp(-dist/260.);vec2 p=vP.xz;
- // Wind ripples and soft lumps too small for the mesh
- vec2 g=vec2(vn(p*.9+7.)-vn(p*.9+vec2(7.35,7.)),vn(p*.9+7.)-vn(p*.9+vec2(7.,7.35)))*.55*mid+vec2(vn(p*4.3)-vn(p*4.3+vec2(.4,0.)),vn(p*4.3)-vn(p*4.3+vec2(0.,.4)))*.34*near*(1.-.6*vN.w);
- float cord=p.x*26.,cw=fwidth(cord);g.x+=cos(cord)*.20*vN.w*smoothstep(2.4,.5,cw)*near;
- n=normalize(n+vec3(g.x,0.,g.y));
- float steep=smoothstep(.80,.66,sqrt(max(1.-dot(vN.xy,vN.xy),0.))+(vn(p*.11)-.5)*.16+(vn(p*.6)-.5)*.10);
- float rough=vn(p*1.7)*.6+vn(p*6.)*.4;vec3 rock=mix(vec3(.10,.10,.115),vec3(.27,.25,.24),rough);
- float ndl=dot(n,uSun),sh=vN.z*shade(),lit=max(ndl,0.)*sh;
+const VERT = `attribute vec4 aN;attribute vec2 aC;uniform vec2 uReach;varying vec3 vP;varying vec4 vN;varying float vG;
+void main(){vec4 w=modelMatrix*vec4(position,1.);float d=distance(w.xz,cameraPosition.xz);w.y+=(aC.x-position.y)*smoothstep(uReach.x,uReach.y,d);vP=w.xyz;vN=aN;vG=aC.y;gl_Position=projectionMatrix*viewMatrix*w;}`;
+/** What the ground is made of. Shared with anything built out of it. uEarth: sand, ash, how green */
+export const SURFACE = `uniform vec4 uRider,uOthers[5],uEarth,uShadeAt;uniform vec3 uRiderUp;uniform sampler2D uShade;
+// Shadow of the rider: how close the way to the light passes to a few points on the body
+float shade(vec3 at){if(uSun.y<.02)return 1.;float s=1.;vec3 a=uRider.xyz-at;if(dot(a,a)<900.)for(int i=0;i<4;i++){vec3 q=a+uRiderUp*(.08+.5*float(i));float t=max(dot(q,uSun),0.);vec3 r=q-uSun*t;if(i==0)r*=.62;s*=smoothstep(.12,.34+t*.045,length(r));}
+ for(int i=0;i<5;i++){vec3 q=uOthers[i].xyz-at+vec3(0.,.8,0.);if(dot(q,q)>400.)continue;float t=max(dot(q,uSun),0.);vec3 r=q-uSun*t;r.y*=.45;s*=smoothstep(.10,.55+t*.05,length(r));}
+ vec2 q=(at.xz-uShadeAt.xy)/uShadeAt.z+.5;vec2 b=min(q,1.-q);float k=smoothstep(0.,.08,min(b.x,b.y));return s*(1.-k*texture2D(uShade,q).r*uShadeAt.w);}
+// n: rough normal, k: light from the terrain, how groomed, how snowy, distance
+vec3 surface(vec3 P,vec3 n0,vec3 k,float dist,vec3 e){vec2 p=P.xz;float near=exp(-dist/42.),mid=exp(-dist/260.);
+ float w=smoothstep(.34,.66,k.z+(vn(p*.42)-.5)*.62*step(.001,k.z)*step(k.z,.999)+(vn(p*2.3)-.5)*.34*step(.001,k.z)*step(k.z,.999));
+ vec2 lump=vec2(vn(p*.9+7.)-vn(p*.9+vec2(7.35,7.)),vn(p*.9+7.)-vn(p*.9+vec2(7.,7.35)));
+ vec2 g=lump*.80*mid+vec2(vn(p*4.3)-vn(p*4.3+vec2(.4,0.)),vn(p*4.3)-vn(p*4.3+vec2(0.,.4)))*.34*near*(1.-.6*k.y);
+ float cord=p.x*26.,cw=fwidth(cord);g.x+=cos(cord)*.20*k.y*smoothstep(2.4,.5,cw)*near*w;
+ // Bare ground: wind ripples on sand, grit on ash, tufts of grass
+ if(w<.999){float rp=p.y*7.+vn(p*.55)*9.+p.x*1.3,rw=fwidth(rp);vec2 bare=uEarth.x*vec2(.12,1.)*cos(rp)*.30*smoothstep(2.4,.4,rw)*(.4+.6*vn(p*.2))+(1.-uEarth.x)*(vec2(vn(p*9.)-vn(p*9.+vec2(.5,0.)),vn(p*9.)-vn(p*9.+vec2(0.,.5)))*1.25*near+lump*.4*mid);
+ g+=bare*(1.-w);}
+ vec3 n=normalize(n0+vec3(g.x,0.,g.y));
+ float steep=smoothstep(.80,.66,n0.y+(vn(p*.11)-.5)*.16+(vn(p*.6)-.5)*.10);if(uEarth.x>.5)steep*=smoothstep(.60,.44,n0.y+(vn(p*.05)-.5)*.2);
+ float a=vn(p*1.7),b=vn(p*6.),f=vn(p*.07);float ndl=dot(n,uSun),sh=k.x*shade(P),lit=max(ndl,0.)*sh;vec3 lp=lamp(P,n);
+ vec3 rock=mix(vec3(.10,.10,.115),vec3(.27,.25,.24),a*.6+b*.4);rock=mix(rock,mix(vec3(.36,.17,.09),vec3(.66,.42,.25),smoothstep(.2,.8,vn(vec2(P.y*.55+f*3.,3.))*.7+b*.3)),uEarth.x);rock=mix(rock,vec3(.045,.043,.048)*(.7+.9*a),uEarth.y);
+ vec3 ground=vec3(0.);vec3 h=normalize(uSun-e);float spec=pow(max(dot(n,h),0.),38.)*.16*sh;
+ if(w<.999){float h2=vn(p*21.),bl=vn(p*vec2(31.,13.))*.6+vn(p*vec2(17.,43.)+5.)*.4;vec3 earth=mix(vec3(.066,.118,.026),vec3(.205,.270,.072),clamp(a*.50+b*.30+(bl-.32)*.75*near,0.,1.));earth=mix(mix(vec3(.21,.165,.06),vec3(.36,.29,.12),a*.6+b*.4),earth,smoothstep(.12,.55,uEarth.z+(f-.5)*.5));
+ earth*=1.+.13*k.y*(smoothstep(-.25,.25,sin(p.x*.62+f*1.3))*2.-1.)*mid;earth=mix(earth,vec3(.052,.043,.022)*(.7+.8*b),(1.-k.y)*smoothstep(.35,.75,vn(p*.16)+.15*b)*.85);
+ if(dist<48.){vec2 c=floor(p*2.6);float r=hash(c);vec2 q=fract(p*2.6)-.5-(vec2(hash(c+3.),hash(c+8.))-.5)*.6;earth=mix(earth,mix(vec3(.75,.70,.62),mix(vec3(.80,.52,.06),vec3(.46,.20,.55),step(.5,fract(r*57.))),step(.5,fract(r*91.))),step(.965-.03*vn(p*.12),r)*smoothstep(.10,.055,length(q))*(1.-.8*k.y)*uEarth.z*near);}
+ earth=mix(earth,mix(vec3(.50,.315,.165),vec3(.76,.545,.335),clamp(a*.35+f*.5+b*.2,0.,1.)),uEarth.x);earth=mix(earth,mix(vec3(.030,.028,.031),vec3(.098,.092,.094),a*.45+b*.35+h2*.3*near)+vec3(.13,.028,.010)*smoothstep(.55,.85,vn(p*.028+4.)),uEarth.y);
+ vec3 bw=uKey*lit+uAmb*(.70+.30*n.y)*(.78+.22*sh);ground=earth*(bw+lp+uKey*pow(max(dot(e,uSun),0.),4.)*.45*sh*(1.-uEarth.y))+uKey*spec*(uEarth.x*.25+uEarth.y*.7);}
  // Light enters snow and comes out again a little further on, bluer
  float wrap=max((ndl+.32)/1.32,0.)*mix(.35,1.,sh);
- vec3 snow=vec3(.93,.945,.96)*(uKey*(lit*.80+wrap*.17)+uAmb*(.72+.28*n.y)*(.80+.20*sh))+uB*.05*(1.-sh);
- vec3 h=normalize(uSun-e);float spec=pow(max(dot(n,h),0.),38.)*.16*sh;snow+=uKey*spec;
+ vec3 toward=normalize(vec3(uSun.x,.25,uSun.z)+1e-4);vec3 snow=vec3(.93,.945,.96)*(uKey*(lit*.80+wrap*.17)+uAmb*(.66+.26*n.y+.42*dot(n,toward))*(.80+.20*sh)+lp)+uB*.05*(1.-sh);
+ snow+=uKey*spec;
  // Crystals facing just the right way
- if(dist<55.){vec2 c=floor(p*34.);float r=hash(c),tw=fract(r*37.+dot(e,vec3(19.,31.,23.))*(.6+r));vec2 q=fract(p*34.)-.5;snow+=uKey*step(.972,r)*smoothstep(.93,1.,tw)*smoothstep(.4,.05,length(q))*sh*2.2*exp(-dist/20.);}
- vec3 c=mix(snow,rock*(uKey*lit+uAmb*1.1),steep*(1.-vN.w));
- gl_FragColor=vec4(show(air(c,v,dist)),1.);}`;
+ if(dist<55.){vec2 c=floor(p*34.);float r=hash(c),tw=fract(r*37.+dot(e,vec3(19.,31.,23.))*(.6+r));vec2 q=fract(p*34.)-.5;float gl=step(.972,r)*smoothstep(.93,1.,tw)*smoothstep(.4,.05,length(q))*2.2*exp(-dist/20.);snow+=(uKey*sh+lp*1.2)*gl;ground+=(uKey*sh+lp)*gl*.35*max(uEarth.x,uEarth.y);}
+ vec3 c=mix(ground,snow,w);return mix(c,rock*(uKey*lit+uAmb*1.1+lp),steep*(1.-k.y));}
+`;
+const FRAG = `precision highp float;varying vec3 vP;varying vec4 vN;varying float vG;${GLSL}${SURFACE}
+void main(){vec3 v=vP-cameraPosition;float dist=length(v);vec3 n=vec3(vN.x,0.,vN.y);n.y=sqrt(max(1.-dot(n,n),.01));gl_FragColor=vec4(show(air(surface(vP,n,vec3(vN.z,vN.w,vG),dist,v/dist),v,dist)),1.);}`;
 
 const index = (() => {
   const W = N + 1, a = [];
@@ -46,11 +60,11 @@ export class Ground extends Group {
   drop(t) { this.remove(t.mesh); t.mesh.geometry.dispose(); }
   make(l, i, j, old) {
     const size = TOP >> l, step = size / N, x0 = i * size, z0 = j * size, p = this.core.tile(x0, z0, size, this.sun), W = N + 1;
-    const pos = new Float32Array(V * 3), nor = new Float32Array(V * 4), co = new Float32Array(V); let lo = 1e9, hi = -1e9;
-    const put = (k, a, b, drop) => { const q = (b * W + a) * POINT, y = p[q]; pos[k * 3] = a * step; pos[k * 3 + 1] = y - drop; pos[k * 3 + 2] = b * step; co[k] = p[q + 1] - drop; nor.set([p[q + 2], p[q + 3], p[q + 4], p[q + 5]], k * 4); if (y < lo) lo = y; if (y > hi) hi = y; };
+    const pos = new Float32Array(V * 3), nor = new Float32Array(V * 4), co = new Float32Array(V * 2); let lo = 1e9, hi = -1e9;
+    const put = (k, a, b, drop) => { const q = (b * W + a) * POINT, y = p[q]; pos[k * 3] = a * step; pos[k * 3 + 1] = y - drop; pos[k * 3 + 2] = b * step; co[k * 2] = p[q + 1] - drop; co[k * 2 + 1] = p[q + 6]; nor.set([p[q + 2], p[q + 3], p[q + 4], p[q + 5]], k * 4); if (y < lo) lo = y; if (y > hi) hi = y; };
     for (let b = 0; b < W; b++) for (let a = 0; a < W; a++) put(b * W + a, a, b, 0);
     index.edge.forEach((e, s) => { for (let k = 0; k < W; k++) { const c = e(k); put(W * W + s * W + k, c % W, c / W | 0, step * 1.5); } });
-    const g = new BufferGeometry(); g.setIndex(index.tri); g.setAttribute('position', new BufferAttribute(pos, 3)); g.setAttribute('aN', new BufferAttribute(nor, 4)); g.setAttribute('aC', new BufferAttribute(co, 1));
+    const g = new BufferGeometry(); g.setIndex(index.tri); g.setAttribute('position', new BufferAttribute(pos, 3)); g.setAttribute('aN', new BufferAttribute(nor, 4)); g.setAttribute('aC', new BufferAttribute(co, 2));
     g.boundingSphere = new Sphere(new Vector3(size / 2, (lo + hi) / 2, size / 2), Math.hypot(size * .71, (hi - lo) / 2 + step * 2));
     if (old) { old.mesh.geometry.dispose(); old.mesh.geometry = g; old.sun = this.sun.clone(); return old; }
     const mesh = new Mesh(g, this.mats[l]); mesh.position.set(x0, 0, z0); mesh.matrixAutoUpdate = false; mesh.updateMatrix(); mesh.visible = false; this.add(mesh); return { mesh, sun: this.sun.clone(), used: 0 };

@@ -35,6 +35,8 @@ pub struct Engine {
     fade: f32, pub fade_to: f32,
     pub heard: VecDeque<Ev>,
     pub mute: [bool; ROLES + 1],
+    /// Loudness of each part, for hosts that mix as they go. 1 leaves it alone.
+    pub level: [f32; ROLES],
     tones: Vec<i32>,
     sense_at: f64,
     room: (f32, f32),
@@ -54,7 +56,7 @@ impl Engine {
             bus: Box::new([[0.0; BLOCK]; CH]), verb_in: Box::new([[0.0; BLOCK]; 4]), rev: Reverb::new(sr), early: Early::new(sr), echo: Echo::new(sr),
             echo_enc: [encode_wide(1.35, 0.1, 0.2), encode_wide(-1.35, 0.1, 0.2)],
             air: Atmos::new(sr, 5), master: Master::new(sr), rng: Rng::new(idx as u64), dec: stereo(), fade: 0.0, fade_to: 1.0,
-            heard: VecDeque::new(), mute: [false; ROLES + 1], tones: vec![0], sense_at: now, room: (0.0, 0.0), phones: false, ears: Binaural::new(sr),
+            heard: VecDeque::new(), mute: [false; ROLES + 1], level: [1.0; ROLES], tones: vec![0], sense_at: now, room: (0.0, 0.0), phones: false, ears: Binaural::new(sr),
         };
         e.refill(into);
         // Joining mid-chapter: pick up what is already sounding.
@@ -76,6 +78,9 @@ impl Engine {
             self.queue.extend(ev);
         }
     }
+
+    /// Sound a note of the host's own, `wait` samples into the next block.
+    pub fn play(&mut self, ev: Ev, wait: usize) { self.start(ev, wait.min(BLOCK - 1)); }
 
     fn start(&mut self, mut ev: Ev, wait: usize) {
         // The second pattern wanders slowly around the listener.
@@ -131,13 +136,14 @@ impl Engine {
         for c in self.bus.iter_mut() { c.fill(0.0); }
         for c in self.verb_in.iter_mut() { c.fill(0.0); }
         let mut echo_in = [0f32; BLOCK];
-        let (bus, verb) = (&mut self.bus, &mut self.verb_in);
+        let (bus, verb, level) = (&mut self.bus, &mut self.verb_in, &self.level);
         self.voices.retain_mut(|v| {
             let mut m = [0f32; BLOCK];
             let out = &mut m[v.wait..];
             v.wait = 0;
             let alive = match &mut v.kind { Kind::S(x) => x.render(out), Kind::U(x) => x.render(out), Kind::P(x) => x.render(out) };
-            for x in m.iter_mut() { *x *= v.gain; }
+            let g = v.gain * level[v.role as usize];
+            for x in m.iter_mut() { *x *= g; }
             for c in 0..CH { let g = v.enc[c]; for k in 0..BLOCK { bus[c][k] += m[k] * g; } }
             for c in 0..4 { let g = v.enc[c] * v.verb; for k in 0..BLOCK { verb[c][k] += m[k] * g; } }
             if v.echo > 0.0 { for k in 0..BLOCK { echo_in[k] += m[k] * v.echo; } }
@@ -164,6 +170,10 @@ impl Engine {
     /// Next block as finished stereo.
     pub fn stereo(&mut self, l: &mut [f32; BLOCK], r: &mut [f32; BLOCK]) {
         self.block();
+        self.finish(l, r);
+    }
+    /// Turn the bus into finished stereo. Between `block` and this, a host may add to the bus.
+    pub fn finish(&mut self, l: &mut [f32; BLOCK], r: &mut [f32; BLOCK]) {
         l.fill(0.0); r.fill(0.0);
         if self.phones {
             self.ears.process(&self.bus, l, r);

@@ -1,0 +1,20 @@
+// Best results, and the run that set each best time, kept on this device. Courses last a day, and so do their ghosts.
+const P = 'ride:', get = k => { try { return JSON.parse(localStorage.getItem(P + k)); } catch { return null; } };
+export const best = key => get(key);
+export function keep(key, day, r) {
+  try { for (const k of Object.keys(localStorage)) { const d = k.startsWith(P) && +k.split(':')[2]; if (d && d < day - 1) localStorage.removeItem(k); } localStorage.setItem(P + key, JSON.stringify(r)); } catch { try { localStorage.setItem(P + key, JSON.stringify({ ...r, run: undefined })); } catch {} }
+}
+const KEYS = ['x', 'y', 'z', 'fx', 'fy', 'fz', 'ux', 'uy', 'uz', 'lean', 'crouch', 'flip', 'grab'], BIG = 8, HZ = 15;
+/** Writes down a run fifteen times a second */
+export class Tape {
+  constructor() { this.a = []; this.n = 0; }
+  add(s) { while (s.t * HZ >= this.n) { this.a.push(KEYS.map((k, i) => Math.round(s[k] * (i < 3 ? BIG : 100))).concat((s.air > .5 ? 1 : 0) + (s.rail > .5 ? 2 : 0) + (s.down > 0 ? 4 : 0))); this.n++; } }
+  pack() { const b = new Uint8Array(new Int16Array(this.a.flat()).buffer); let s = ''; for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode(...b.subarray(i, i + 8192)); return btoa(s); }
+}
+export class Ghost {
+  constructor(run, kit) { const b = atob(run); this.a = new Int16Array(Uint8Array.from(b, c => c.charCodeAt(0)).buffer); this.w = KEYS.length + 1; this.n = this.a.length / this.w; this.kit = kit; }
+  at(t) {
+    const q = Math.min(Math.max(t * HZ, 0), this.n - 1.001), i = q | 0, f = q - i, o = {}; if (this.n < 2) return null; KEYS.forEach((k, j) => { const d = j < 3 ? BIG : 100, a = this.a[i * this.w + j] / d, b = this.a[(i + 1) * this.w + j] / d; o[k] = k === 'grab' ? a : k === 'flip' && Math.abs(b - a) > 2 ? b : a + (b - a) * f; });
+    const m = this.a[i * this.w + KEYS.length], j = i * this.w, v = k => (this.a[j + this.w + k] - this.a[j + k]) / BIG * HZ; return Object.assign(o, { air: m & 1, rail: m >> 1 & 1, down: m >> 2 & 1, vx: v(0), vy: v(1), vz: v(2), speed: Math.hypot(v(0), v(1), v(2)), spin: 0, slip: 0, landed: 0, airTime: 1, kit: this.kit, over: q >= this.n - 1.01 });
+  }
+}

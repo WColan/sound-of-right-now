@@ -6,5 +6,5 @@ cd "$(dirname "$0")/core"
 export PATH="$HOME/.cargo/bin:$PATH"
 cargo build --release --lib --target wasm32-unknown-unknown
 cp target/wasm32-unknown-unknown/release/ride_core.wasm ../web/public/now.wasm
-cp ../../now/web/public/world.bin.gz ../../now/web/public/worklet.js ../web/public/
+cp ../../now/web/public/world.bin.gz ../web/public/
 ls -l ../web/public/now.wasm | awk '{print "now.wasm", $5, "bytes"}'

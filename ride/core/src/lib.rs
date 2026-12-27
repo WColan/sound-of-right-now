@@ -1,3 +1,5 @@
+pub mod course;
+pub mod drive;
 pub mod ffi;
 pub mod math;
 pub mod mountain;
