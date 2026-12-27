@@ -41,7 +41,8 @@ pub struct Chapter {
     pub beat: f64,
     pub key: i32,
     pub mode: Mode,
-    pub cyc: [[u8; 4]; 2],
+    pub cyc: [[u8; 4]; 4],
+    pub variants: Vec<Variant>,
     pub colour: f32,
     pub sections: Vec<u8>,
     pub shape: Vec<f32>,
@@ -79,34 +80,106 @@ pub fn theme(s: &Sense) -> Vec<Tone> {
         let set = [even, uneven, morae][k];
         r.pick(set).to_vec()
     };
-    let leap = 0.25 + 0.35 * s.tone;
-    let mut out = vec![];
-    let mut at = if head.chance(0.4) { 0.5 } else { 0.0 };
-    let mut step = [0, 2, 4, 4][head.int(4)];
-    let mut dirn = if head.chance(0.5) { 1 } else { -1 };
+    let leap = 0.10 + 0.14 * s.tone;
+    let mut out: Vec<Tone> = vec![];
+    let mut at = if head.chance(0.35) { 0.5 } else { 0.0 };
+    let mut step: i32 = [0, 2, 4][head.int(3)];
+    let mut dirn = if step == 4 || head.chance(0.4) { -1 } else { 1 };
+    let mut last_leap = 0;
     for (k, r) in [&mut head, &mut mid, &mut tail].into_iter().enumerate() {
         for len in cell_for(r) {
             out.push(Tone { at, len, step });
             at += len;
-            if r.chance(0.36) { dirn = -dirn; }
-            if step > 6 { dirn = -1; } else if step < -2 { dirn = 1; }
-            let j = if r.chance(leap) { [2, 3, 4][r.weighted(&[3.0, 2.0, 1.0])] } else { 1 };
-            step += dirn * j;
-            if j > 2 { dirn = -dirn; }
+            if last_leap != 0 { dirn = -last_leap; } else if r.chance(0.34) { dirn = -dirn; }
+            if step >= 5 { dirn = -1; } else if step <= -2 { dirn = 1; }
+            let j = if last_leap == 0 && r.chance(leap) { 3 + r.int(2) as i32 } else if r.chance(0.26) { 2 } else { 1 };
+            last_leap = if j >= 3 { dirn } else { 0 };
+            step = (step + dirn * j).clamp(-3, 7);
         }
         if k < 2 && r.chance(0.3) { at += 0.5; }
     }
-    if let Some(l) = out.last_mut() { l.len = 2.5; }
+    // Come to rest on a stable degree
+    if let Some(l) = out.last_mut() {
+        l.len = 2.5;
+        l.step = *[-3, 0, 2, 4, 7].iter().min_by_key(|x| (**x - l.step).abs()).unwrap();
+    }
+    if out.len() > 1 { let n = out.len(); if out[n - 2].step == out[n - 1].step { out[n - 2].step += 1; } }
     out
+}
+
+/// Fit a contour to moving harmony. The whole line is chosen at once, so it can bend
+/// a note here to keep its shape there.
+pub fn realise(tones: &[Tone], start: f32, stretch: f32, anchor: f32, lo: i32, hi: i32, chord_at: &dyn Fn(f32) -> Chord) -> Vec<(f32, f32, i32)> {
+    if tones.is_empty() { return vec![]; }
+    let mut layers: Vec<Vec<(i32, f32)>> = vec![];
+    let mean = tones.iter().map(|t| t.step as f32).sum::<f32>() / tones.len() as f32;
+    for t in tones {
+        let bp = start + t.at * stretch;
+        let ch = chord_at(bp);
+        let want = anchor + (t.step as f32 - mean) * 12.0 / 7.0;
+        let long = t.len * stretch >= 1.0;
+        let strong = (bp - bp.floor()).abs() < 0.02;
+        let mut c: Vec<(i32, f32)> = ch.scale_ladder(lo, hi).into_iter().filter(|m| (*m as f32 - want).abs() < 5.5).map(|m| {
+            let mut cost = (m as f32 - want).abs() * 0.55;
+            if !ch.has(m) {
+                cost += if long { 3.2 } else if strong { 1.3 } else { 0.25 };
+                if ch.has(m - 1) && (long || strong) { cost += 4.0; }
+            } else if m.rem_euclid(12) == ch.root { cost += 0.35; } // thirds and fifths sing more than roots
+            (m, cost)
+        }).collect();
+        if c.is_empty() { c.push((ch.nearest(want.clamp(lo as f32, hi as f32)), 0.0)); }
+        layers.push(c);
+    }
+    let mut score: Vec<Vec<f32>> = vec![layers[0].iter().map(|x| x.1).collect()];
+    let mut from: Vec<Vec<usize>> = vec![vec![0; layers[0].len()]];
+    for k in 1..layers.len() {
+        let wanted = tones[k].step - tones[k - 1].step;
+        let (mut sc, mut fr) = (vec![], vec![]);
+        for (m, c) in &layers[k] {
+            let (mut best, mut bi) = (f32::MAX, 0);
+            for (i, (q, _)) in layers[k - 1].iter().enumerate() {
+                let iv = m - q;
+                let mut t = (iv as f32 - wanted as f32 * 1.71).abs() * 0.45;
+                if wanted != 0 && iv == 0 { t += 3.5; }
+                if wanted != 0 && iv.signum() != wanted.signum() { t += 2.6; }
+                if iv.abs() == 6 || iv.abs() == 11 || iv.abs() > 12 { t += 3.0; }
+                let v = score[k - 1][i] + t;
+                if v < best { best = v; bi = i; }
+            }
+            sc.push(best + c); fr.push(bi);
+        }
+        score.push(sc); from.push(fr);
+    }
+    let last = layers.len() - 1;
+    let mut i = (0..layers[last].len()).min_by(|a, b| score[last][*a].total_cmp(&score[last][*b])).unwrap();
+    let mut out = vec![(0.0, 0.0, 0); layers.len()];
+    for k in (0..=last).rev() { out[k] = (start + tones[k].at * stretch, tones[k].len * stretch, layers[k][i].0); i = from[k][i]; }
+    out
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct Variant { pub cut: u8, pub invert: bool, pub stretch: f32, pub lift: f32 }
+
+/// In compound time the halves and quarters of a beat become thirds.
+fn lilt(b: f32) -> f32 { let f = b.fract(); b.floor() + if f < 0.15 { 0.0 } else if f < 0.4 { 1.0 / 3.0 } else if f < 0.9 { 2.0 / 3.0 } else { 1.0 } }
+
+fn shape_theme(th: &[Tone], v: Variant) -> Vec<Tone> {
+    let n = th.len();
+    let mut t: Vec<Tone> = match v.cut { 1 => th[..(n * 3 / 5).max(3)].to_vec(), 2 => th[n - (n / 2).max(3)..].to_vec(), 3 => th[..3.min(n)].to_vec(), _ => th.to_vec() };
+    let a0 = t[0].at.floor();
+    for x in t.iter_mut() { x.at -= a0; }
+    if v.invert { let s0 = t[0].step; for x in t.iter_mut() { x.step = 2 * s0 - x.step; } }
+    if let Some(l) = t.last_mut() { l.len = l.len.max(2.0); }
+    t
 }
 
 fn arc(kind: usize, x: f32) -> f32 {
     let bump = |c: f32, w: f32| (-((x - c) / w).powi(2)).exp();
     match kind {
-        0 => 0.12 + 0.88 * bump(0.62, 0.30),               // arch
-        1 => 0.14 + 0.62 * bump(0.28, 0.15) + 0.86 * bump(0.74, 0.17), // two waves
-        2 => 0.10 + 0.9 * (x / 0.82).min(1.0).powf(1.3) * (1.0 - ((x - 0.86) / 0.14).max(0.0)), // long climb
-        3 => 0.20 + 0.7 * bump(0.45, 0.42),                // plateau
+        0 => 0.22 + 0.78 * bump(0.60, 0.29),               // arch
+        1 => 0.22 + 0.52 * bump(0.26, 0.14) + 0.78 * bump(0.74, 0.16), // two waves
+        2 => 0.20 + 0.8 * (x / 0.82).min(1.0).powf(1.3) * (1.0 - ((x - 0.86) / 0.14).max(0.0)), // long climb
+        3 => 0.26 + 0.64 * bump(0.45, 0.40),                // plateau
         _ => 0.16 + 0.34 * bump(0.5, 0.35),                // stillness
     }
 }
@@ -149,18 +222,32 @@ impl Composer {
         let mode = MODES[(x.round().clamp(0.0, 5.0)) as usize];
         let c0 = pick_cycle(&mut r, mode, None);
         let c1 = pick_cycle(&mut r, mode, Some(c0));
+        let c2 = loop { let c = pick_cycle(&mut r, mode, Some(c0)); if c != c1 || mode.cycles().len() < 3 { break c; } };
+        // The first cycle returns with one chord exchanged for a close relative
+        let mut c3 = c0;
+        for _ in 0..12 { let i = 1 + r.int(3); let d = (c0[i] as i32 - 1 + [2, -2, 5][r.int(3)]).rem_euclid(7) as u8 + 1; if mode.stable(d) && d != c0[i - 1] && d != c0[(i + 1) % 4] { c3[i] = d; break; } }
         let colour = (0.22 + 0.4 * s.wet + 0.25 * s.human + 0.2 * s.golden - 0.35 * s.open + r.bi() * 0.18).clamp(0.05, 1.0);
         // Shape
         let kind = r.weighted(&[2.0, 1.4, 1.0 + s.golden + s.falling, 1.2 + s.human, 0.3 + s.night * 1.6 + s.snow + (1.0 - s.energy) * 0.8]);
         let peak = 0.72 + 0.28 * s.energy;
         let shape: Vec<f32> = (0..phrases).map(|p| arc(kind, (p as f32 + 0.5) / phrases as f32) * peak).collect();
         let sections: Vec<u8> = {
-            let pats: [&[u8]; 4] = [&[0, 0, 1, 0], &[0, 0, 0, 1], &[0, 1, 0, 1], &[0, 0, 1, 1]];
-            let p = *r.pick(&pats);
-            (0..phrases).map(|i| p[i % 4]).collect()
+            // Two phrases to a period: long enough to settle into, short enough to stay curious
+            let forms: [&[u8]; 5] = [&[0, 3, 1, 0, 2, 3, 0], &[0, 1, 3, 2, 1, 0], &[0, 1, 0, 2, 3, 1, 0], &[0, 3, 2, 1, 3, 0], &[0, 1, 2, 0, 3, 1, 3]];
+            let f = *r.pick(&forms);
+            (0..phrases).map(|i| f[(i * f.len() / phrases).min(f.len() - 1)]).collect()
         };
         let strange = if r.f() < s.rarity * 1.3 - 0.1 { Some((r.int(3) + 1, r.int(4))) } else { None };
         let bright = (0.30 + 0.40 * s.light + 0.15 * s.ease + 0.1 * s.open - 0.25 * s.haze - 0.18 * s.cloud - 0.1 * s.night - 0.1 * s.snow).clamp(0.08, 1.0);
+
+        // How the theme will be told this time: stated, answered, developed
+        let calm = s.energy < 0.38;
+        let variants = vec![
+            Variant { cut: 0, invert: false, stretch: if calm { 2.0 } else { 1.0 }, lift: 0.0 },
+            Variant { cut: 2, invert: false, stretch: 1.0, lift: -2.0 },
+            Variant { cut: 1, invert: r.chance(0.5), stretch: if calm || r.chance(0.4) { 2.0 } else { 1.0 }, lift: 3.0 },
+            Variant { cut: 3, invert: false, stretch: 2.0, lift: 0.0 },
+        ];
 
         // Cast
         use Inst::*;
@@ -237,7 +324,7 @@ impl Composer {
         let cl = if sub == 4 { *r.pick(&[bar, 12, 10, 14]) } else { *r.pick(&[bar, 9, 8]) };
         let counter_pat = pat(&mut r, cl, (dens * 0.75).max(0.16));
         Chapter {
-            idx, seed, beats, sub, bars, phrases, beat, key, mode, cyc: [c0, c1], colour, sections, shape, strange,
+            idx, seed, beats, sub, bars, phrases, beat, key, mode, cyc: [c0, c1, c2, c3], variants, colour, sections, shape, strange,
             ped: r.f() < 0.25 + s.open * 0.35,
             parts, theme: theme(s), swing: if sub == 4 { (s.stress * 0.10 + r.f() * 0.06) * s.energy.max(0.3) } else { 0.0 },
             pulse_pat, counter_pat, bright,
@@ -361,51 +448,64 @@ impl Composer {
                     gain: g * 0.75, verb: 0.22 + space * 0.35, echo: if role == Role::Counter { 0.30 } else { 0.16 }, ..base.clone() });
             }
         }
-        // Lead and Answer: the place's theme, varied
-        for (role, tag) in [(Role::Lead, 14), (Role::Answer, 15)] {
-            let mut r = Rng::at(c.seed, tag, p as i64);
-            let Some((part, g)) = on(role, &mut r) else { continue };
-            // Two slots per phrase, call in the first half, answer in the second; silence is part of it
-            for slot in 0..2 {
-                let is_ans = role == Role::Answer;
-                let p_speak = if is_ans { 0.22 + 0.38 * x } else if slot == 0 { 0.5 + 0.45 * x } else { 0.25 + 0.45 * x };
-                if !r.chance(p_speak) { continue; }
-                let start_beat = (slot * 4 * c.beats) as f32 + if is_ans { (2 * c.beats) as f32 } else { 0.0 };
-                let mut th = c.theme.clone();
-                let full = !is_ans && slot == 0 && x > 0.35;
-                if !full { let keep = if r.chance(0.5) { th.len() / 2 } else { (th.len() * 2 / 3).max(3) }; if r.chance(0.4) { let cut = th.len() - keep; th.drain(..cut); let a0 = th[0].at; for n in th.iter_mut() { n.at -= a0; } } else { th.truncate(keep); } if let Some(l) = th.last_mut() { l.len = 2.0; } }
-                if r.chance(0.18) { let s0 = th[0].step; for n in th.iter_mut() { n.step = 2 * s0 - n.step; } }
-                let stretch = if s.energy < 0.38 || r.chance(0.2) { 2.0 } else { 1.0 };
-                let room = (4 * c.beats) as f32 - if is_ans { 0.5 } else { 0.0 };
-                let shift = *r.pick(&[0, 0, 0, 1, 2, -1]);
-                let span = (part.hi - part.lo) as f32;
-                let anchor = part.lo as f32 + span * (0.35 + 0.35 * x + 0.1 * r.bi());
-                let mut prev: Option<f32> = None;
-                let nth = th.len();
-                for (k, n) in th.iter().enumerate() {
-                    let at = n.at * stretch;
-                    if at >= room { break; }
-                    let bp = start_beat + at;
-                    if bp >= (c.bars * c.beats) as f32 { break; }
-                    let bar = (bp / c.beats as f32) as usize;
-                    let ch = &chords[bar.min(c.bars - 1)];
-                    let lad = ch.scale_ladder(part.lo - 5, part.hi + 5);
-                    let a = ch.nearest(anchor);
-                    let ai = lad.iter().position(|m| *m == a).unwrap_or(lad.len() / 2) as i32;
-                    let mut m = lad[(ai + n.step - 2 + shift).clamp(0, lad.len() as i32 - 1) as usize];
-                    let long = n.len * stretch >= 1.0;
-                    let on_beat = (bp.fract()).abs() < 0.01;
-                    // Notes that linger must belong to the chord
-                    if (long || on_beat && k == 0 || k == nth - 1) && !ch.has(m) { m = ch.nearest(m as f32); }
-                    let len = (n.len * stretch).min(room - at) as f64 * c.beat;
-                    let contour = 0.8 + 0.2 * (std::f32::consts::PI * (k as f32 + 0.5) / nth as f32).sin();
+        // Lead tells the place's theme; Answer listens, then replies with its last few notes
+        {
+            let phrase_beats = (c.bars * c.beats) as f32;
+            let half = (4 * c.beats) as f32;
+            let chord_at = |b: f32| chords[((b / c.beats as f32 + 0.001) as usize).min(c.bars - 1)].clone();
+            let mut said: Option<(f32, Vec<Tone>)> = None;
+            let mut r = Rng::at(c.seed, 14, p as i64);
+            let mut say = |out: &mut Vec<Ev>, r: &mut Rng, role: Role, part: &Part, g: f32, line: &[(f32, f32, i32)], room: f32, quiet: f32| {
+                let n = line.len();
+                let top = line.iter().map(|x| x.2).max().unwrap_or(60);
+                let mut prev: Option<i32> = None;
+                for (k, (bp, len, m)) in line.iter().enumerate() {
+                    let bp = &if c.sub == 3 { lilt(*bp) } else { *bp };
+                    if *bp >= room { break; }
+                    let ch = chord_at(*bp);
                     let sus = part.inst.sustained();
-                    let midi = ch.tune(m, blend * 0.7);
-                    let glide = match prev { Some(q) if sus && (q - midi).abs() < 8.0 && r.f() < 0.3 + 0.6 * s.tone => (q - midi) * 100.0 * 0.6, _ => 0.0 };
-                    prev = Some(midi);
-                    out.push(Ev { t: t0 + bp as f64 * c.beat + r.gauss() as f64 * 0.011 + 0.008, role, inst: part.inst, midi, vel: ((0.36 + 0.34 * x) * contour * if is_ans { 0.8 } else { 1.0 }).clamp(0.1, 0.9),
-                        dur: if sus { (len * 0.96) as f32 } else { (len as f32 * 2.2).max(1.8) }, atk: if sus { (len as f32 * 0.22).clamp(0.07, 0.4) } else { 0.0 }, rel: if sus { 0.55 } else { 0.5 }, bright: (c.bright + 0.1).min(1.0), glide,
-                        az: part.az, el: 0.12, size: 0.05, gain: g * 0.95, verb: 0.3 + space * 0.4, echo: 0.22, players: if part.inst == Inst::Strings || part.inst == Inst::Choir { 2 } else { 1 }, ..base.clone() });
+                    let len_s = (len.min(room + 1.0 - bp) as f64 * c.beat) as f32;
+                    // Lean into the top of the line, ease out of the end
+                    let peak = if *m == top { 1.12 } else { 1.0 };
+                    let taper = 1.0 - 0.22 * (k as f32 / n as f32);
+                    let glide = match prev { Some(q) if sus && (q - m).abs() <= 5 && r.f() < 0.25 + 0.6 * s.tone => (q - m) as f32 * 60.0, _ => 0.0 };
+                    prev = Some(*m);
+                    out.push(Ev { t: t0 + *bp as f64 * c.beat + r.gauss() as f64 * 0.011 + 0.008, role, inst: part.inst, midi: ch.tune(*m, blend * 0.7), vel: ((0.36 + 0.32 * x) * peak * taper * quiet).clamp(0.1, 0.9),
+                        dur: if sus { len_s * 0.97 } else { (len_s * 2.2).max(1.8) }, atk: if sus { (len_s * 0.22).clamp(0.07, 0.4) } else { 0.0 }, rel: if sus { 0.6 } else { 0.5 }, bright: (c.bright + 0.1).min(1.0), glide,
+                        az: part.az, el: 0.12, size: 0.05, gain: g * 0.95, verb: 0.3 + space * 0.4, echo: 0.22, players: if matches!(part.inst, Inst::Strings | Inst::Choir) { 2 } else { 1 }, ..base.clone() });
+                }
+            };
+            if let Some((part, g)) = on(Role::Lead, &mut r) {
+                // A repeating plan of statements and silences, so the ear learns to expect the tune
+                let plan: [[Option<usize>; 2]; 4] = [[Some(0), Some(1)], [Some(0), None], [Some(2), Some(1)], [None, Some(3)]];
+                let span = (part.hi - part.lo) as f32;
+                for (slot, v) in plan[(p + (c.seed % 4) as usize) % 4].iter().enumerate() {
+                    let Some(v) = v else { continue };
+                    if !r.chance(0.55 + 0.5 * x) { continue; }
+                    let v = c.variants[*v];
+                    let th = shape_theme(&c.theme, v);
+                    let end = th.last().map_or(0.0, |l| l.at) * v.stretch;
+                    // Slow statements may use the whole phrase
+                    let room = if slot == 0 && end > half - 1.0 { phrase_beats } else { half * (slot + 1) as f32 };
+                    let st = slot as f32 * half;
+                    if said.as_ref().map_or(false, |(e, _)| *e > st) { continue; }
+                    let anchor = part.lo as f32 + span * (0.38 + 0.22 * x) + v.lift;
+                    let line = realise(&th, st, v.stretch, anchor, part.lo - 3, part.hi + 3, &chord_at);
+                    say(&mut out, &mut r, Role::Lead, &part, g, &line, room - 0.25, 1.0);
+                    let k = th.len().saturating_sub(4);
+                    let mut echo = th[k..].to_vec();
+                    let a0 = echo[0].at; for t in echo.iter_mut() { t.at -= a0; }
+                    said = Some(((st + end + 1.5).min(room), echo));
+                }
+            }
+            let mut r = Rng::at(c.seed, 15, p as i64);
+            if let Some((part, g)) = on(Role::Answer, &mut r) {
+                let (from, th) = said.unwrap_or_else(|| (c.beats as f32, shape_theme(&c.theme, Variant { cut: 3, invert: false, stretch: 1.0, lift: 0.0 })));
+                let st = (from / c.beats as f32).ceil() * c.beats as f32;
+                if st + 3.0 < phrase_beats && r.chance(0.45 + 0.35 * x) {
+                    let anchor = part.lo as f32 + (part.hi - part.lo) as f32 * 0.42;
+                    let line = realise(&th, st, 1.0, anchor, part.lo - 3, part.hi, &chord_at);
+                    say(&mut out, &mut r, Role::Answer, &part, g, &line, phrase_beats - 0.25, 0.8);
                 }
             }
         }
@@ -414,16 +514,25 @@ impl Composer {
             let mut r = Rng::at(c.seed, 16, p as i64);
             if let Some((part, g)) = on(Role::Bass, &mut r) {
                 let style = Rng::at(c.seed, 56, 0).int(3);
+                // Choose the lowest note of each chord so the bass walks rather than jumps
+                let mut line: Vec<i32> = vec![];
+                for b in 0..c.bars {
+                    if b > 0 && chords[b].root == chords[b - 1].root { let l = *line.last().unwrap(); line.push(l); continue; }
+                    let ch = &chords[b];
+                    let third = if ch.pcs.len() > 1 { ch.pcs[1] } else { ch.root };
+                    let prev = line.last().copied().unwrap_or(ch.root_in(30));
+                    let cand = [(ch.root, 0.0), (third, 3.4), ((ch.root + 7) % 12, 6.5)];
+                    line.push((30..=43).flat_map(|m| cand.iter().filter(move |k| k.0 == m % 12).map(move |k| (m, k.1))).min_by(|a, b| { let f = |z: &(i32, f32)| z.1 + (z.0 - prev).abs() as f32 * 0.6 + if b == a { 0.0 } else { 0.0 }; f(a).total_cmp(&f(b)) }).map_or(ch.root_in(30), |z| z.0));
+                }
                 for bar in 0..c.bars {
                     let ch = &chords[bar];
-                    let root = ch.root_in(31);
-                    let root = if root > 40 { root - 12 } else { root };
-                    let root = if root < 28 { root + 12 } else { root };
+                    let root = line[bar];
+                    let fifth = if ch.has(root + 7) { root + 7 } else { root + 12 };
                     let changed = bar == 0 || chords[bar - 1].root != ch.root;
                     let hits: Vec<(f64, f64, i32)> = if part.inst == Inst::Sub || x < 0.4 { if changed { let mut e = bar + 1; while e < c.bars && chords[e].root == ch.root { e += 1; } vec![(0.0, ((e - bar) * c.beats) as f64 * 0.97, root)] } else { vec![] } }
                     else { match style {
-                        0 => vec![(0.0, c.beats as f64 * 0.6, root), (c.beats as f64 - 1.5, 1.4, if r.chance(0.6) { root + 7 } else { root + 12 })],
-                        1 => vec![(0.0, 1.4, root), (1.5, 1.3, root), (c.beats as f64 - 1.0, 0.9, root + 7)],
+                        0 => vec![(0.0, c.beats as f64 * 0.6, root), (c.beats as f64 - 1.5, 1.4, if r.chance(0.6) { fifth } else { root + 12 })],
+                        1 => vec![(0.0, 1.4, root), (1.5, 1.3, root), (c.beats as f64 - 1.0, 0.9, fifth)],
                         _ => vec![(0.0, c.beats as f64 * 0.9, root)],
                     }};
                     for (b, d, m) in hits {

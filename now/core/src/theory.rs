@@ -19,6 +19,11 @@ impl Mode {
             Mode::Phrygian => [0, 1, 3, 5, 7, 8, 10],
         }
     }
+    /// Degrees whose chord has a perfect fifth
+    pub fn stable(self, degree: u8) -> bool {
+        let sc = self.scale(); let d = degree as usize - 1;
+        (sc[(d + 4) % 7] + if d + 4 >= 7 { 12 } else { 0 } - sc[d]) == 7
+    }
     /// Curated four-chord cycles in scale degrees (1-based). Hand-picked so that
     /// chance chooses between good options, never invents bad ones.
     pub fn cycles(self) -> &'static [[u8; 4]] {
@@ -68,7 +73,7 @@ impl Chord {
         let opts: [(i32, &[i32], Mode); 4] = if major {
             [(8, &[0, 4, 7, 11], Mode::Lydian), (5, &[0, 3, 7, 9], Mode::Dorian), (3, &[0, 4, 7, 11], Mode::Lydian), (1, &[0, 4, 7, 11], Mode::Lydian)]
         } else {
-            [(1, &[0, 4, 7, 11], Mode::Lydian), (8, &[0, 4, 7, 11], Mode::Lydian), (5, &[0, 4, 7, 2], Mode::Mixolydian), (11, &[0, 4, 7, 11], Mode::Lydian)]
+            [(1, &[0, 4, 7, 11], Mode::Lydian), (9, &[0, 3, 7, 10], Mode::Dorian), (5, &[0, 4, 7, 2], Mode::Mixolydian), (2, &[0, 4, 7, 10], Mode::Mixolydian)]
         };
         let (r, iv, m) = opts[which % 4];
         let root = (key + r).rem_euclid(12);
