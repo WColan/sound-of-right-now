@@ -20,7 +20,12 @@ export class Sound {
     this.ctx = new AudioContext({ latencyHint: 'playback', sampleRate: 48000 });
     const resumed = this.ctx.resume();
     await this.ctx.audioWorklet.addModule(new URL('worklet.js', document.baseURI));
-    this.gain = this.ctx.createGain(); this.gain.connect(this.ctx.destination);
+    this.gain = this.ctx.createGain();
+    // A ring of speakers, if one was asked for and the sound card has the channels
+    const want = Math.round(this.ring || 0), d = this.ctx.destination; this.outs = want >= 3 && want <= 8 && d.maxChannelCount >= want ? want : 2;
+    if (want && this.outs === 2) console.warn(`${want} speakers requested, ${d.maxChannelCount} channels available. Using stereo.`);
+    if (this.outs > 2) { d.channelCount = this.outs; for (const n of [d, this.gain]) n.channelInterpretation = 'discrete'; this.gain.channelCount = this.outs; this.gain.channelCountMode = 'explicit'; }
+    this.gain.connect(d);
     await resumed; this.wasm = await engineBytes();
   }
   /** The moment the engine believes it is. It stops while audio is suspended, and drifts by seconds over days. */
@@ -29,7 +34,7 @@ export class Sound {
     this.from = unix - this.ctx.currentTime; this.heard = performance.now();
     const old = this.node;
     if (old) { old.port.postMessage({ type: 'fade', to: 0 }); setTimeout(() => { old.port.postMessage({ type: 'end' }); old.disconnect(); }, 2600); }
-    const node = this.node = new AudioWorkletNode(this.ctx, 'now', { numberOfInputs: 0, outputChannelCount: [2], processorOptions: { wasm: this.wasm, fields: FIELDS.length, states: STATE.length } });
+    const node = this.node = new AudioWorkletNode(this.ctx, 'now', { numberOfInputs: 0, outputChannelCount: [this.outs], processorOptions: { outs: this.outs, wasm: this.wasm, fields: FIELDS.length, states: STATE.length } });
     node.port.onmessage = ({ data: m }) => {
       if (node !== this.node) return; this.heard = performance.now();
       if (m.ev) for (let i = 0; i < m.ev.length; i += 9) this.onNote({ role: m.ev[i], inst: m.ev[i + 1], midi: m.ev[i + 2], level: m.ev[i + 3], az: m.ev[i + 4], el: m.ev[i + 5], dur: m.ev[i + 6], id: m.ev[i + 7] });

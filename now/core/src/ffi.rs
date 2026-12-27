@@ -13,7 +13,7 @@ const EV: usize = 9;
 pub const WHY: usize = DRIVES.len() * 2 + 8 + ROLES * 3 + 6 * 3;
 const ALL_ROLES: [Role; ROLES] = [Role::Ground, Role::Bed, Role::Pulse, Role::Counter, Role::Lead, Role::Answer, Role::Bass, Role::Beat, Role::Sky, Role::Rain];
 
-pub struct Now { e: Option<Box<Engine>>, sr: f32, world: Vec<f64>, l: [f32; BLOCK], r: [f32; BLOCK], ev: Vec<f32>, st: Vec<f32>, why: Vec<f32>, mode: i32 }
+pub struct Now { e: Option<Box<Engine>>, sr: f32, world: Vec<f64>, l: [f32; BLOCK], r: [f32; BLOCK], ev: Vec<f32>, st: Vec<f32>, why: Vec<f32>, mode: i32, ring: Vec<[f32; BLOCK]> }
 
 fn fill(s: &Sense, st: &mut [f32]) {
     let v = [s.sky.sun.alt as f32, s.az(s.sky.sun.az), s.sky.moon.alt as f32, s.az(s.sky.moon.az), s.sky.moon_lit as f32, s.light, s.golden, s.night, s.warmth, s.ease, s.cloud, s.wet, s.rain, s.snow, s.wind, s.az(s.wind_dir as f64), s.haze, s.storm, s.sea, s.open, s.green, s.arid,
@@ -24,7 +24,7 @@ fn fill(s: &Sense, st: &mut [f32]) {
 
 #[no_mangle]
 pub extern "C" fn now_new(sr: f32) -> *mut Now {
-    Box::into_raw(Box::new(Now { e: None, sr, world: vec![f64::NAN; FIELDS.len()], l: [0.0; BLOCK], r: [0.0; BLOCK], ev: vec![0.0; 256 * EV], st: vec![0.0; STATE.len()], why: vec![0.0; WHY], mode: 0 }))
+    Box::into_raw(Box::new(Now { e: None, sr, world: vec![f64::NAN; FIELDS.len()], l: [0.0; BLOCK], r: [0.0; BLOCK], ev: vec![0.0; 256 * EV], st: vec![0.0; STATE.len()], why: vec![0.0; WHY], mode: 0, ring: vec![] }))
 }
 /// Fields in the order of `now_core::world::FIELDS`; NaN means unknown.
 #[no_mangle]
@@ -49,9 +49,16 @@ pub unsafe extern "C" fn now_output(n: *mut Now, mode: i32) { (*n).mode = mode; 
 pub unsafe extern "C" fn now_left(n: *mut Now) -> *const f32 { (*n).l.as_ptr() }
 #[no_mangle]
 pub unsafe extern "C" fn now_right(n: *mut Now) -> *const f32 { (*n).r.as_ptr() }
+/// Play to a ring of 3 to 8 speakers instead of two channels; 0 goes back to two.
+#[no_mangle]
+pub unsafe extern "C" fn now_speakers(n: *mut Now, count: i32) { (*n).ring = if (3..=8).contains(&count) { vec![[0.0; BLOCK]; count as usize] } else { vec![] }; }
+/// Speaker signals, one block of 128 after another
+#[no_mangle]
+pub unsafe extern "C" fn now_ring(n: *mut Now) -> *const f32 { (*n).ring.as_ptr() as *const f32 }
 #[no_mangle]
 pub unsafe extern "C" fn now_render(n: *mut Now) {
     let n = &mut *n;
+    if !n.ring.is_empty() { match &mut n.e { Some(e) => e.ring(&mut n.ring), None => for c in n.ring.iter_mut() { c.fill(0.0) } } return; }
     if let Some(e) = &mut n.e { e.stereo(&mut n.l, &mut n.r); } else { n.l.fill(0.0); n.r.fill(0.0); }
 }
 /// Notes begun since the last call: role, instrument, midi, level, azimuth, elevation, seconds, id, 0

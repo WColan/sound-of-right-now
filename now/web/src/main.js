@@ -8,6 +8,7 @@ import { Why } from './why.js';
 
 const $ = i => document.getElementById(i), body = document.body, params = new URLSearchParams(location.search);
 const view = new View($('view')), sound = new Sound();
+sound.ring = +params.get('speakers') || 0;
 let place = null, world = {}, tz = null, playing = false, opened = null, token = 0, peek = null;
 const now = () => Date.now(); // This piece is only ever about now. There is deliberately no way to ask for another time.
 
@@ -58,6 +59,7 @@ function caption() {
 async function begin(find) {
   opened ??= sound.open(); body.classList.add('on'); wake();
   try { await opened; } catch (e) { opened = null; body.classList.remove('on'); $('line').textContent = 'Audio failed to start. Requires a current version of Safari, Chrome, Edge or Firefox.'; console.error(e); return; }
+  $('b-out').hidden = sound.outs > 2;
   if (!playing) { $('where').textContent = 'Listening'; $('when').textContent = $('note').textContent = ''; $('caption').classList.add('show'); }
   const p = await find(), mine = settle(p), me = token; await mine; if (me !== token) return; // a newer choice has taken over
   guessed = !('temp' in world); sound.play(world, now() / 1000); playing = true; $('b-stop').textContent = 'Pause'; caption(); lock();

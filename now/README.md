@@ -28,12 +28,13 @@ Add `?gallery` to the address, or press G. Hides all controls and defaults to sp
 |---|---|
 | `?gallery&at=40.8,-74.2&name=Glen%20Ridge` | Fix the venue's location |
 | `?gallery&travel=22` | Change place every 22 minutes |
+| `?gallery&speakers=8` | Play to a level ring of 3 to 8 speakers. Speaker 1 is just left of straight ahead; the rest follow clockwise, evenly spaced. Needs an audio interface with that many output channels, otherwise stereo |
 
 Browsers require one tap before audio starts. Chrome starts unattended with `--autoplay-policy=no-user-gesture-required`.
 
 ## How it works
 
-`World` (raw data) → `Sense` (0 to 1 values) → `Chapter` (key, mode, tempo, instruments; every 7 min 12 s) → phrases → synthesis → third-order ambisonics → headphones or speakers.
+`World` (raw data) → `Sense` (0 to 1 values) → `Chapter` (key, mode, tempo, instruments; every 7 min 12 s) → phrases → synthesis → third-order ambisonics → headphones, stereo or a speaker ring.
 
 | File | Contents |
 |---|---|

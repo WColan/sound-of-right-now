@@ -244,6 +244,19 @@ fn shape_theme(th: &[Tone], v: Variant) -> Vec<Tone> {
     t
 }
 
+/// Fill leaps with a note between, where there is time for one.
+fn passing(t: &[Tone], stretch: f32) -> Vec<Tone> {
+    let mut out = vec![];
+    for (k, x) in t.iter().enumerate() {
+        let jump = t.get(k + 1).map_or(0, |n| n.step - x.step);
+        if jump.abs() >= 2 && x.len * stretch >= 1.0 {
+            out.push(Tone { len: x.len * 0.5, ..*x });
+            out.push(Tone { at: x.at + x.len * 0.5, len: x.len * 0.5, step: x.step + jump / 2 });
+        } else { out.push(*x); }
+    }
+    out
+}
+
 fn arc(kind: usize, x: f32) -> f32 {
     let bump = |c: f32, w: f32| (-((x - c) / w).powi(2)).exp();
     match kind {
@@ -737,11 +750,18 @@ impl Composer {
                 // A repeating plan of statements and silences, so the ear learns to expect the tune
                 let plan: [[Option<usize>; 2]; 4] = [[Some(0), None], [Some(3), Some(0)], [Some(2), None], [Some(0), Some(1)]];
                 let span = (part.hi - part.lo) as f32;
-                for (slot, v) in plan[(p + (c.seed % 4) as usize) % 4].iter().enumerate() {
+                let turn = (p + (c.seed % 4) as usize) % 4;
+                // Every so often the other voice sings this verse and the usual one listens.
+                let hand = turn == 2 && c.parts[Role::Answer as usize].is_some() && Rng::at(c.seed, 91, p as i64).chance(0.6);
+                let (role, part, g) = if hand { let q = c.parts[Role::Answer as usize].clone().unwrap(); (Role::Answer, q, g * 0.95) } else { (Role::Lead, part, g) };
+                let span = if hand { (part.hi - part.lo) as f32 } else { span };
+                for (slot, v) in plan[turn].iter().enumerate() {
                     let Some(v) = v else { continue };
                     if !r.chance(if *v == 0 { 0.85 + 0.3 * x } else { 0.5 + 0.4 * x }) { continue; }
                     let v = c.variants[*v];
-                    let th = shape_theme(&c.theme, v);
+                    let mut th = shape_theme(&c.theme, v);
+                    // Once it is familiar, a leap or two may be filled in on the way past.
+                    if p * 5 > c.phrases * 2 && r.chance(0.45) { th = passing(&th, v.stretch); }
                     let end = th.last().map_or(0.0, |l| l.at) * v.stretch;
                     // Slow statements may use the whole phrase
                     let room = if slot == 0 && end > half - 1.0 { phrase_beats } else { half * (slot + 1) as f32 };
@@ -749,7 +769,7 @@ impl Composer {
                     if said.as_ref().map_or(false, |(e, _)| *e > st) { continue; }
                     let anchor = part.lo as f32 + span * (0.38 + 0.22 * x) + v.lift;
                     let line = realise(&th, st, v.stretch, anchor, part.lo - 3, part.hi + 3, &chord_at);
-                    say(&mut out, &mut r, Role::Lead, &part, g, &line, room - 0.25, 1.0);
+                    say(&mut out, &mut r, role, &part, g, &line, room - 0.25, 1.0);
                     if c.night == Night::Vigil { // sung in two parts, the lower keeping to the chord
                         let mut under: Vec<(f32, f32, i32)> = vec![];
                         for (bp, len, m) in &line {

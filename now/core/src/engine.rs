@@ -180,7 +180,27 @@ impl Engine {
             l[k] *= g; r[k] *= g;
         }
         self.master.target = -18.0 - 2.5 * self.sense.night;
-        self.master.process(l, r);
+        let mut out = [*l, *r];
+        self.master.process(&mut out);
+        [*l, *r] = out;
+    }
+
+    /// Next block for a level ring of `out.len()` speakers (3 to 8), evenly spaced.
+    /// The first is just left of straight ahead; the rest follow clockwise.
+    pub fn ring(&mut self, out: &mut [[f32; BLOCK]]) {
+        self.block();
+        let n = out.len();
+        let step = 1.0 / (4.0 * self.sr);
+        let mut env = [0f32; BLOCK];
+        for g in env.iter_mut() { self.fade += (self.fade_to - self.fade).clamp(-step * 2.0, step); *g = self.fade * self.fade * OUT; }
+        for (i, o) in out.iter_mut().enumerate() {
+            let d = ring_decode(i, n);
+            o.fill(0.0);
+            for c in 0..CH { if d[c] != 0.0 { for k in 0..BLOCK { o[k] += self.bus[c][k] * d[c]; } } }
+            for k in 0..BLOCK { o[k] *= env[k]; }
+        }
+        self.master.target = -18.0 - 2.5 * self.sense.night;
+        self.master.process(out);
     }
     pub fn voices(&self) -> usize { self.voices.len() }
     pub fn sounding(&self, r: Role) -> bool { self.voices.iter().any(|v| v.role == r) }
@@ -202,6 +222,9 @@ const OUT: f32 = 1.12;
 /// Matches headphone loudness to the loudspeaker decode
 const PHONES: f32 = 0.65;
 
+/// Matches a ring's loudness to the loudspeaker decode
+const RING: f32 = 1.0;
+
 /// Two virtual microphones for plain loudspeakers
 fn stereo() -> [[f32; CH]; 2] {
     let mut out = [[0.0; CH]; 2];
@@ -210,6 +233,45 @@ fn stereo() -> [[f32; CH]; 2] {
         for c in 0..9 { out[i][c] = e[c] * [0.5, 0.155, 0.018][order(c)]; }
     }
     out
+}
+
+/// One speaker of a ring: as sharp as the number of speakers allows, with no strong lobe behind.
+pub fn ring_decode(i: usize, n: usize) -> [f32; CH] {
+    let step = std::f32::consts::TAU / n as f32;
+    let e = encode(dir(step * 0.5 - i as f32 * step, 0.0));
+    let top = ((n - 1) / 2).min(3);
+    let mut out = [0.0; CH];
+    for c in 0..CH {
+        let m = order(c);
+        // Spherical weights that make a level source decode as a circular one
+        if m <= top { out[c] = e[c] * [1.0, 0.667, 0.533, 0.457][m] * (m as f32 * std::f32::consts::FRAC_PI_2 / (top + 1) as f32).cos() / (n as f32).sqrt() * [0.707, 0.707, 0.514, 0.404][top] * RING; }
+    }
+    out
+}
+
+#[cfg(test)]
+mod ring_tests {
+    use super::*;
+    #[test]
+    fn sound_comes_from_where_it_is() {
+        for n in [4, 5, 6, 8] {
+            let step = std::f32::consts::TAU / n as f32;
+            let mut power = vec![];
+            for k in 0..48 {
+                let az = k as f32 * std::f32::consts::TAU / 48.0;
+                let e = encode(dir(az, 0.0));
+                let g: Vec<f32> = (0..n).map(|i| ring_decode(i, n).iter().zip(&e).map(|(a, b)| a * b).sum()).collect();
+                let p: f32 = g.iter().map(|x| x * x).sum();
+                let (x, y) = g.iter().enumerate().fold((0.0, 0.0), |s, (i, v)| { let a = step * 0.5 - i as f32 * step; (s.0 + v * v * a.cos(), s.1 + v * v * a.sin()) });
+                let off = (y.atan2(x) - az + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI;
+                assert!(off.abs() < 0.12, "{n} speakers, {az:.2}: off by {off:.2}");
+                power.push(p);
+            }
+            let (a, b) = power.iter().fold((f32::MAX, 0f32), |(a, b), x| (a.min(*x), b.max(*x)));
+            println!("{n} speakers: power {a:.3}..{b:.3}");
+            assert!(b / a < 1.12, "{n}: {a}..{b}");
+        }
+    }
 }
 
 #[allow(dead_code)]
