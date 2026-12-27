@@ -15,6 +15,8 @@ export class Sound {
   constructor() { this.onNote = this.onState = () => {}; }
   /** Must be called from a tap. */
   async open() {
+    // iPhones otherwise treat web audio as a sound effect and mute it with the silent switch
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch {}
     this.ctx = new AudioContext({ latencyHint: 'playback', sampleRate: 48000 });
     const resumed = this.ctx.resume();
     await this.ctx.audioWorklet.addModule(new URL('worklet.js', document.baseURI));

@@ -28,4 +28,4 @@ dialog label{display:block;margin-bottom:10px}
 input{all:unset;box-sizing:border-box;width:100%;font-size:clamp(28px,5vw,54px);font-weight:300;letter-spacing:-.02em;border-bottom:1.5px solid #ffffff66;padding:4px 0 8px}
 #hits{display:flex;flex-direction:column;min-height:180px;padding-top:12px}
 #hits button{gap:.6em;font-size:19px}#hits small{font-size:15px;opacity:.7}
-@media(max-width:560px){#bar{gap:0 20px}.gap{flex-basis:100%}}
+@media(max-width:560px){#caption{bottom:calc(132px + env(safe-area-inset-bottom))}#bar{gap:0 20px}.gap{flex-basis:100%}}
