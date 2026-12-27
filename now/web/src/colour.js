@@ -20,6 +20,12 @@ export function palette(s) {
   const cold = clamp((.46 - s.warmth) * 2.2), hot = clamp((s.warmth - .74) * 3.6), lush = s.green * clamp((s.warmth - .42) * 2.4) * day * (.5 + .5 * Math.max(0, s.season));
   lean('#a9cbe8', [.35 * cold, .6 * cold, .5 * cold, .5 * cold]); lean('#ea8a55', [.2 * hot, .42 * hot, .4 * hot, .2 * hot]);
   lean('#3f9f78', [.1 * lush, .5 * lush, .2 * lush, 0], .9); lean('#d9a066', [0, .35 * s.arid * day, .5 * s.arid * day, .1 * s.arid], .85);
+  // Turning one hue into another passes through grey, so hold the strength of the colour on the way.
+  const tint = (h, w, keep) => { const was = c, q = hex(h); lean(h, w, keep); c = c.map((x, k) => { const want = Math.hypot(was[k][1], was[k][2]) * (1 - clamp(w[k])) + Math.hypot(q[1], q[2]) * clamp(w[k]), got = Math.hypot(x[1], x[2]), g = Math.min(3, want / Math.max(got, .004)) * .85 + .15; return [x[0], x[1] * g, x[2] * g]; }); };
+  // Nights take their colour from the same things that choose their music.
+  const n = s.night, grove = n * s.green * clamp((s.warmth - .4) * 2.2) * (1 - s.sea * .5), city = n * s.human ** 2 * (1 - grove * .55), shore = n * s.sea * (1 - city * .4), ice = n * cold, bare = n * s.open * (1 - s.sea) * (1 - cold) * (1 - s.green);
+  tint('#0f5f7a', [.5 * shore, .75 * shore, .65 * shore, .5 * shore], .94); tint('#1d7a52', [.45 * grove, .8 * grove, .7 * grove, .45 * grove], .92); tint('#3f8fd0', [.45 * ice, .75 * ice, .6 * ice, .6 * ice], .9);
+  tint('#a8506a', [0, .12 * bare, .7 * bare, .3 * bare], .86); tint('#c8743a', [0, .12 * city, .85 * city, .7 * city], .8);
   lean('#c98f58', [.5 * s.haze, .55 * s.haze, .45 * s.haze, .3 * s.haze], .68); lean('#1f7f8f', [.15 * s.sea, .25 * s.sea, 0, 0], .95);
   lean('#8b9cab', [.4 * s.cloud, .4 * s.cloud, .32 * s.cloud, 0], .72); lean('#3c5f6c', [.75 * s.storm, .6 * s.storm, .5 * s.storm, .1 * s.storm], .3); lean('#dfe8f2', [.3 * s.snow, .55 * s.snow, .7 * s.snow, .6 * s.snow], .5);
   return c;
