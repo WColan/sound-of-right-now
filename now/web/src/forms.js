@@ -37,7 +37,7 @@ const ease = t => { t = Math.min(1, Math.max(0, t)); return t * t * t * (t * (t 
 export function formNow(cell, unix, s, hold, kept = new Map()) {
   const k = Math.floor(unix / SPAN), u = unix / SPAN - k, t = hold ? 0 : ease((u - .55) / .45);
   // A choice once made is kept, so fresh weather steers what comes next, not what is here.
-  const get = j => { const id = cell + '/' + j; if (!kept.has(id)) { if (kept.size > 40) kept.clear(); kept.set(id, formAt(cell, j, s)); } return kept.get(id); };
+  const get = j => { const id = cell + '/' + j; if (!kept.has(id)) { if (kept.size > 8) kept.delete(kept.keys().next().value); kept.set(id, formAt(cell, j, s)); } return kept.get(id); };
   const A = hold || get(k), B = hold || get(k + 1), a = FORMS[A].v, b = FORMS[B].v, out = { from: A, to: B, t };
   KEYS.forEach((n, i) => out[n] = a[i] + (b[i] - a[i]) * t);
   // Each stretch leans its own way; threads stay close to level.

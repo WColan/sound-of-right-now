@@ -5,7 +5,7 @@ void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(p*2.-
 const MAX = 32;
 const FS = `#version 300 es
 precision highp float;out vec4 o;
-uniform vec2 R;uniform float T,U,P;uniform vec3 A,B,C,D;uniform vec4 W,X,Y,F1,F2,F3;uniform vec2 S,M,H,V;uniform vec4 N[${MAX}],K[${MAX}];uniform int Q;
+uniform vec2 R;uniform float T,U,P,Z;uniform vec3 A,B,C,D;uniform vec4 W,X,Y,F1,F2,F3;uniform vec2 S,M,H,V;uniform vec4 N[${MAX}],K[${MAX}];uniform int Q;
 // W wind,rain,haze,snow  X glow,night,cloud,tide  Y intensity,aurora,lines per unit,moonlit
 // F1 strata,rings,terrain,tilt  F2 lines,bands,dots,sheen  F3 weave,glow,layers,warp  H ring centre  V drift
 float h(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
@@ -58,8 +58,8 @@ void main(){
   acc=max(acc,l);hot=max(hot,l*gg);}
  col=mix(col,mix(D,vec3(1),.12),min(acc,1.)*(1.-.35*W.z));col+=D*hot*.30;
  col+=mix(D,ramp(uv.y+.25),.35)*(1.-exp(-nt.z*.9))*F3.y*.55;
- if(W.y>.01){vec2 k=vec2(uv.x*R.x/m*70.+uv.y*6.*(.5-W.x),uv.y*9.+T*(1.6+h(vec2(floor(uv.x*R.x/m*70.+uv.y*6.*(.5-W.x)),3.))*1.4));float r=h(floor(k));col+=D*step(1.-.10*W.y,r)*smoothstep(.5,0.,abs(fract(k.x)-.5)*2.2)*smoothstep(0.,.9,fract(k.y))*.13;}
- if(W.w>.01){for(int k=0;k<3;k++){float z=8.+7.*float(k);vec2 a=p*z+vec2(sin(T*.3+float(k))*.4+T*W.x*.7,T*(.5+.2*float(k)));vec2 i=floor(a);float r=h(i+float(k)*9.);vec2 c0=vec2(.5)+.3*vec2(sin(r*40.),cos(r*71.));col+=vec3(1)*step(1.-.35*W.w,r)*smoothstep(.10,.0,length(fract(a)-c0))*.4;}}
+ if(W.y>.01){vec2 k=vec2(uv.x*R.x/m*70.+uv.y*6.*(.5-W.x),uv.y*9.+Z*(1.6+h(vec2(floor(uv.x*R.x/m*70.+uv.y*6.*(.5-W.x)),3.))*1.4));float r=h(floor(k));col+=D*step(1.-.10*W.y,r)*smoothstep(.5,0.,abs(fract(k.x)-.5)*2.2)*smoothstep(0.,.9,fract(k.y))*.13;}
+ if(W.w>.01){for(int k=0;k<3;k++){float z=8.+7.*float(k);vec2 a=p*z+vec2(sin(Z*.3+float(k))*.4+Z*W.x*.7,Z*(.5+.2*float(k)));vec2 i=floor(a);float r=h(i+float(k)*9.);vec2 c0=vec2(.5)+.3*vec2(sin(r*40.),cos(r*71.));col+=vec3(1)*step(1.-.35*W.w,r)*smoothstep(.10,.0,length(fract(a)-c0))*.4;}}
  col=mix(col,vec3(dot(col,vec3(.3,.6,.1))),W.z*.08);col*=1.-.16*dot(p,p);
  col=min(col,1.)-max(col-.9,0.)*.25;
  col=mix(col*12.92,1.055*pow(max(col,vec3(1e-5)),vec3(1./2.4))-.055,step(.0031308,col));
@@ -88,13 +88,16 @@ export class View {
     requestAnimationFrame(t => this.frame(t)); const gl = this.gl, s = this.s; if (!gl || !s) return;
     const dt = Math.min(.2, (ms - (this.last ?? ms)) / 1000); this.last = ms;
     // Give up resolution before giving up smoothness.
-    if (dt > .026) this.slow++; else this.slow = Math.max(0, this.slow - .5); if (this.slow > 40 && this.q > .45) { this.q *= .85; this.slow = 0; }
+    if (dt > .026) this.slow++; else this.slow = Math.max(0, this.slow - .5); if (this.slow > 40 && this.q > .45) { this.q *= .85; this.slow = 0; this.fine = 0; this.wait = Math.min(3600, (this.wait || 45) * 2); }
+    // Try for the detail back after a good stretch, waiting longer each time it fails.
+    this.fine = this.slow > 5 ? 0 : (this.fine || 0) + dt; if (this.q < 1 && this.fine > this.wait) { this.q = Math.min(1, this.q / .85); this.fine = 0; }
     const dpr = Math.min(devicePixelRatio || 1, 2) * this.q, w = Math.max(2, innerWidth * dpr | 0), h = Math.max(2, innerHeight * dpr | 0);
     if (this.c.width !== w || this.c.height !== h) { this.c.width = w; this.c.height = h; } gl.viewport(0, 0, w, h);
     const k = 1 - Math.exp(-dt * .9), to = palette(s); this.pal = this.pal ? this.pal.map((x, i) => mix(x, to[i], k)) : to;
     const c = this.cur, ease = (n, v) => c[n] = c[n] === undefined ? v : c[n] + (v - c[n]) * k; this.presence = Math.min(1, this.presence + dt / 2.5);
     const ax = Math.max(w / h, 1) * .5, ay = Math.max(h / w, 1) * .5, m = Math.min(w, h), now = performance.now() / 1000, u = this.u;
-    gl.uniform2f(u('R'), w, h); gl.uniform1f(u('T'), (ms - this.t0) / 1000 % 5000 + 40); gl.uniform1f(u('U'), dpr * Math.max(1, Math.min(innerWidth, innerHeight) / 900)); gl.uniform1f(u('P'), this.presence);
+    gl.uniform2f(u('R'), w, h); const T = (ms - this.t0) / 1000, turn = T % 10000; gl.uniform1f(u('T'), (turn < 5000 ? turn : 10000 - turn) + 40); gl.uniform1f(u('Z'), T % 5000); // drift out and back, so days pass without a jump
+    gl.uniform1f(u('U'), dpr * Math.max(1, Math.min(innerWidth, innerHeight) / 900)); gl.uniform1f(u('P'), this.presence);
     const f = this.form = formNow(this.cell, this.clock(), s, this.hold, this.kept), k2 = 1 - Math.exp(-dt * .4), G = n => { const i = 'f_' + n; return c[i] = c[i] === undefined ? f[n] : c[i] + (f[n] - c[i]) * k2; }, small = Math.min(innerWidth, innerHeight);
     // Lines gather as the music does. Never finer than the eye can follow, on a phone or a wall.
     const L = ease('L', Math.min(small / 9.5, 120 * small / innerHeight) / f.gap * (.84 + .3 * (s.intensity || 0)));

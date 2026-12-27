@@ -39,11 +39,13 @@ async function live(me = token, arrived) {
   if (ok.includes('weather')) lastGood = Date.now(); else if (Date.now() - lastGood > 3 * 36e5) { for (const k of ['temp', 'feels', 'humidity', 'rain', 'snow', 'cloud', 'wind', 'gust', 'thunder', 'cape', 'visibility', 'pressure_trend', 'temp_z', 'rain_z']) delete world[k]; }
   window.now.sources = { ok, failed }; if (failed.length) console.info('Playing without:', failed.join(', '));
 }
-setInterval(async () => {
-  if (!place || document.hidden) return;
+async function refresh() {
+  if (!place || document.hidden) return; refresh.at = Date.now();
+  try { Object.assign(world, placeFacts(place.lat, place.lon, new Date(now()))); } catch {} // the month may have turned
   if (place.device && playing) { try { const p = await fromDevice(); if (String(cellOf(p.lat, p.lon)) !== String(cellOf(place.lat, place.lon))) return begin(async () => p); } catch {} } // the listener has travelled
   live();
-}, 10 * 60e3);
+}
+setInterval(refresh, 10 * 60e3);
 addEventListener('online', () => place && live());
 
 function caption() {
@@ -74,7 +76,7 @@ $('b-out').onclick = () => { const m = (sound.mode ?? 1) ? 0 : 1; sound.output(m
 try { if (localStorage.getItem('now-out') === '0') { sound.mode = 0; $('b-out').textContent = 'Speakers'; } } catch {}
 $('b-full').onclick = () => document.fullscreenElement ? document.exitFullscreen() : body.requestFullscreen?.().catch(() => {});
 if (!document.fullscreenEnabled) $('b-full').hidden = true;
-$('b-stop').onclick = async () => { if (playing) { playing = false; sound.volume(0); setTimeout(() => !playing && sound.ctx.suspend(), 500); $('b-stop').textContent = 'Play'; } else { await sound.ctx.resume(); playing = true; sound.volume(1); $('b-stop').textContent = 'Pause'; } };
+$('b-stop').onclick = async () => { if (playing) { playing = false; sound.volume(0); setTimeout(() => !playing && sound.ctx.suspend(), 500); $('b-stop').textContent = 'Play'; } else { await sound.ctx.resume(); playing = true; sound.volume(1); tend(); $('b-stop').textContent = 'Pause'; } };
 $('b-find').onclick = () => { $('find').showModal(); $('q').value = ''; $('hits').replaceChildren(); $('q').focus(); };
 $('find').onclick = e => e.target === $('find') && $('find').close();
 let qt; $('q').oninput = () => { clearTimeout(qt); qt = setTimeout(async () => { const q = $('q').value.trim(); if (q.length < 2) return $('hits').replaceChildren(); let r = []; try { r = await search(q); } catch { $('hits').textContent = 'Search is offline just now.'; return; } if ($('q').value.trim() !== q) return; $('hits').replaceChildren(...r.map(p => { const b = document.createElement('button'), s = document.createElement('small'); b.type = 'button'; b.textContent = p.name; s.textContent = p.area; b.append(s); b.onclick = () => { $('find').close(); begin(async () => ({ ...p, away: true })); }; return b; })); if (!r.length) $('hits').textContent = 'Nothing by that name.'; }, 260); };
@@ -82,13 +84,35 @@ $('find').querySelector('form').onsubmit = e => { e.preventDefault(); $('hits').
 let wt; function wake() { body.classList.add('awake'); clearTimeout(wt); wt = setTimeout(() => { if (!$('find').open && !$('bar').contains(document.querySelector(':focus-visible'))) body.classList.remove('awake'); }, 3800); }
 for (const e of ['pointermove', 'pointerdown', 'keydown']) addEventListener(e, wake, { passive: true });
 let wl; async function lock() { try { wl = await navigator.wakeLock?.request('screen'); } catch {} }
-document.addEventListener('visibilitychange', () => { if (!document.hidden && playing) { lock(); sound.ctx?.state !== 'running' && sound.ctx?.resume(); } });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && playing) { lock(); sound.ctx?.state !== 'running' && sound.ctx?.resume(); } if (!document.hidden && Date.now() - (refresh.at || 0) > 10 * 60e3) refresh(); });
 
-window.now = { view, sound, get world() { return world; }, get place() { return place; }, begin, sources: null };
+// Keep it alive and keep it now, for days if need be.
+let fails = 0, dark = 0;
+function tend() {
+  if (!playing || !sound.node) return;
+  if (sound.ctx.state !== 'running') { sound.ctx.resume().catch(() => {}); return; }
+  const silent = performance.now() - sound.heard > 6000, late = Math.abs(now() / 1000 - sound.clock) > 3;
+  if (silent) { console.warn('The engine went quiet; starting it again.'); if (++fails > 3 && gallery) return location.reload(); } else if (!late) fails = 0;
+  if (silent || late) sound.play(world, now() / 1000); // after a pause or a sleep, rejoin the present
+  dark = view.gl ? 0 : dark + 1; if (dark > 3 && gallery) location.reload();
+}
+setInterval(tend, 4000);
+
+// Gallery: nothing but the picture and the place's name. ?gallery, or the G key.
+let gallery = params.has('gallery'); const show = on => { gallery = on; body.classList.toggle('gallery', on); if (on) why.open && why.close(); }; show(gallery);
+addEventListener('keydown', e => { if (e.key.toLowerCase() === 'g' && !e.metaKey && !e.ctrlKey && !e.altKey && !$('find').open) show(!gallery); });
+if (gallery && params.has('travel')) setInterval(() => playing && away(), Math.max(3, +params.get('travel') || 22) * 60e3);
+
+window.now = { view, sound, tend, get world() { return world; }, get place() { return place; }, begin, sources: null };
 engineBytes().catch(() => {}); loadAtlas().catch(() => {});
 (async () => {
   try { peek = await peeker(); } catch (e) { console.error(e); }
   const at = params.get('at')?.split(',').map(Number);
   const p = at?.length === 2 && at.every(isFinite) ? { lat: at[0], lon: at[1], name: params.get('name'), away: true } : await (await allowed() ? fromDevice().catch(fromClock) : fromClock());
+  if (gallery) { // kiosks may start by themselves; elsewhere the browser wants one tap
+    if (localStorage.getItem('now-out') === null) { sound.mode = 0; $('b-out').textContent = 'Speakers'; }
+    const test = new AudioContext(), free = await Promise.race([test.resume().then(() => true, () => false), new Promise(r => setTimeout(r, 900, false))]); test.close();
+    if (free && !opened) return begin(async () => p);
+  }
   if (!opened) settle(p); if (at && params.has('name')) $('here').textContent = 'Listen', $('here').onclick = () => begin(async () => p);
 })();

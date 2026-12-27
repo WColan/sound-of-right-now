@@ -23,16 +23,20 @@ export class Sound {
     this.gain = this.ctx.createGain(); this.gain.connect(this.ctx.destination);
     await resumed; this.wasm = await engineBytes();
   }
+  /** The moment the engine believes it is. It stops while audio is suspended, and drifts by seconds over days. */
+  get clock() { return this.from + this.ctx.currentTime; }
   play(world, unix = Date.now() / 1000) {
+    this.from = unix - this.ctx.currentTime; this.heard = performance.now();
     const old = this.node;
     if (old) { old.port.postMessage({ type: 'fade', to: 0 }); setTimeout(() => { old.port.postMessage({ type: 'end' }); old.disconnect(); }, 2600); }
     const node = this.node = new AudioWorkletNode(this.ctx, 'now', { numberOfInputs: 0, outputChannelCount: [2], processorOptions: { wasm: this.wasm, fields: FIELDS.length, states: STATE.length } });
     node.port.onmessage = ({ data: m }) => {
-      if (node !== this.node) return;
+      if (node !== this.node) return; this.heard = performance.now();
       if (m.ev) for (let i = 0; i < m.ev.length; i += 9) this.onNote({ role: m.ev[i], inst: m.ev[i + 1], midi: m.ev[i + 2], level: m.ev[i + 3], az: m.ev[i + 4], el: m.ev[i + 5], dur: m.ev[i + 6], id: m.ev[i + 7] });
       if (m.st) this.onState(unpack(m.st));
       if (m.why) this.onWhy?.(m.why);
     };
+    node.onprocessorerror = () => { if (node === this.node) this.heard = -1e9; };
     node.connect(this.gain);
     node.port.postMessage({ type: 'output', mode: this.mode ?? 1 });
     node.port.postMessage({ type: 'start', world: pack(world), unix });

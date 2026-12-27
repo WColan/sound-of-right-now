@@ -19,7 +19,8 @@ body.on #door{opacity:0;visibility:hidden}
 #bar{position:fixed;left:0;right:0;bottom:0;display:flex;flex-wrap:wrap;gap:0 26px;padding:10px max(7vw,24px) calc(14px + env(safe-area-inset-bottom));opacity:0;pointer-events:none;transition:opacity 1s}
 .gap{flex:1}
 body.on.awake #bar{opacity:.92;pointer-events:auto;transition-duration:.3s}
-body.on:not(.awake){cursor:none}
+body.on:not(.awake),body.on.gallery{cursor:none}
+body.gallery #bar{display:none}
 body.ink{--ink:#1a2233}
 #door,#caption,#bar{color:var(--ink);transition-property:opacity,visibility,color}
 dialog{border:0;padding:26px max(7vw,24px);width:100%;max-width:none;margin:auto 0 0;background:#0b1020d9;color:#fff;backdrop-filter:blur(24px)}
