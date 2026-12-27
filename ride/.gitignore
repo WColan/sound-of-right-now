@@ -1,0 +1,8 @@
+node_modules/
+target/
+dist/
+dist-artifact/
+# Copied or built by build.sh
+web/public/now.wasm
+web/public/worklet.js
+web/public/world.bin.gz

@@ -71,6 +71,31 @@
         "now/dist-artifact"
       ],
       "port": 5193
+    },
+    {
+      "name": "ride",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "--prefix",
+        "ride",
+        "run",
+        "dev"
+      ],
+      "port": 5291
+    },
+    {
+      "name": "ride-artifact",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "5293",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "ride/dist-artifact"
+      ],
+      "port": 5293
     }
   ]
 }

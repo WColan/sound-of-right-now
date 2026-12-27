@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#0b1020">
+<meta name="description" content="Snowboard game. Mountain, sky and music from live local data.">
+<title>Ride</title>
+<meta name="claude:search" content="A 3D snowboard game in the browser. Ride down a procedurally generated snowy mountain with trees, steering and jumping by touch, keyboard or controller. The mountain belongs to a chosen place, the light follows the real Sun and Moon there now, and generative music plays as you ride. A free ride game in the spirit of arcade snowboarding.">
+<link rel="stylesheet" href="./src/style.css">
+</head>
+<body>
+<canvas id="view"></canvas>
+<main id="door">
+  <h1>Ride</h1>
+  <p id="line">&nbsp;</p>
+  <div class="row"><button id="go" class="big">Start</button><button id="d-find" class="big quiet">Find a place</button></div>
+</main>
+<div id="hud" aria-hidden="true"><div id="speed"><b>0</b><span>km/h</span></div><div id="drop"><b>0</b><span>m to go</span></div></div>
+<nav id="bar" aria-label="Controls"><button id="b-stop">Pause</button><button id="b-again">Restart</button><button id="b-find">Find a place</button><button id="b-data" aria-controls="data">Details</button></nav>
+<aside id="data" aria-label="Details" hidden><dl></dl></aside>
+<dialog id="find"><form method="dialog"><label for="q">Find a place</label><input id="q" type="search" autocomplete="off" enterkeyhint="search" placeholder="Town or coordinates"><div id="hits"></div><small>Place names: <a href="https://www.geonames.org">GeoNames</a>, CC BY 4.0</small></form></dialog>
+<script type="module" src="./src/game.js"></script>
+</body>
+</html>

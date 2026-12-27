@@ -1,0 +1,17 @@
+[package]
+name = "ride-core"
+version = "0.1.0"
+edition = "2021"
+description = "A mountain made from here and now, and the physics of riding it."
+
+[lib]
+crate-type = ["rlib", "cdylib"]
+
+[dependencies]
+now-core = { path = "../../now/core" }
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"
