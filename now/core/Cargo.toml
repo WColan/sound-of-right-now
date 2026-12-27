@@ -1,0 +1,18 @@
+[package]
+name = "now-core"
+version = "0.1.0"
+edition = "2021"
+description = "Here and now, as music: astronomy, composition and synthesis with no dependencies."
+
+[lib]
+crate-type = ["rlib", "cdylib", "staticlib"]
+
+[[bin]]
+name = "render"
+path = "src/bin/render.rs"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"
