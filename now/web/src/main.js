@@ -49,7 +49,7 @@ addEventListener('online', () => place && live());
 function caption() {
   $('where').textContent = place.name || `${Math.abs(place.lat).toFixed(1)}° ${place.lat < 0 ? 'S' : 'N'}, ${Math.abs(place.lon).toFixed(1)}° ${place.lon < 0 ? 'W' : 'E'}`;
   let t; try { t = new Date(now()).toLocaleString(undefined, { timeZone: tz || undefined, weekday: 'long', hour: 'numeric', minute: '2-digit' }); } catch { t = ''; }
-  $('when').textContent = tz || !place.away ? t : ''; $('note').textContent = place.guess ? 'Guessed from your clock. Allow location to hear exactly where you are.' : ''; $('caption').classList.add('show'); clearTimeout(caption.t); caption.t = setTimeout(() => $('caption').classList.remove('show'), 7500);
+  $('when').textContent = tz || !place.away ? t : ''; $('note').textContent = place.guess ? 'Approximate location, from your time zone' : ''; $('caption').classList.add('show'); clearTimeout(caption.t); caption.t = setTimeout(() => $('caption').classList.remove('show'), 7500);
 }
 async function begin(find) {
   opened ??= sound.open(); body.classList.add('on'); wake();

@@ -104,7 +104,7 @@ pub unsafe extern "C" fn now_why(n: *mut Now) -> *const f32 {
         let (a, b, secs) = e.harmony();
         let mask = |c: &crate::theory::Chord| c.pcs.iter().fold(0u32, |m, p| m | 1 << (p - c.root).rem_euclid(12)) as f32;
         let foreign = a.pcs.iter().any(|p| !c.mode.scale().contains(&(p - c.key).rem_euclid(12)));
-        w[nd * 2..nd * 2 + 8].copy_from_slice(&[c.home as f32, c.ped as u8 as f32, a.root as f32, mask(&a), b.root as f32, mask(&b), secs, foreign as u8 as f32]);
+        w[nd * 2..nd * 2 + 8].copy_from_slice(&[c.home as f32, c.sub as f32, a.root as f32, mask(&a), b.root as f32, mask(&b), secs, foreign as u8 as f32]);
         let o = nd * 2 + 8;
         for (i, r) in ALL_ROLES.into_iter().enumerate() {
             let inst = c.parts[i].as_ref().map_or(-1.0, |p| p.inst as u8 as f32);

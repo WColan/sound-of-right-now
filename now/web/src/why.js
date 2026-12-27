@@ -1,60 +1,51 @@
-// "What am I hearing?" Everything here is read back from the engine: the numbers shown
-// are the very terms the composer added up, not a description written alongside.
+// Details: what is playing and the inputs behind it. Labels, values and units only.
+// Effects are read back from the engine: the very terms the composer added up.
 import { DRIVES, INSTS } from './fields.js';
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt()};`);
 const SHARP = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'], FLAT = ['C', 'D♭', 'D', 'E♭', 'E', 'F', 'G♭', 'G', 'A♭', 'A', 'B♭', 'B'];
-const MODES = [['Lydian', 'major with a raised fourth: open and floating', 5], ['Ionian', 'the plain major scale: settled and bright', 0], ['Mixolydian', 'major with a lowered seventh: warm and easy', 7], ['Dorian', 'minor with a raised sixth: dark but hopeful', 2], ['Aeolian', 'the natural minor scale: shadowed and inward', 9], ['Phrygian', 'minor with a lowered second: the darkest of the six', 4]];
-const DRIVE = {
-  chance: ['Chance', ''], daylight: ['Daylight', 'for the daylight'], comfort: ['Pleasant weather', 'for the pleasant weather'], lowsun: ['Low sun', 'for the low sun'], season: ['Season', 'for the season'], warmth: ['Warmth', 'for the warmth'], cold: ['Cold', 'for the cold'], heat: ['Extreme heat', 'for the heat'],
-  storm: ['Storm', 'for the storm'], falling: ['Falling pressure', ''], night: ['Night', 'for the night'], haze: ['Haze', 'for the haze'], rain: ['Rain', 'for the rain'], snow: ['Snow', 'for the snow'], wind: ['Wind', 'for the wind'], people: ['People nearby', 'for the people nearby'], green: ['', 'for the green land'], dry: ['', 'for the dry land'],
-  open: ['', 'for the open land'], humid: ['', 'for the damp air'], aurora: ['', 'for the aurora'], high: ['', 'for the altitude'], sea: ['', 'for the sea'], rarity: ['', ''],
-};
-const INST = { Felt: 'felt piano', Harp: 'harp', Steel: 'steel-string guitar', Marimba: 'marimba', Kalimba: 'thumb piano', Vibes: 'vibraphone', Glass: 'glass bells', Bowl: 'singing bowl', Tine: 'electric piano', Strings: 'strings', Choir: 'wordless choir', Breath: 'breathy flute', BowedGlass: 'bowed glass', Reed: 'reed organ', Warm: 'soft synth', Sub: 'deep bass', Upright: 'upright bass', Skin: 'hand drums' };
-const ROLE = ['Drone', 'Chords', 'Pattern', 'Second pattern', 'Melody', 'Reply', 'Bass', 'Drums', null, 'Raindrops'], ORDER = [4, 5, 1, 2, 3, 6, 7, 9, 0];
-const BODY = ['Mercury', 'Venus', 'Mars', 'Jupiter', 'Saturn', 'The Moon'];
-const FORM = { threads: 'threads', rings: 'rings', terrain: 'contours', veils: 'veils', grain: 'grains', silk: 'silk', water: 'water', light: 'light' };
-const WIND = ['north', 'northeast', 'east', 'southeast', 'south', 'southwest', 'west', 'northwest'], compass = d => WIND[Math.round(((d % 360) + 360) % 360 / 45) % 8];
-const F = /-(US|LR|MM)$/.test(navigator.language), temp = c => F ? `${Math.round(c * 1.8 + 32)}°F` : `${Math.round(c)}°C`, speed = v => F ? `${Math.round(v * 2.237)} mph` : `${Math.round(v * 3.6)} km/h`;
-const known = v => typeof v === 'number' && isFinite(v);
+const MODES = [['Lydian', 5], ['Ionian', 0], ['Mixolydian', 7], ['Dorian', 2], ['Aeolian', 9], ['Phrygian', 4]]; // bright to dark, with steps down to the relative major
+const DRIVE = { chance: 'Random', daylight: 'Daylight', comfort: 'Comfort', lowsun: 'Low sun', season: 'Season', warmth: 'Temperature', cold: 'Cold', heat: 'Heat', storm: 'Storm', falling: 'Pressure change', night: 'Night', haze: 'Haze', rain: 'Rain', snow: 'Snow', wind: 'Wind', people: 'Population', green: 'Vegetation', dry: 'Aridity', open: 'Open land', humid: 'Humidity', aurora: 'Aurora', high: 'Elevation', sea: 'Coast', rarity: 'Rarity' };
+const INST = { Felt: 'Felt piano', Harp: 'Harp', Steel: 'Steel-string guitar', Marimba: 'Marimba', Kalimba: 'Kalimba', Vibes: 'Vibraphone', Glass: 'Glass bells', Bowl: 'Singing bowl', Tine: 'Electric piano', Strings: 'Strings', Choir: 'Choir', Breath: 'Flute', BowedGlass: 'Bowed glass', Reed: 'Reed organ', Warm: 'Synth pad', Sub: 'Sub bass', Upright: 'Upright bass', Skin: 'Hand drums' };
+const ROLE = ['Drone', 'Chords', 'Arpeggio 1', 'Arpeggio 2', 'Melody', 'Countermelody', 'Bass', 'Percussion', null, 'Rain notes'], ORDER = [4, 5, 1, 2, 3, 6, 7, 9, 0];
+const BODY = ['Mercury', 'Venus', 'Mars', 'Jupiter', 'Saturn', 'Moon'];
+const DIR = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'], compass = d => DIR[Math.round(((d % 360) + 360) % 360 / 45) % 8];
+const US = /-(US|LR|MM)$/.test(navigator.language), known = v => typeof v === 'number' && isFinite(v);
+const sign = (v, d) => `${v < 0 ? '−' : '+'}${Math.abs(v).toFixed(d)}`, deg = v => `${v < 0 ? '−' : ''}${Math.abs(Math.round(v))}°`, cap = s => s[0].toUpperCase() + s.slice(1);
+const temp = c => US ? `${Math.round(c * 1.8 + 32)}°F` : `${Math.round(c)}°C`, speed = v => US ? `${Math.round(v * 2.237)} mph` : `${Math.round(v * 3.6)} km/h`, height = m => US ? `${(m * 3.281).toFixed(1)} ft` : `${m.toFixed(1)} m`;
+const mins = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
 export function chordName(root, mask, names) {
   const has = i => mask >> i & 1, minor = has(3) && !has(4), sev = has(10) ? '7' : has(11) ? 'maj7' : '', nine = has(2);
-  let q = has(6) && !has(7) && minor ? (sev ? 'm7♭5' : '°') : (minor ? 'm' : '') + (sev && has(5) && minor ? '11' : sev && nine ? sev.replace('7', '9') : sev || (has(9) ? '6' : nine ? '(add9)' : ''));
+  const q = has(6) && !has(7) && minor ? (sev ? 'm7♭5' : '°') : (minor ? 'm' : '') + (sev && has(5) && minor ? '11' : sev && nine ? sev.replace('7', '9') : sev || (has(9) ? '6' : nine ? '(add9)' : ''));
   return names[root] + q;
 }
 export function read(w) { // unpack what `now_why` reports
   const n = DRIVES.length, h = n * 2, r = h + 8, b = r + 30, terms = o => DRIVES.map((d, i) => [d, w[o + i]]).filter(x => x[1]);
-  return { tempo: terms(0), mode: terms(n), home: w[h], root: w[h + 2], mask: w[h + 3], next: w[h + 4], nextMask: w[h + 5], secs: w[h + 6], foreign: !!w[h + 7],
+  return { tempo: terms(0), mode: terms(n), home: w[h], sub: w[h + 1], root: w[h + 2], mask: w[h + 3], next: w[h + 4], nextMask: w[h + 5], secs: w[h + 6], foreign: !!w[h + 7],
     parts: ROLE.map((name, i) => ({ name, inst: INSTS[w[r + i * 3]], drive: DRIVES[w[r + i * 3 + 1]], on: !!w[r + i * 3 + 2] })), sky: BODY.map((name, i) => ({ name, alt: w[b + i * 3], az: w[b + i * 3 + 2] })) };
 }
-const bars = (t, unit, floor) => { const x = t.filter(([d, v]) => d !== 'base' && Math.abs(v) >= floor).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])), m = Math.max(...x.map(v => Math.abs(v[1])), 1e-6);
-  return `<ul class="bars">${x.map(([d, v]) => `<li><span>${DRIVE[d][0]}</span><i class="${v < 0 ? 'neg' : 'pos'}" style="--w:${(Math.abs(v) / m * 50).toFixed(1)}%"></i><b>${unit(v)}</b></li>`).join('')}</ul>`; };
+const rows = r => `<dl>${r.filter(Boolean).map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>`;
 
 /** Sections of HTML, keyed so that only what changed is redrawn. */
-export function explain({ w, st, world, place, sources, form, clock }) {
-  const x = read(w), [mode, feel, up] = MODES[st.mode], rel = ((st.key - up) % 12 + 12) % 12, N = [7, 2, 9, 4, 11, 6].includes(rel) ? SHARP : FLAT, bpm = Math.round(60 / st.beat), out = {};
-  const ends = new Date(clock + (1 - st.pos) * 432e3).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit', timeZone: place.tz || undefined });
-  const steps = [0, 7, 2, 9, 4, 11, 6, 1, 8, 3, 10, 5].indexOf(((st.key - x.home) % 12 + 12) % 12), away = Math.min(steps, 12 - steps);
-  out.head = `<h2>${N[st.key]} ${mode}</h2><p>${bpm} beats a minute, ${st.bpb} to the bar. ${mode} is ${feel}.</p>`;
-  out.chord = `<p class="chord"><strong>${chordName(x.root, x.mask, N)}</strong><span>${x.next === x.root && x.nextMask === x.mask ? 'holding' : `then ${chordName(x.next, x.nextMask, N)}`}</span></p>${x.foreign ? '<p>This chord comes from outside the key, which happens when a moment is unusual for its place.</p>' : ''}`;
-  const lit = x.mode.find(t => t[0] === 'daylight')?.[1] || 0, scale = [...MODES].reverse();
-  out.mode = `<h3>Why it sounds ${st.mode < 3 ? 'bright' : 'dark'}</h3><ol class="scale" aria-label="The six modes from dark to bright">${scale.map(m => `<li${m[0] === mode ? ' aria-current="true"' : ''}>${m[0]}</li>`).join('')}</ol>${bars(x.mode, v => v > 0 ? 'brighter' : 'darker', .012)}${lit < .02 ? '<p>Daylight lifts the mood most, and there is none just now.</p>' : ''}`;
-  const push = x.tempo.filter(t => t[0] !== 'chance').reduce((a, t) => a + t[1], 0);
-  out.tempo = `<h3>Why this speed</h3>${bars(x.tempo, v => `${v > 0 ? '+' : '−'}${Math.abs(v).toFixed(Math.abs(v) < 2 ? 1 : 0)}`, .3)}<p>Beats a minute, from a resting pace of 58, then nudged so whole phrases fit the chapter.${push < 0 ? ' So much is slowing it that it sits near its slowest.' : ''}</p>`;
-  out.parts = `<h3>Who is playing</h3><ul class="parts">${ORDER.map(i => x.parts[i]).filter(p => p.inst).map(p => `<li class="${p.on ? 'on' : ''}"><span>${p.name}</span><b>${INST[p.inst] || p.inst}</b><em>${p.on ? DRIVE[p.drive]?.[1] || '' : 'resting'}</em></li>`).join('')}</ul><p>Every sound is synthesised as you listen.</p>`;
-  const sky = x.sky.filter(b => b.alt >= 2), high = a => a > 60 ? 'nearly overhead' : a > 35 ? 'high' : a > 15 ? 'partway up' : 'low';
-  out.sky = `<h3>Bells from the sky</h3><p>${sky.length ? sky.map(b => `${b.name}, ${high(b.alt)}${b.alt > 75 ? '' : ` in the ${compass(b.az)}`}`).join('; ') + '. Each rings from its true direction, at a pace set by its orbit.' : 'No bright planet or Moon is above the horizon, so the bells are silent.'}</p>`;
-  const air = [st.wind > .12 && known(world.wind) && `wind from the ${compass(world.wind_dir ?? 270)}, ${speed(world.wind)}`, st.rain > 0 && 'rain', st.snow > 0 && 'snow, which softens the echo', st.sea > .1 && 'surf', st.storm > .4 && 'distant thunder', st.birds > .06 && 'birds', st.insects > .06 && 'crickets, chirping at the rate this temperature sets'].filter(Boolean);
-  out.air = `<h3>In the air</h3><p>${air.length ? air.join('; ').replace(/^./, c => c.toUpperCase()) + '.' : 'Almost nothing. It is still.'}</p>`;
-  const z = world.temp_z, odd = [known(z) && Math.abs(z) > .9 && `${Math.abs(z) > 2 ? 'much ' : ''}${z > 0 ? 'warmer' : 'colder'} than usual for the date`, st.rain > 0 && world.dry_days > 8 && `the first rain in ${world.dry_days} days`, st.aurora > .2 && 'aurora is possible overhead', st.quake > .15 && 'the ground has shaken recently'].filter(Boolean);
-  out.rare = `<h3>How unusual this is</h3><p>${odd.length ? odd.join('; ').replace(/^./, c => c.toUpperCase()) + '.' : st.rarity > .3 ? 'The sky is doing something it seldom does.' : 'An ordinary moment for this place.'} ${st.rarity > .3 ? 'Rarer moments bring odder metres and stranger chords.' : ''}</p>`;
-  out.tune = `<h3>The tune</h3><p>The melody belongs to this place. Its opening is shared across the region and its ending only with the neighbourhood, and its rhythm leans on the languages spoken here. ${away ? `The key has wandered ${away} ${away === 1 ? 'step' : 'steps'} from the home note, ${N[x.home]}.` : 'The key is on its home note.'}</p>`;
-  out.form = `<h3>The picture</h3><p>${form ? form.t > .02 && form.t < .98 && form.from !== form.to ? `${FORM[form.from]} becoming ${FORM[form.to]}`.replace(/^./, c => c.toUpperCase()) : FORM[form.t >= .98 ? form.to : form.from].replace(/^./, c => c.toUpperCase()) : 'Light'}. Like the music, it is chosen by the place and the clock, and moves with every note.</p>`;
-  const facts = [known(world.temp) && ['Temperature', temp(world.temp) + (known(world.feels) && Math.abs(world.feels - world.temp) > 1.5 ? `, feels like ${temp(world.feels)}` : '')], known(world.temp_month) && ['Usual this month', temp(world.temp_month)], known(world.cloud) && ['Cloud', `${Math.round(world.cloud)}%`], known(world.humidity) && ['Humidity', `${Math.round(world.humidity)}%`],
-    known(world.pressure_trend) && ['Air pressure', Math.abs(world.pressure_trend) < .8 ? 'steady' : world.pressure_trend < 0 ? 'falling' : 'rising'], known(world.pm25) && ['Fine dust', `${Math.round(world.pm25)} µg/m³`], ['Moon', `${Math.round(st.lit * 100)}% lit`], known(world.wave_height) && ['Waves', F ? `${(world.wave_height * 3.281).toFixed(1)} ft` : `${world.wave_height.toFixed(1)} m`],
-    known(world.pop_density) && ['People', `${Math.round(world.pop_density).toLocaleString()} per km²`]].filter(Boolean);
-  out.facts = `<h3>What it is reading</h3><dl>${facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>${known(world.temp) ? '' : '<p>Live weather is out of reach, so this is played from the usual climate here and the real sky.</p>'}${sources?.failed?.length ? `<p>Not answering just now: ${sources.failed.map(esc).join(', ')}.</p>` : ''}`;
-  out.end = `<p>Key, speed and players are chosen afresh at ${esc(ends)}.</p>`;
+export function explain({ w, st, world, sources, form }) {
+  const x = read(w), [mode, up] = MODES[st.mode], rel = ((st.key - up) % 12 + 12) % 12, N = [7, 2, 9, 4, 11, 6].includes(rel) ? SHARP : FLAT, out = {}, g = world, est = !known(g.temp);
+  const feels = known(g.feels) ? temp(g.feels) : known(g.temp_month) ? `${temp(g.temp_month)} avg` : '', sun = `Sun ${deg(st.alt)}`;
+  const reading = { chance: '', daylight: sun, night: sun, lowsun: sun, comfort: feels, warmth: feels, cold: feels, heat: feels, season: sign(st.season, 2), storm: known(g.gust) ? `Gusts ${speed(g.gust)}` : '', falling: known(g.pressure_trend) ? `${sign(g.pressure_trend, 1)} hPa/3h` : '',
+    haze: known(g.pm25) ? `PM2.5 ${Math.round(g.pm25)}` : '', rain: known(g.rain) ? `${g.rain.toFixed(1)} mm/h` : '', snow: known(g.snow) ? `${g.snow.toFixed(1)} cm/h` : '', wind: known(g.wind) ? speed(g.wind) : '', people: known(g.pop_density) ? `${Math.round(g.pop_density).toLocaleString()}/km²` : '' };
+  const effects = (t, digits, floor) => { const r = t.filter(([d, v]) => d !== 'base' && Math.abs(v) >= floor).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])), m = Math.max(...r.map(v => Math.abs(v[1])), 1e-6);
+    return `<ul class="bars">${r.map(([d, v]) => `<li><span>${DRIVE[d]}</span><span>${esc(reading[d] || '')}</span><i class="${v < 0 ? 'neg' : 'pos'}" style="--w:${(Math.abs(v) / m * 50).toFixed(1)}%"></i><b>${sign(v, digits)}</b></li>`).join('')}</ul>`; };
+  out.head = `<h2>${N[st.key]} ${mode}</h2>${rows([['Tempo', `${Math.round(60 / st.beat)} BPM`], ['Time signature', x.sub === 3 ? '12/8' : `${st.bpb}/4`], ['Chord', chordName(x.root, x.mask, N) + (x.foreign ? ' (borrowed)' : '')], ['Next chord', `${chordName(x.next, x.nextMask, N)} in ${Math.ceil(x.secs)} s`], ['Home key', N[x.home]], ['Next key and tempo change', mins((1 - st.pos) * 432)]])}`;
+  out.mode = `<h3>Mode</h3><ol class="scale">${[...MODES].reverse().map(m => `<li${m[0] === mode ? ' aria-current="true"' : ''}>${m[0]}</li>`).join('')}</ol>${effects(x.mode, 2, .01)}`;
+  out.tempo = `<h3>Tempo, BPM</h3>${effects(x.tempo, 1, .3)}`;
+  out.parts = `<h3>Instruments</h3><ul class="parts">${ORDER.map(i => x.parts[i]).filter(p => p.inst).map(p => `<li class="${p.on ? 'on' : ''}"><span>${p.name}</span><b>${INST[p.inst] || p.inst}</b><em>${DRIVE[p.drive] || ''}</em></li>`).join('')}</ul>`;
+  const sky = x.sky.filter(b => b.alt >= 2);
+  if (sky.length) out.sky = `<h3>Bells</h3>${rows(sky.map(b => [b.name, `${deg(b.alt)} up, ${compass(b.az)}`]))}`; else out.sky = '';
+  const air = [st.wind > .12 && known(g.wind) && ['Wind', `${speed(g.wind)} ${compass(g.wind_dir ?? 270)}`], st.rain > 0 && ['Rain', reading.rain], st.sea > .1 && ['Surf', known(g.wave_height) ? height(g.wave_height) : 'On'], st.storm > .4 && ['Thunder', 'On'], st.birds > .06 && ['Birds', `${Math.round(st.birds * 100)}%`], st.insects > .06 && ['Crickets', `${Math.round(st.insects * 100)}%`]].filter(Boolean);
+  out.air = air.length ? `<h3>Ambient sound</h3>${rows(air)}` : '';
+  out.form = form ? `<h3>Visuals</h3>${rows([['Form', cap(form.from)], form.from !== form.to && ['Next form', form.t > .01 ? `${cap(form.to)}, ${Math.round(form.t * 100)}%` : cap(form.to)]])}` : '';
+  out.facts = `<h3>Inputs</h3>${rows([!est && ['Temperature', temp(g.temp)], known(g.feels) && ['Feels like', temp(g.feels)], known(g.temp_month) && ['Monthly average', temp(g.temp_month)], known(g.temp_z) && ['Difference from normal', `${sign(g.temp_z, 1)} σ`], known(g.cloud) && ['Cloud cover', `${Math.round(g.cloud)}%`], known(g.humidity) && ['Humidity', `${Math.round(g.humidity)}%`], known(g.rain) && ['Rain', reading.rain], g.snow > 0 && ['Snow', reading.snow], known(g.wind) && ['Wind', `${speed(g.wind)} ${compass(g.wind_dir ?? 270)}`],
+    known(g.pressure) && ['Pressure', `${Math.round(g.pressure)} hPa`], known(g.pm25) && ['PM2.5', `${Math.round(g.pm25)} µg/m³`], ['Sun altitude', deg(st.alt)], ['Moon', `${Math.round(st.lit * 100)}% lit, ${deg(st.moonalt)}`], known(g.wave_height) && ['Wave height', height(g.wave_height)], known(g.sea_temp) && ['Sea temperature', temp(g.sea_temp)], known(g.kp) && ['Geomagnetic Kp', g.kp.toFixed(1)], known(g.pop_density) && ['Population density', reading.people], known(g.elevation) && ['Elevation', US ? `${Math.round(g.elevation * 3.281).toLocaleString()} ft` : `${Math.round(g.elevation)} m`], ['Rarity', `${Math.round(st.rarity * 100)}%`],
+    sources?.failed?.length && ['Unavailable', sources.failed.map(cap).join(', ')]])}`;
   return out;
 }
 
@@ -66,6 +57,6 @@ export class Why {
   close() { this.el.hidden = true; clearInterval(this.t); this.back?.focus?.({ preventScroll: true }); this.onchange?.(); }
   draw(data) {
     const s = explain(data), body = this.el.querySelector('#w-body');
-    for (const k in s) { let n = body.querySelector(`[data-k=${k}]`); if (!n) { n = document.createElement('section'); n.dataset.k = k; body.append(n); } if (this.was[k] !== s[k]) { n.innerHTML = s[k]; this.was[k] = s[k]; } }
+    for (const k in s) { let n = body.querySelector(`[data-k=${k}]`); if (!n) { n = document.createElement('section'); n.dataset.k = k; body.append(n); } if (this.was[k] !== s[k]) { n.innerHTML = s[k]; n.hidden = !s[k]; this.was[k] = s[k]; } }
   }
 }

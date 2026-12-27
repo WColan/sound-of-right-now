@@ -67,7 +67,7 @@ void main(){
 
 export class View {
   constructor(canvas) {
-    this.c = canvas; this.notes = []; this.s = null; this.pal = null; this.cur = {}; this.q = 1; this.slow = 0; this.t0 = performance.now(); this.presence = 0; this.cell = [0, 0]; this.hold = null; this.kept = new Map();
+    this.c = canvas; this.notes = []; this.s = null; this.pal = null; this.cur = {}; this.q = 1; this.slow = 0; this.t0 = performance.now(); this.presence = 0; this.cell = [0, 0]; this.hold = null; this.kept = new Map(); this.clock = () => Date.now() / 1000;
     canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); this.gl = null; });
     canvas.addEventListener('webglcontextrestored', () => this.init());
     this.init(); requestAnimationFrame(t => this.frame(t));
@@ -95,7 +95,7 @@ export class View {
     const c = this.cur, ease = (n, v) => c[n] = c[n] === undefined ? v : c[n] + (v - c[n]) * k; this.presence = Math.min(1, this.presence + dt / 2.5);
     const ax = Math.max(w / h, 1) * .5, ay = Math.max(h / w, 1) * .5, m = Math.min(w, h), now = performance.now() / 1000, u = this.u;
     gl.uniform2f(u('R'), w, h); gl.uniform1f(u('T'), (ms - this.t0) / 1000 % 5000 + 40); gl.uniform1f(u('U'), dpr * Math.max(1, Math.min(innerWidth, innerHeight) / 900)); gl.uniform1f(u('P'), this.presence);
-    const f = this.form = formNow(this.cell, Date.now() / 1000, s, this.hold, this.kept), k2 = 1 - Math.exp(-dt * .4), G = n => { const i = 'f_' + n; return c[i] = c[i] === undefined ? f[n] : c[i] + (f[n] - c[i]) * k2; }, small = Math.min(innerWidth, innerHeight);
+    const f = this.form = formNow(this.cell, this.clock(), s, this.hold, this.kept), k2 = 1 - Math.exp(-dt * .4), G = n => { const i = 'f_' + n; return c[i] = c[i] === undefined ? f[n] : c[i] + (f[n] - c[i]) * k2; }, small = Math.min(innerWidth, innerHeight);
     // Lines gather as the music does. Never finer than the eye can follow, on a phone or a wall.
     const L = ease('L', Math.min(small / 9.5, 120 * small / innerHeight) / f.gap * (.84 + .3 * (s.intensity || 0)));
     gl.uniform4f(u('F1'), G('strata'), G('rings'), G('terrain'), G('tilt')); gl.uniform4f(u('F2'), G('lines'), G('bands'), G('dots'), G('sheen')); gl.uniform4f(u('F3'), G('weave'), G('glow'), G('layers'), G('warp'));
