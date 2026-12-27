@@ -12,6 +12,7 @@ class NowProcessor extends AudioWorkletProcessor {
       if (m.type === 'fade') x.now_fade(n, m.to);
       if (m.type === 'output') x.now_output(n, m.mode);
       if (m.type === 'end') this.dead = true;
+      if (m.type === 'why') this.port.postMessage({ why: new Float32Array(x.memory.buffer, x.now_why(n), m.size).slice() });
     };
   }
   process(_, [out]) {

@@ -175,6 +175,19 @@ impl Engine {
         self.master.process(l, r);
     }
     pub fn voices(&self) -> usize { self.voices.len() }
+    pub fn sounding(&self, r: Role) -> bool { self.voices.iter().any(|v| v.role == r) }
+    /// The chord now, the next different one, and seconds until it arrives.
+    pub fn harmony(&self) -> (crate::theory::Chord, crate::theory::Chord, f32) {
+        let c = &self.comp.ch;
+        let bar_len = c.beat * c.beats as f64;
+        let last = c.phrases * c.bars - 1;
+        let into = (self.now - c.idx as f64 * CHAPTER).max(0.0);
+        let at = ((into / bar_len) as usize).min(last);
+        let get = |i: usize| self.comp.chord(i / c.bars, i % c.bars);
+        let a = get(at);
+        for i in at + 1..=last { let b = get(i); if b.root != a.root || b.pcs != a.pcs { return (a, b, (i as f64 * bar_len - into) as f32); } }
+        (a.clone(), a, (CHAPTER - into) as f32)
+    }
 }
 
 const OUT: f32 = 1.12;

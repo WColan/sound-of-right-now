@@ -5,7 +5,7 @@ export async function fromClock() {
   if (tz.includes('/') && !tz.startsWith('Etc')) { try { const r = (await search(city))[0]; if (r) return { lat: r.lat, lon: r.lon, name: r.name, guess: true }; } catch {} }
   return { lat: 40, lon: -new Date().getTimezoneOffset() / 4, name: null, guess: true };
 }
-export const fromDevice = () => new Promise((ok, no) => navigator.geolocation ? navigator.geolocation.getCurrentPosition(p => ok({ lat: p.coords.latitude, lon: p.coords.longitude }), no, { maximumAge: 36e5, timeout: 12000 }) : no());
+export const fromDevice = () => new Promise((ok, no) => navigator.geolocation ? navigator.geolocation.getCurrentPosition(p => ok({ lat: p.coords.latitude, lon: p.coords.longitude, device: true }), no, { maximumAge: 36e5, timeout: 12000 }) : no());
 export const ELSEWHERE = [
   ['Tromsø', 69.65, 18.96], ['Varanasi', 25.32, 83.01], ['Swakopmund', -22.68, 14.53], ['Kyoto', 35.01, 135.77], ['Ushuaia', -54.8, -68.3], ['Timbuktu', 16.77, -3.0], ['Reykjavík', 64.15, -21.94], ['Manaus', -3.12, -60.02],
   ['La Paz', -16.5, -68.15], ['Ulaanbaatar', 47.92, 106.92], ['Honolulu', 21.31, -157.86], ['Lagos', 6.45, 3.39], ['Edinburgh', 55.95, -3.19], ['Alice Springs', -23.7, 133.88], ['Longyearbyen', 78.22, 15.65], ['Mexico City', 19.43, -99.13],

@@ -1,16 +1,19 @@
 //! Plain C interface, used by both WebAssembly and native shells.
 use crate::dsp::BLOCK;
 use crate::engine::Engine;
-use crate::score::CHAPTER;
-use crate::world::{Sense, World, FIELDS};
+use crate::score::{Role, CHAPTER, ROLES};
+use crate::world::{Sense, World, DRIVES, FIELDS};
 
 pub const STATE: &[&str] = &[
     "alt", "sunaz", "moonalt", "moonaz", "lit", "light", "golden", "night", "warmth", "ease", "cloud", "wet", "rain", "snow", "wind", "windaz", "haze", "storm", "sea", "open", "green", "arid",
     "human", "season", "rarity", "aurora", "energy", "tide", "beat", "bpb", "key", "mode", "intensity", "pos", "voices", "chapter", "birds", "insects", "solar", "quake",
 ];
 const EV: usize = 9;
+/// `now_why`: tempo terms (bpm), mode terms, 8 harmony values, 3 per role, 3 per wandering body
+pub const WHY: usize = DRIVES.len() * 2 + 8 + ROLES * 3 + 6 * 3;
+const ALL_ROLES: [Role; ROLES] = [Role::Ground, Role::Bed, Role::Pulse, Role::Counter, Role::Lead, Role::Answer, Role::Bass, Role::Beat, Role::Sky, Role::Rain];
 
-pub struct Now { e: Option<Box<Engine>>, sr: f32, world: Vec<f64>, l: [f32; BLOCK], r: [f32; BLOCK], ev: Vec<f32>, st: Vec<f32>, mode: i32 }
+pub struct Now { e: Option<Box<Engine>>, sr: f32, world: Vec<f64>, l: [f32; BLOCK], r: [f32; BLOCK], ev: Vec<f32>, st: Vec<f32>, why: Vec<f32>, mode: i32 }
 
 fn fill(s: &Sense, st: &mut [f32]) {
     let v = [s.sky.sun.alt as f32, s.az(s.sky.sun.az), s.sky.moon.alt as f32, s.az(s.sky.moon.az), s.sky.moon_lit as f32, s.light, s.golden, s.night, s.warmth, s.ease, s.cloud, s.wet, s.rain, s.snow, s.wind, s.az(s.wind_dir as f64), s.haze, s.storm, s.sea, s.open, s.green, s.arid,
@@ -21,7 +24,7 @@ fn fill(s: &Sense, st: &mut [f32]) {
 
 #[no_mangle]
 pub extern "C" fn now_new(sr: f32) -> *mut Now {
-    Box::into_raw(Box::new(Now { e: None, sr, world: vec![f64::NAN; FIELDS.len()], l: [0.0; BLOCK], r: [0.0; BLOCK], ev: vec![0.0; 256 * EV], st: vec![0.0; STATE.len()], mode: 0 }))
+    Box::into_raw(Box::new(Now { e: None, sr, world: vec![f64::NAN; FIELDS.len()], l: [0.0; BLOCK], r: [0.0; BLOCK], ev: vec![0.0; 256 * EV], st: vec![0.0; STATE.len()], why: vec![0.0; WHY], mode: 0 }))
 }
 /// Fields in the order of `now_core::world::FIELDS`; NaN means unknown.
 #[no_mangle]
@@ -87,4 +90,29 @@ pub unsafe extern "C" fn now_peek(n: *mut Now, unix: f64) -> *const f32 {
     let n = &mut *n;
     fill(&Sense::new(&World::from_slice(&n.world), unix), &mut n.st);
     n.st.as_ptr()
+}
+/// Why the music is as it is: the very terms the composer added up.
+#[no_mangle]
+pub unsafe extern "C" fn now_why(n: *mut Now) -> *const f32 {
+    let n = &mut *n;
+    let w = &mut n.why;
+    w.fill(0.0);
+    if let Some(e) = &n.e {
+        let (c, nd) = (&e.comp.ch, DRIVES.len());
+        for (d, v) in &c.why_tempo { w[*d as usize] += v; }
+        for (d, v) in &c.why_mode { w[nd + *d as usize] += v; }
+        let (a, b, secs) = e.harmony();
+        let mask = |c: &crate::theory::Chord| c.pcs.iter().fold(0u32, |m, p| m | 1 << (p - c.root).rem_euclid(12)) as f32;
+        let foreign = a.pcs.iter().any(|p| !c.mode.scale().contains(&(p - c.key).rem_euclid(12)));
+        w[nd * 2..nd * 2 + 8].copy_from_slice(&[c.home as f32, c.ped as u8 as f32, a.root as f32, mask(&a), b.root as f32, mask(&b), secs, foreign as u8 as f32]);
+        let o = nd * 2 + 8;
+        for (i, r) in ALL_ROLES.into_iter().enumerate() {
+            let inst = c.parts[i].as_ref().map_or(-1.0, |p| p.inst as u8 as f32);
+            w[o + i * 3..o + i * 3 + 3].copy_from_slice(&[inst, c.why_part[i] as u8 as f32, e.sounding(r) as u8 as f32]);
+        }
+        let o = o + ROLES * 3;
+        let s = &e.sense;
+        for (i, b) in s.sky.planets[..5].iter().chain([&s.sky.moon]).enumerate() { w[o + i * 3..o + i * 3 + 3].copy_from_slice(&[b.alt as f32, s.az(b.az), b.az as f32]); }
+    }
+    w.as_ptr()
 }

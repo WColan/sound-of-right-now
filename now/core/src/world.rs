@@ -39,6 +39,15 @@ world! {
     temp_z, rain_z, dry_days,
 }
 
+/// Everything that can push a musical decision. Decisions are sums of these, and the
+/// same terms are shown to anyone who asks why, so the explanation cannot drift from the music.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[repr(u8)]
+pub enum Drive { Base, Chance, Daylight, Comfort, LowSun, Season, Warmth, Cold, Heat, Storm, Falling, Night, Haze, Rain, Snow, Wind, People, Green, Dry, Open, Humid, Aurora, High, Sea, Rarity }
+pub const DRIVES: &[&str] = &["base", "chance", "daylight", "comfort", "lowsun", "season", "warmth", "cold", "heat", "storm", "falling", "night", "haze", "rain", "snow", "wind", "people", "green", "dry", "open", "humid", "aurora", "high", "sea", "rarity"];
+pub type Terms = Vec<(Drive, f32)>;
+pub fn total(t: &[(Drive, f32)]) -> f32 { let mut it = t.iter(); let mut x = it.next().map_or(0.0, |v| v.1); for v in it { x += v.1; } x }
+
 fn or(x: f64, d: f64) -> f64 { if x.is_finite() { x } else { d } }
 pub fn sstep(a: f64, b: f64, x: f64) -> f32 {
     let t = ((x - a) / (b - a)).clamp(0.0, 1.0);
@@ -90,6 +99,7 @@ pub struct Sense {
     pub aurora: f32,
     pub quake: f32,
     pub energy: f32,
+    pub why_energy: Terms,
     pub stress: f32,
     pub mora: f32,
     pub tone: f32,
@@ -99,7 +109,9 @@ pub struct Sense {
 impl Sense {
     pub fn new(w: &World, unix: f64) -> Sense {
         let lat = or(w.lat, 0.0).clamp(-90.0, 90.0);
+        // One name for each meridian, so both sides of the date line are the same place.
         let lon = or(w.lon, 0.0);
+        let lon = if (-180.0..180.0).contains(&lon) { lon } else { (lon + 180.0).rem_euclid(360.0) - 180.0 };
         let s = sky(unix, lat, lon);
         let alat = lat.abs();
         // Fallback climate from latitude alone, so even a total outage has a season.
@@ -166,8 +178,9 @@ impl Sense {
             .clamp(0.0, 1.0);
         let wind_n = ((wind / 17.0).clamp(0.0, 1.0) as f32).powf(0.75);
         let swelter = lin(31.0, 44.0, feels);
-        let energy = (0.10 + light * 0.30 + ease * 0.20 + wind_n * 0.22 + human * 0.18 + storm * 0.15 + season * 0.10
-            - swelter * 0.12 - night * 0.10 - snow * 0.12 - (1.0 - warmth) * 0.12).clamp(0.0, 1.0);
+        let why_energy = vec![(Drive::Base, 0.10), (Drive::Daylight, light * 0.30), (Drive::Comfort, ease * 0.20), (Drive::Wind, wind_n * 0.22), (Drive::People, human * 0.18), (Drive::Storm, storm * 0.15), (Drive::Season, season * 0.10),
+            (Drive::Heat, -swelter * 0.12), (Drive::Night, -night * 0.10), (Drive::Snow, -snow * 0.12), (Drive::Cold, -(1.0 - warmth) * 0.12)];
+        let energy = total(&why_energy).clamp(0.0, 1.0);
         Sense {
             lat, lon, sky: s, light, golden, night, morning: s.solar_time < 12.0, warmth, ease, cloud,
             wet: (lin(25.0, 95.0, hum) * 0.7 + rain * 0.4).min(1.0),
@@ -177,7 +190,7 @@ impl Sense {
             wave: lin(0.0, 4.0, or(w.wave_height, 0.8)) * sea,
             open: ((1.0 - green) * 0.5 + (1.0 - human) * 0.3 + sea * 0.35 + lin(200.0, 3000.0, elev) * 0.3).min(1.0),
             high: lin(300.0, 3800.0, elev), green, arid, human, birds, insects, temp_c: temp as f32,
-            season, rarity, aurora, quake, energy,
+            season, rarity, aurora, quake, energy, why_energy,
             stress: or(w.lang_stress, 0.5) as f32, mora: or(w.lang_mora, 0.15) as f32,
             tone: or(w.lang_tone, 0.2) as f32, diversity: or(w.lang_diversity, 0.3) as f32,
         }
@@ -191,6 +204,14 @@ impl Sense {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn the_date_line_is_one_place() {
+        let at = |lon| { let mut w = World::default(); w.lat = -16.8; w.lon = lon; format!("{:?}", Sense::new(&w, 1.8e9)) };
+        assert_eq!(at(180.0), at(-180.0));
+        assert_eq!(at(190.0), at(-170.0));
+    }
+    #[test]
+    fn drives_are_named_in_order() { assert_eq!(DRIVES.len(), Drive::Rarity as usize + 1); assert_eq!(DRIVES[Drive::Wind as usize], "wind"); }
     #[test]
     fn survives_knowing_nothing() {
         for lat in [-90.0, -45.0, 0.0, 12.0, 90.0] {

@@ -1,4 +1,4 @@
-import { FIELDS, STATE } from './fields.js';
+import { FIELDS, STATE, WHY } from './fields.js';
 export const pack = w => Float64Array.from(FIELDS, k => (typeof w[k] === 'number' ? w[k] : NaN));
 export const unpack = a => Object.fromEntries(STATE.map((k, i) => [k, a[i]]));
 
@@ -31,12 +31,14 @@ export class Sound {
       if (node !== this.node) return;
       if (m.ev) for (let i = 0; i < m.ev.length; i += 9) this.onNote({ role: m.ev[i], inst: m.ev[i + 1], midi: m.ev[i + 2], level: m.ev[i + 3], az: m.ev[i + 4], el: m.ev[i + 5], dur: m.ev[i + 6], id: m.ev[i + 7] });
       if (m.st) this.onState(unpack(m.st));
+      if (m.why) this.onWhy?.(m.why);
     };
     node.connect(this.gain);
     node.port.postMessage({ type: 'output', mode: this.mode ?? 1 });
     node.port.postMessage({ type: 'start', world: pack(world), unix });
   }
   update(world) { this.node?.port.postMessage({ type: 'update', world: pack(world) }); }
+  ask() { this.node?.port.postMessage({ type: 'why', size: WHY }); }
   output(mode) { this.mode = mode; this.node?.port.postMessage({ type: 'output', mode }); }
   volume(v) { this.gain?.gain.setTargetAtTime(v * v, this.ctx.currentTime, .08); }
   get latency() { return (this.ctx?.outputLatency || this.ctx?.baseLatency || 0) + .02; }

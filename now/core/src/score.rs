@@ -6,7 +6,7 @@ use crate::dsp::instruments::Inst;
 use crate::rng::{hash, smooth_noise, Rng};
 use crate::sky::PERIODS_YEARS;
 use crate::theory::*;
-use crate::world::Sense;
+use crate::world::{total, Drive, Sense, Terms};
 
 pub const CHAPTER: f64 = 432.0;
 
@@ -53,6 +53,11 @@ pub struct Chapter {
     pub swing: f32,
     pub pulse_pat: Vec<Step>, pub counter_pat: Vec<Step>,
     pub bright: f32,
+    /// The place's own tonic, before wandering
+    pub home: i32,
+    pub why_mode: Terms,
+    pub why_tempo: Terms,
+    pub why_part: [Drive; ROLES],
 }
 #[derive(Clone, Copy, Debug)]
 pub struct Tone { /// beats from the start of the theme
@@ -60,7 +65,7 @@ pub struct Tone { /// beats from the start of the theme
 #[derive(Clone, Copy, Debug)]
 pub struct Step { pub on: bool, pub rung: i32, pub acc: f32 }
 
-fn cell(lat: f64, lon: f64, deg: f64) -> [i64; 2] { [(lat / deg).floor() as i64, (lon / deg).floor() as i64] }
+fn cell(lat: f64, lon: f64, deg: f64) -> [i64; 2] { let lon = if lat.abs() > 89.9 { 0.0 } else { lon }; [(lat / deg).floor() as i64, (lon / deg).floor() as i64] }
 
 /// The tune that belongs to a place. Its opening is shared across a region, its
 /// ending only with the immediate neighbourhood.
@@ -205,7 +210,10 @@ impl Composer {
             [(4, 4), (4, 3), (3, 4), (5, 4), (7, 4)][r.weighted(&w)]
         };
         let bars = 8;
-        let target = 54.0 + 36.0 * s.energy as f64 + r.bi() as f64 * 6.0;
+        let luck = r.bi();
+        let target = 54.0 + 36.0 * s.energy as f64 + luck as f64 * 6.0;
+        let mut why_tempo: Terms = s.why_energy.iter().map(|(d, v)| (*d, v * 36.0)).collect();
+        why_tempo.push((Drive::Chance, luck * 6.0));
         let phrase_beats = beats * bars;
         let phrases = ((target * CHAPTER / 60.0) / phrase_beats as f64).round().max(6.0) as usize;
         let beat = CHAPTER / (phrases * phrase_beats) as f64;
@@ -214,9 +222,13 @@ impl Composer {
         let wander = (smooth_noise(place, idx as f64 * 0.43) * 3.4).round() as i32;
         let key = (home + wander * 7).rem_euclid(12);
         // Harmonic light
-        let lightness = 0.10 + 0.30 * s.light + 0.26 * s.ease + 0.12 * s.golden + 0.12 * (s.season * 0.5 + 0.5) + 0.10 * s.warmth
-            - 0.14 * s.storm - 0.10 * s.falling - 0.12 * s.night - 0.08 * s.haze - 0.05 * s.rain;
-        let mut x = (1.0 - lightness.clamp(0.0, 1.0)) * 5.0 + r.bi() * 0.9;
+        use Drive as D;
+        let mut why_mode = vec![(D::Base, 0.10), (D::Daylight, 0.30 * s.light), (D::Comfort, 0.26 * s.ease), (D::LowSun, 0.12 * s.golden), (D::Season, 0.12 * (s.season * 0.5 + 0.5)), (D::Warmth, 0.10 * s.warmth),
+            (D::Storm, -0.14 * s.storm), (D::Falling, -0.10 * s.falling), (D::Night, -0.12 * s.night), (D::Haze, -0.08 * s.haze), (D::Rain, -0.05 * s.rain)];
+        let lightness = total(&why_mode);
+        let luck = r.bi();
+        let mut x = (1.0 - lightness.clamp(0.0, 1.0)) * 5.0 + luck * 0.9;
+        why_mode.push((D::Chance, -luck * 0.18));
         // The darkest mode is kept for heat, haze and strangeness.
         if x > 4.3 && s.rarity + s.haze * 0.6 + s.arid * 0.4 < 0.5 { x = 4.0; }
         let mode = MODES[(x.round().clamp(0.0, 5.0)) as usize];
@@ -252,38 +264,42 @@ impl Composer {
         // Cast
         use Inst::*;
         let cold = 1.0 - s.warmth;
-        let struck = |r: &mut Rng, avoid: Option<Inst>| {
-            let mut w = [
-                (Felt, 1.3 + s.human * 1.2 + s.night * 0.5 + s.rain * 0.8),
-                (Harp, 0.9 + s.green * 0.6 + s.golden * 0.8),
-                (Steel, 0.35 + s.open * 0.7 + s.ease * 0.3),
-                (Marimba, 0.3 + s.green * 1.3 * s.warmth + s.wet * 0.5),
-                (Kalimba, 0.4 + s.arid * 1.5 + s.warmth * 0.7),
-                (Vibes, 0.6 + s.rain * 0.9 + s.night * 0.5 + s.human * 0.4),
-                (Glass, 0.15 + (cold - 0.45).max(0.0) * 3.2 + s.snow * 1.5 + s.aurora * 2.0),
-                (Tine, 0.3 + s.human * 1.0 + s.night * 0.4 + s.haze * 0.4),
-            ];
-            for x in w.iter_mut() { if Some(x.0) == avoid { x.1 = 0.0; } }
-            w[r.weighted(&w.map(|x| x.1 * x.1))].0
+        // Pick from weighted options and remember what tipped the choice.
+        let choose = |r: &mut Rng, avoid: Option<Inst>, sharp: bool, opts: &[(Inst, f32, &[(Drive, f32)])]| -> (Inst, Drive) {
+            let w: Vec<f32> = opts.iter().map(|(i, base, t)| { let mut x = *base; for v in t.iter() { x += v.1; } if Some(*i) == avoid { x = 0.0; } if sharp { x * x } else { x } }).collect();
+            let (i, base, t) = opts[r.weighted(&w)];
+            let top = t.iter().copied().fold((D::Chance, 0.0), |a, b| if b.1 > a.1 { b } else { a });
+            (i, if top.1 > 0.18 && top.1 > base * 0.35 { top.0 } else { D::Chance })
         };
-        let held = |r: &mut Rng, avoid: Option<Inst>| {
-            let mut w = [
-                (Strings, 1.1 + s.golden * 0.8 + s.storm * 0.6),
-                (Choir, 0.3 + s.human * 0.9 + s.night * 0.5 + s.snow * 0.4),
-                (BowedGlass, 0.2 + (cold - 0.4).max(0.0) * 2.5 + s.aurora * 1.5 + s.high * 0.6),
-                (Reed, 0.25 + s.arid * 0.7 + s.haze * 0.7 + s.warmth * 0.2),
-                (Warm, 1.0 + s.night * 0.5 + s.wet * 0.4 + s.sea * 0.4),
-            ];
-            for x in w.iter_mut() { if Some(x.0) == avoid { x.1 = 0.0; } }
-            w[r.weighted(&w.map(|x| x.1 * x.1))].0
-        };
+        let struck = |r: &mut Rng, avoid: Option<Inst>| choose(r, avoid, true, &[
+            (Felt, 1.3, &[(D::People, s.human * 1.2), (D::Night, s.night * 0.5), (D::Rain, s.rain * 0.8)]),
+            (Harp, 0.9, &[(D::Green, s.green * 0.6), (D::LowSun, s.golden * 0.8)]),
+            (Steel, 0.35, &[(D::Open, s.open * 0.7), (D::Comfort, s.ease * 0.3)]),
+            (Marimba, 0.3, &[(D::Green, s.green * 1.3 * s.warmth), (D::Humid, s.wet * 0.5)]),
+            (Kalimba, 0.4, &[(D::Dry, s.arid * 1.5), (D::Warmth, s.warmth * 0.7)]),
+            (Vibes, 0.6, &[(D::Rain, s.rain * 0.9), (D::Night, s.night * 0.5), (D::People, s.human * 0.4)]),
+            (Glass, 0.15, &[(D::Cold, (cold - 0.45).max(0.0) * 3.2), (D::Snow, s.snow * 1.5), (D::Aurora, s.aurora * 2.0)]),
+            (Tine, 0.3, &[(D::People, s.human * 1.0), (D::Night, s.night * 0.4), (D::Haze, s.haze * 0.4)]),
+        ]);
+        let held = |r: &mut Rng, avoid: Option<Inst>| choose(r, avoid, true, &[
+            (Strings, 1.1, &[(D::LowSun, s.golden * 0.8), (D::Storm, s.storm * 0.6)]),
+            (Choir, 0.3, &[(D::People, s.human * 0.9), (D::Night, s.night * 0.5), (D::Snow, s.snow * 0.4)]),
+            (BowedGlass, 0.2, &[(D::Cold, (cold - 0.4).max(0.0) * 2.5), (D::Aurora, s.aurora * 1.5), (D::High, s.high * 0.6)]),
+            (Reed, 0.25, &[(D::Dry, s.arid * 0.7), (D::Haze, s.haze * 0.7), (D::Warmth, s.warmth * 0.2)]),
+            (Warm, 1.0, &[(D::Night, s.night * 0.5), (D::Humid, s.wet * 0.4), (D::Sea, s.sea * 0.4)]),
+        ]);
+        let mut why_part = [D::Chance; ROLES];
         let side = if r.chance(0.5) { 1.0 } else { -1.0 };
-        let bed = held(&mut r, None);
-        let pulse = struck(&mut r, None);
-        let counter = struck(&mut r, Some(pulse));
-        let lead = if r.chance(0.42) { [Breath, Strings, BowedGlass, Choir][r.weighted(&[1.2 + s.open + s.wind, 0.8, cold * 1.2, 0.3 * s.human])] } else { struck(&mut r, Some(pulse)) };
-        let answer = struck(&mut r, Some(lead));
-        let ground = held(&mut r, Some(bed));
+        let mut note = |role: Role, x: (Inst, Drive)| { why_part[role as usize] = x.1; x.0 };
+        let bed = note(Role::Bed, held(&mut r, None));
+        let pulse = note(Role::Pulse, struck(&mut r, None));
+        let counter = note(Role::Counter, struck(&mut r, Some(pulse)));
+        let lead = if r.chance(0.42) { choose(&mut r, None, false, &[(Breath, 1.2, &[(D::Open, s.open), (D::Wind, s.wind)]), (Strings, 0.8, &[]), (BowedGlass, 0.0, &[(D::Cold, cold * 1.2)]), (Choir, 0.0, &[(D::People, 0.3 * s.human)])]) } else { struck(&mut r, Some(pulse)) };
+        let lead = note(Role::Lead, lead);
+        let answer = note(Role::Answer, struck(&mut r, Some(lead)));
+        let ground = note(Role::Ground, held(&mut r, Some(bed)));
+        note(Role::Rain, (Felt, D::Rain));
+        note(Role::Sky, (Felt, if cold > 0.55 { D::Cold } else { D::Night }));
         let mut order: Vec<f32> = vec![0.0, 0.18, 0.34, 0.52];
         // Which voice speaks first differs every chapter.
         for i in (1..4).rev() { let j = r.int(i + 1); order.swap(i, j); }
@@ -327,7 +343,7 @@ impl Composer {
             idx, seed, beats, sub, bars, phrases, beat, key, mode, cyc: [c0, c1, c2, c3], variants, colour, sections, shape, strange,
             ped: r.f() < 0.25 + s.open * 0.35,
             parts, theme: theme(s), swing: if sub == 4 { (s.stress * 0.10 + r.f() * 0.06) * s.energy.max(0.3) } else { 0.0 },
-            pulse_pat, counter_pat, bright,
+            pulse_pat, counter_pat, bright, home, why_mode, why_tempo, why_part,
         }
     }
 
