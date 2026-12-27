@@ -45,8 +45,12 @@ Each place has one mountain with four faces: Summit, Steep, Trees (Rocks where n
 | Grab | J K L U I O | Right half, swipe and hold | X Y B, with LB / L1 for more |
 | Boost | E | Button | Right trigger |
 | Brake | Shift | Two fingers on the right half | Left trigger |
+| Look around | Drag with the mouse | Drag, top of screen | Right stick |
+| Change view | V | View button | Click right stick |
 | Restart | R | Pause menu | View / Create |
 | Pause | Esc | Button | Menu / Options |
+
+The camera keeps its height above the slope, so the way ahead stays in sight on steep ground. Looking around lasts while held, then the view returns by itself. The views are Standard, High and Close, and the choice is kept on the device.
 
 The menus work with arrow keys and with a controller. The controls are listed on screen for the first three starts on a device, and in the pause menu.
 

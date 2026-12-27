@@ -21,7 +21,8 @@ export class Track extends Mesh {
   put(s, depth, t) {
     if (this.i >= this.n) { this.i = 0; } const { position: P, aK: K } = this.geometry.attributes, l = Math.hypot(s.vx, s.vz) || 1, w = .13 + Math.min(.34, s.slip * .045), rx = -s.vz / l * w, rz = s.vx / l * w, k = this.i * 2;
     [-1, 1].forEach((e, j) => { const x = s.x + rx * e, z = s.z + rz * e; P.setXYZ(k + j, x, this.core.height(x, z) + .022, z); K.setXYZW(k + j, e, depth, t, s.snow); });
-    const next = (this.i + 1) % this.n * 2; K.setY(next, 0); K.setY(next + 1, 0); this.i++; if (this.i === this.n) { K.setY(k, 0); K.setY(k + 1, 0); } P.needsUpdate = K.needsUpdate = true;
+    // The next two pieces are blank, the first of them here, so nothing joins the newest to the oldest
+    const next = (this.i + 1) % this.n * 2, after = (this.i + 2) % this.n * 2; for (const j of [0, 1]) { P.setXYZ(next + j, P.getX(k + j), P.getY(k + j), P.getZ(k + j)); K.setY(next + j, 0); K.setY(after + j, 0); } this.i++; if (this.i === this.n) { K.setY(k, 0); K.setY(k + 1, 0); } P.needsUpdate = K.needsUpdate = true;
   }
 }
 

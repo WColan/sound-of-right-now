@@ -54,7 +54,7 @@ function begin() {
 }
 // The controls, beside the first few starts on this device. The key has no day in it, so clearing out old courses leaves it alone.
 let seen = 0; try { seen = +localStorage.getItem('ride:starts') || 0; } catch {}
-function tips() { const g = GUIDE[input.last], show = seen < 3; $('tips').classList.toggle('gone', !show); if (!show) return; list($('tips'), Object.fromEntries(Object.entries(g).filter(([k]) => !/Restart|Pause/.test(k)))); seen++; try { localStorage.setItem('ride:starts', seen); } catch {} }
+function tips() { const g = GUIDE[input.last], show = seen < 3; $('tips').classList.toggle('gone', !show); if (!show) return; list($('tips'), Object.fromEntries(Object.entries(g).filter(([k]) => !/Restart|Pause|view/.test(k)))); seen++; try { localStorage.setItem('ride:starts', seen); } catch {} }
 function finish() {
   phase = 'done'; const t = S.t, score = S.score, race = mode === 'race', rows = {}; let medal = '';
   if (mode === 'trial') medal = t <= info.par * .93 ? 'Gold' : t <= info.par ? 'Silver' : t <= info.par * 1.12 ? 'Bronze' : 'None'; if (mode === 'tricks') { const p = clamp(info.points, 12000, 50000); medal = score >= p ? 'Gold' : score >= p * .5 ? 'Silver' : score >= p * .25 ? 'Bronze' : 'None'; } if (race) medal = ['Gold', 'Silver', 'Bronze'][S.place - 1] || 'None';
@@ -84,16 +84,29 @@ function counting(dt) {
   if (!tick) return; if (run.n > 0) { $('count').textContent = run.n; sound.hit(8, 0); run.n--; } else { $('count').textContent = ''; sound.hit(8, 1); phase = 'ride'; G.go(); }
 }
 
-// ---- Camera: behind and above, leaning into speed, never underground
-const eye = new Vector3(), aim = new Vector3(), v = new Vector3(), t = new Vector3(), w = new Vector3(), go = new Vector3(0, 0, -1); let jolt = 0, fov = 60, orbit = 0;
+// ---- Camera: rides along the slope, not at a height above the rider, so the way ahead stays in sight on steep ground
+const VIEWS = [{ name: 'Standard', back: 5.4, up: 2.75, ahead: 1 }, { name: 'High', back: 9.5, up: 5.4, ahead: 1.25 }, { name: 'Close', back: 3.7, up: 1.75, ahead: .8 }];
+let view = 0; try { view = Math.max(0, VIEWS.findIndex(x => x.name === localStorage.getItem('ride:view'))); } catch {}
+function change() { if (phase !== 'ride' && phase !== 'count' || paused) return; view = (view + 1) % VIEWS.length; try { localStorage.setItem('ride:view', VIEWS[view].name); } catch {} call(`${VIEWS[view].name} view`, '', true); }
+const eye = new Vector3(), aim = new Vector3(), v = new Vector3(), t = new Vector3(), w = new Vector3(), go = new Vector3(0, 0, -1), to = new Vector3(); let jolt = 0, fov = 60, orbit = 0;
 function look(dt, jump) {
-  v.set(S.vx, S.vy, S.vz); const sp = v.length(), dir = t.set(S.vx, 0, S.vz); if (dir.lengthSq() < 4 || S.down > 0) dir.copy(go); dir.normalize(); go.lerp(dir, jump ? 1 : ease(dt, .16)).normalize(); const wide = innerWidth / innerHeight, cine = phase === 'door' || phase === 'done';
-  if (cine) { orbit += dt * .10; const a = phase === 'door' ? 2.5 + Math.sin(orbit * .9) * .55 : orbit * 2 + 2.6, r = (phase === 'door' ? 5.2 : 7) * (wide > 1 ? 1 : 1.15); w.set(S.x + Math.sin(a) * r, 0, S.z + Math.cos(a) * r); w.y = Math.max(G.height(w.x, w.z) + .75, S.y - .6); }
-  else { w.set(S.x, S.y, S.z).addScaledVector(go, -(4.0 + sp * .030 + (S.air ? .8 : 0))); w.y += 1.85 - S.crouch * .25 + (S.air ? .35 : 0); }
-  if (!jump) eye.addScaledVector(v, dt); eye.lerp(w, jump ? 1 : ease(dt, cine ? .5 : .13)); const low = G.height(eye.x, eye.z) + (cine ? .7 : 1.1); eye.y = Math.max(eye.y, low);
-  w.set(S.x, S.y + (cine ? 1.0 : 1.15), S.z); if (!cine) w.addScaledVector(v, .16); else if (wide > 1) { v.set(eye.x - S.x, 0, eye.z - S.z).normalize(); w.x += v.z * -1.7; w.z += v.x * 1.7; } else w.y -= 1.75; v.set(S.vx, S.vy, S.vz); if (!jump) aim.addScaledVector(v, dt); aim.lerp(w, jump ? 1 : ease(dt, .09));
+  v.set(S.vx, S.vy, S.vz); const sp = v.length(), dir = t.set(S.vx, 0, S.vz); if (dir.lengthSq() < 4 || S.down > 0) dir.copy(go); dir.normalize(); go.lerp(dir, jump ? 1 : ease(dt, .16)).normalize(); const wide = innerWidth / innerHeight, cine = phase === 'door' || phase === 'done', land = (a, b) => G.height(a, b);
+  if (cine) {
+    orbit += dt * .10; const a = phase === 'door' ? 2.5 + Math.sin(orbit * .9) * .55 : orbit * 2 + 2.6, r = (phase === 'door' ? 5.2 : 7) * (wide > 1 ? 1 : 1.15); w.set(S.x + Math.sin(a) * r, 0, S.z + Math.cos(a) * r); w.y = Math.max(land(w.x, w.z) + .75, S.y - .6);
+    if (!jump) eye.addScaledVector(v, dt); eye.lerp(w, jump ? 1 : ease(dt, .5)); eye.y = Math.max(eye.y, land(eye.x, eye.z) + .7);
+    w.set(S.x, S.y + 1, S.z); if (wide > 1) { v.set(eye.x - S.x, 0, eye.z - S.z).normalize(); w.x += v.z * -1.7; w.z += v.x * 1.7; } else w.y -= 1.75;
+  } else {
+    input.gaze(dt); const V = VIEWS[view], c = Math.cos(input.turn), s = Math.sin(input.turn), k = input.tilt, back = V.back + sp * .028 + (S.air ? .7 : 0), up = V.up * (1 + Math.max(0, k) * 1.9 + Math.min(0, k) * .45) - S.crouch * .2; to.set(go.x * c - go.z * s, 0, go.z * c + go.x * s);
+    w.set(S.x - to.x * back, 0, S.z - to.z * back); w.y = Math.max((land(w.x, w.z) + land(w.x + to.x * 1.6, w.z + to.z * 1.6) - (S.air ? 9 : 0)) / 2 + up, S.y + up * (S.air ? 1 : .55));
+    if (!jump) eye.addScaledVector(v, dt); eye.lerp(w, jump ? 1 : ease(dt, .13));
+    // Over anything between here and the rider
+    const chest = S.y + 1; eye.y = Math.max(eye.y, land(eye.x, eye.z) + 1.1, chest + (land((eye.x + S.x) / 2, (eye.z + S.z) / 2) + .5 - chest) * 2);
+    // Look at the ground some way ahead, averaged so bumps don't nod the view
+    const A = Math.min(22, 11 + sp * .32) * V.ahead; let y = 0; for (const m of [.6, 1, 1.4]) y += land(S.x + to.x * A * m, S.z + to.z * A * m) / 3; const rise = Math.atan2(S.y + 1 - eye.y, back) - .13; w.set(S.x + to.x * A, Math.max(y + 1.1, eye.y + Math.tan(rise) * (back + A)) - Math.min(0, k) * A * .42 - Math.max(0, k) * A * .25, S.z + to.z * A); // and keep the rider below the upper third
+  }
+  v.set(S.vx, S.vy, S.vz); if (!jump) aim.addScaledVector(v, dt); aim.lerp(w, jump ? 1 : ease(dt, cine ? .09 : .15));
   jolt *= Math.exp(-dt / .16); const shake = (jolt * .10 + clamp((sp - 24) / 40) * .018 + S.boost * .016) * (cine ? 0 : 1), n = (a, b) => Math.sin(now * a) * Math.sin(now * b + a); cam.position.set(eye.x + n(47, 31) * shake, eye.y + n(53, 37) * shake - jolt * .10 * (cine ? 0 : 1), eye.z + n(41, 29) * shake);
-  cam.up.set(0, 1, 0); cam.lookAt(aim); if (!cine) cam.rotateZ(-S.lean * .05); fov += ((cine ? 44 : 55 + Math.min(17, sp * .44) + S.boost * 9) - fov) * (jump ? 1 : ease(dt, .28)); cam.fov = wide > 1 ? fov : Math.min(86, fov * 1.14); cam.aspect = wide; cam.updateProjectionMatrix();
+  cam.up.set(0, 1, 0); cam.lookAt(aim); if (!cine) cam.rotateZ(-S.lean * .05); fov += ((cine ? 44 : 58 + Math.min(15, sp * .40) + S.boost * 8) - fov) * (jump ? 1 : ease(dt, .28)); cam.fov = wide > 1 ? fov : Math.min(86, fov * 1.14); cam.aspect = wide; cam.updateProjectionMatrix();
 }
 
 // ---- Every frame
@@ -146,7 +159,8 @@ function nav(dx, dy) {
   if (input.playing) return; const box = $('find').open ? $('find') : !$('stop').hidden ? $('stop') : !$('done').hidden ? $('done') : $('door'), all = [...box.querySelectorAll('button')].filter(b => b.offsetParent), from = document.activeElement; if (!all.includes(from)) return all[0]?.focus({ focusVisible: true }); const mid = e => { const r = e.getBoundingClientRect(); return [r.left + (dy ? 0 : r.width / 2), r.top + r.height / 2]; }, [x, y] = mid(from); let win = null, least = 1e9;
   for (const b of all) { if (b === from) continue; const [u, w] = mid(b), a = (u - x) * dx + (w - y) * dy, c = Math.abs((u - x) * dy) + Math.abs((w - y) * dx); if (a > 6 && a + c * (dy ? .4 : 4) < least) { least = a + c * (dy ? .4 : 4); win = b; } } win?.focus({ focusVisible: true });
 }
-input.on = { pause: () => phase === 'done' || phase === 'door' ? 0 : pause(), again, nav, press: () => { if (!input.playing) { const f = document.activeElement; f?.matches?.('button') ? f.click() : nav(0, 1); } }, back: () => { if ($('find').open) $('find').close(); else if (paused) pause(false); else if (phase === 'done') menu(); } };
+$('b-view').onclick = change;
+input.on = { view: change, pause: () => phase === 'done' || phase === 'door' ? 0 : pause(), again, nav, press: () => { if (!input.playing) { const f = document.activeElement; f?.matches?.('button') ? f.click() : nav(0, 1); } }, back: () => { if ($('find').open) $('find').close(); else if (paused) pause(false); else if (phase === 'done') menu(); } };
 $('b-find').onclick = $('d-find').onclick = () => { $('find').showModal(); $('q').value = ''; $('hits').replaceChildren(); $('q').focus(); }; $('find').onclick = e => e.target === $('find') && $('find').close();
 let qt; $('q').oninput = () => { clearTimeout(qt); qt = setTimeout(async () => { const w = $('q').value.trim(); if (w.length < 2) return $('hits').replaceChildren(); let r; try { r = await search(w); } catch { $('hits').textContent = 'Search unavailable'; return; } if ($('q').value.trim() !== w) return; $('hits').replaceChildren(...r.map(p => { const b = document.createElement('button'), s = document.createElement('small'); b.type = 'button'; b.textContent = p.label || p.name; s.textContent = p.label ? p.name || '' : p.area; b.append(s); b.onclick = async () => { $('find').close(); remember(p); await settle(p); if (sound.node) { sound.wake()?.catch(() => {}); sound.play(here.world); } }; return b; })); if (!r.length) $('hits').textContent = 'No results'; }, 260); };
 $('find').querySelector('form').onsubmit = e => { e.preventDefault(); $('hits').querySelector('button')?.click(); };
@@ -154,7 +168,7 @@ document.addEventListener('visibilitychange', () => { if (params.has('still')) r
 sound.onNote = e => sky.note(e, sound.latency); sound.onState = s => { state = s; };
 setInterval(() => { if (paused || !sound.node || !opened || document.hidden) return; if (sound.ctx.state !== 'running') { sound.ctx.resume().catch(() => {}); return; } if (performance.now() - sound.heard > 6000 || Math.abs(Date.now() / 1000 - sound.clock) > 3) sound.play(here.world); }, 4000);
 
-window.ride = { log, input, sound, here, gl, cam, U, scene, get S() { return S; }, get G() { return G; }, get info() { return info; }, get phase() { return phase; }, get state() { return state; }, set mode(m) { mode = m; picks(); }, set face(f) { face = f; load(); }, set kit(k) { kit = k; attract(); }, light, tick, settle, start, begin, pause, me: () => me, look };
+window.ride = { log, input, sound, here, gl, cam, U, scene, get S() { return S; }, get G() { return G; }, get info() { return info; }, get phase() { return phase; }, get state() { return state; }, set mode(m) { mode = m; picks(); }, set view(i) { view = i; }, set face(f) { face = f; load(); }, set kit(k) { kit = k; attract(); }, light, tick, settle, start, begin, pause, me: () => me, look };
 (async () => {
   G = await core(); ground = new Ground(G); trees = new Trees(G); built = new Built(G); notes = new Notes(); track = new Track(G); spray = new Spray(); falling = new Falling(); me = new Rider(0); ghost = new Rider(5); ghost.visible = false; scene.add(ground, trees, built, track, notes, me, ghost, sky, spray, falling); field(0); picks(); requestAnimationFrame(frame);
   const at = params.get('at')?.split(',').map(Number); if (params.has('mode')) mode = params.get('mode'); if (params.has('face')) face = +params.get('face'); await settle(at?.length === 2 && at.every(isFinite) ? { lat: at[0], lon: at[1], name: params.get('name') } : await first());
