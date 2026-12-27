@@ -20,7 +20,7 @@ async function settle(p) {
   const me = ++token; place = p; view.at(p.lat, p.lon); tz = null; world = { lat: Math.round(p.lat * 10) / 10, lon: Math.round(p.lon * 10) / 10 }; window.now.sources = null;
   try { await loadAtlas(); if (me !== token) return; Object.assign(world, placeFacts(p.lat, p.lon, new Date(now()))); } catch (e) { console.warn('No atlas; using latitude alone.', e.message); }
   if (me !== token) return;
-  look(); if (!p.name) nameOf(p.lat, p.lon).then(n => { if (me === token) { p.name = n; if (playing) caption(); } }).catch(() => {});
+  look(); if (!p.name) nameOf(p.lat, p.lon).then(n => { if (me === token) { p.name = n; playing ? caption() : door(); } }).catch(() => {});
   let arrived; const weather = new Promise(r => arrived = r); live(me, arrived).then(arrived);
   await Promise.race([weather, new Promise(r => setTimeout(r, 4000))]);
 }
@@ -48,14 +48,16 @@ async function refresh() {
 setInterval(refresh, 10 * 60e3);
 addEventListener('online', () => place && live());
 
+const named = () => place.name || `${Math.abs(place.lat).toFixed(1)}° ${place.lat < 0 ? 'S' : 'N'}, ${Math.abs(place.lon).toFixed(1)}° ${place.lon < 0 ? 'W' : 'E'}`;
+const door = () => { if (!opened) $('line').textContent = named() + (place.guess ? ' (from time zone)' : ''); };
 function caption() {
-  $('where').textContent = place.name || `${Math.abs(place.lat).toFixed(1)}° ${place.lat < 0 ? 'S' : 'N'}, ${Math.abs(place.lon).toFixed(1)}° ${place.lon < 0 ? 'W' : 'E'}`;
+  $('where').textContent = named();
   let t; try { t = new Date(now()).toLocaleString(undefined, { timeZone: tz || undefined, weekday: 'long', hour: 'numeric', minute: '2-digit' }); } catch { t = ''; }
   $('when').textContent = tz || !place.away ? t : ''; $('note').textContent = place.guess ? 'Approximate location, from your time zone' : ''; $('caption').classList.add('show'); clearTimeout(caption.t); caption.t = setTimeout(() => $('caption').classList.remove('show'), 7500);
 }
 async function begin(find) {
   opened ??= sound.open(); body.classList.add('on'); wake();
-  try { await opened; } catch (e) { opened = null; body.classList.remove('on'); $('line').textContent = 'This browser would not start the sound engine. A current Safari, Chrome, Edge or Firefox should work.'; console.error(e); return; }
+  try { await opened; } catch (e) { opened = null; body.classList.remove('on'); $('line').textContent = 'Audio failed to start. Requires a current version of Safari, Chrome, Edge or Firefox.'; console.error(e); return; }
   if (!playing) { $('where').textContent = 'Listening'; $('when').textContent = $('note').textContent = ''; $('caption').classList.add('show'); }
   const p = await find(), mine = settle(p), me = token; await mine; if (me !== token) return; // a newer choice has taken over
   guessed = !('temp' in world); sound.play(world, now() / 1000); playing = true; $('b-stop').textContent = 'Pause'; caption(); lock();
@@ -79,7 +81,7 @@ if (!document.fullscreenEnabled) $('b-full').hidden = true;
 $('b-stop').onclick = async () => { if (playing) { playing = false; sound.volume(0); setTimeout(() => !playing && sound.ctx.suspend(), 500); $('b-stop').textContent = 'Play'; } else { await sound.ctx.resume(); playing = true; sound.volume(1); tend(); $('b-stop').textContent = 'Pause'; } };
 $('b-find').onclick = () => { $('find').showModal(); $('q').value = ''; $('hits').replaceChildren(); $('q').focus(); };
 $('find').onclick = e => e.target === $('find') && $('find').close();
-let qt; $('q').oninput = () => { clearTimeout(qt); qt = setTimeout(async () => { const q = $('q').value.trim(); if (q.length < 2) return $('hits').replaceChildren(); let r = []; try { r = await search(q); } catch { $('hits').textContent = 'Search is offline just now.'; return; } if ($('q').value.trim() !== q) return; $('hits').replaceChildren(...r.map(p => { const b = document.createElement('button'), s = document.createElement('small'); b.type = 'button'; b.textContent = p.name; s.textContent = p.area; b.append(s); b.onclick = () => { $('find').close(); begin(async () => ({ ...p, away: true })); }; return b; })); if (!r.length) $('hits').textContent = 'Nothing by that name.'; }, 260); };
+let qt; $('q').oninput = () => { clearTimeout(qt); qt = setTimeout(async () => { const q = $('q').value.trim(); if (q.length < 2) return $('hits').replaceChildren(); let r = []; try { r = await search(q); } catch { $('hits').textContent = 'Search unavailable'; return; } if ($('q').value.trim() !== q) return; $('hits').replaceChildren(...r.map(p => { const b = document.createElement('button'), s = document.createElement('small'); b.type = 'button'; b.textContent = p.name; s.textContent = p.area; b.append(s); b.onclick = () => { $('find').close(); begin(async () => ({ ...p, away: true })); }; return b; })); if (!r.length) $('hits').textContent = 'Nothing by that name.'; }, 260); };
 $('find').querySelector('form').onsubmit = e => { e.preventDefault(); $('hits').querySelector('button')?.click(); };
 let wt; function wake() { body.classList.add('awake'); clearTimeout(wt); wt = setTimeout(() => { if (!$('find').open && !$('bar').contains(document.querySelector(':focus-visible'))) body.classList.remove('awake'); }, 3800); }
 for (const e of ['pointermove', 'pointerdown', 'keydown']) addEventListener(e, wake, { passive: true });
@@ -114,5 +116,5 @@ engineBytes().catch(() => {}); loadAtlas().catch(() => {});
     const test = new AudioContext(), free = await Promise.race([test.resume().then(() => true, () => false), new Promise(r => setTimeout(r, 900, false))]); test.close();
     if (free && !opened) return begin(async () => p);
   }
-  if (!opened) settle(p); if (at && params.has('name')) $('here').textContent = 'Listen', $('here').onclick = () => begin(async () => p);
+  if (!opened) { settle(p); door(); } if (at && params.has('name')) $('here').textContent = 'Listen', $('here').onclick = () => begin(async () => p);
 })();

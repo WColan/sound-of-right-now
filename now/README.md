@@ -11,7 +11,7 @@ Generative music and visuals for a place at the current moment. A Rust engine co
 | `node_modules/.bin/vite build now/web` | Production build to `now/dist` |
 | `cargo test --release` (in `now/core`) | Engine tests |
 | `node now/tools/moment.mjs <lat> <lon> <id> <seconds> <outdir> [name]` | Record a place as it is now |
-| `render nights` / `render score <scene> <n>` (in `now/core/target/release`) | Print night types / scores |
+| `render nights [local hour]` / `render score <scene> <n>` (in `now/core/target/release`) | Print day or night types for 16 places / scores |
 
 ## Behaviour
 
@@ -38,10 +38,21 @@ Browsers require one tap before audio starts. Chrome starts unattended with `--a
 | File | Contents |
 |---|---|
 | `core/src/world.rs` | Inputs and derived values |
-| `core/src/score.rs` | Composition, including six night types: tide, city, grove, open, frost, vigil |
-| `core/src/engine.rs`, `core/src/dsp/` | Synthesis, reverb, spatial output |
-| `web/src/forms.js`, `view.js`, `colour.js` | Eight visual forms, shader, palette |
+| `core/src/score.rs` | Composition |
+| `core/src/engine.rs`, `core/src/dsp/` | Synthesis, reverb, spatial output, levelling |
+| `web/src/forms.js`, `view.js`, `colour.js` | Ten visual forms, shader, palette |
 | `web/src/why.js` | Details panel, read back from the engine |
+
+### What belongs to a place
+
+| Property | Scope |
+|---|---|
+| Melody: one figure, stated three times | Opening shared across 9°, middle across 1.5°, ending across 0.1° |
+| Home key, usual melody instrument, tempo and mode offsets | 0.1° |
+| Night type: tide, city, grove, open, frost, vigil | Weighted by inputs, with a fixed local bias |
+| Day type: shore, street, canopy, field, plain, ice | Weighted by inputs, with a fixed local bias |
+
+A place uses its second-ranked type in up to 30% of chapters. Loudness aims for −18 LUFS by day and −20.5 LUFS at night.
 
 ## Data
 

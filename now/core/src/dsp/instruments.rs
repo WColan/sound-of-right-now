@@ -28,7 +28,7 @@ impl Inst {
     /// Level trims, set from measured K-weighted loudness so parts balance by default.
     pub fn trim(self) -> f32 { super::db(TRIM_DB[self as usize]) }
 }
-pub static TRIM_DB: [f32; 22] = [1.3, -2.6, -2.5, -0.8, -5.9, -5.1, -12.1, -10.4, -7.1, -13.1, -11.6, -10.3, -14.7, -13.8, -11.0, -9.7, 3.3, -1.3, -8.0, -6.0, -8.9, -11.3];
+pub static TRIM_DB: [f32; 22] = [1.3, -2.6, -2.5, -0.8, -5.9, -5.1, -12.1, -10.4, -7.1, -13.1, -11.6, -10.3, -14.7, -13.8, -11.0, -9.7, 1.8, -1.3, -8.0, -6.0, -8.9, -11.3];
 
 /// How the wooden body of an instrument colours what the string gives it.
 fn body(inst: Inst, f: f32) -> f32 {
@@ -56,11 +56,15 @@ impl Struck {
         let f0 = hz(midi);
         let mut b = Bank::new();
         let mut k = 0;
+        let mut last = (1.0f32, 0.0f32);
         let mut put = |b: &mut Bank, f: f32, a: f32, t60: f32, r: &mut Rng| {
             if k >= N || f > sr * 0.42 || a.abs() < 1e-5 { return; }
             // Fade modes near the top of hearing so nothing sounds brittle.
             let a = a / (1.0 + (f / 9000.0).powi(4));
-            let phase = r.bi() * 0.4;
+            // Overtones set off out of step, or together they would crack like a whip.
+            // Near twins start together, or they would cancel.
+            let phase = if (f / last.0 - 1.0).abs() < 0.03 { last.1 + r.bi() * 0.4 } else { r.bi() * 2.4 };
+            last = (f, phase);
             b.start(k, phase);
             b.freq(k, 2.0 * PI * f / sr, (-6.91 / (t60.max(0.02) * sr)).exp());
             b.amp_now(k, a);

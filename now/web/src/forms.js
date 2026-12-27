@@ -3,17 +3,19 @@
 // one thing into another. Which forms come, and when, is decided by the place and the
 // world's clock, just as the music's chapters are: same place, same moment, same picture.
 export const CHAPTER = 432, SPAN = CHAPTER / 3;
-const KEYS = ['strata', 'rings', 'terrain', 'lines', 'bands', 'dots', 'sheen', 'weave', 'glow', 'gap', 'layers', 'warp'];
-//            strata rings terrain lines bands dots sheen weave glow  gap layers warp
+const KEYS = ['strata', 'rings', 'terrain', 'lines', 'bands', 'dots', 'sheen', 'weave', 'glow', 'gap', 'layers', 'warp', 'poles', 'agate'];
+//            strata rings terrain lines bands dots sheen weave glow  gap layers warp poles agate
 export const FORMS = {
-  threads: { v: [1,   0,   0,      1,    0,    0,   0,    0,    .10,  1,  9,    1],    w: s => 1.5 + s.wind * .5 },
-  rings:   { v: [.06, 1,   .10,    .85,  .10,  0,   0,    0,    .15,  1.5, 8,   .8],   w: s => .5 + .8 * s.rain + .7 * s.night * s.lit + .4 * s.sea },
-  terrain: { v: [.10, 0,   1,      .85,  .22,  0,   0,    0,    .10,  1.15, 11, 1],    w: s => .35 + .9 * s.open * (1 - .5 * s.sea) + .4 * s.green },
-  veils:   { v: [.75, .10, .55,    .10,  1,    0,   0,    0,    .30,  2,  8,    1.5],  w: s => .5 + .9 * s.golden + .5 * s.haze + .4 * s.cloud },
-  grain:   { v: [.45, .15, .75,    0,    .12,  1,   0,    0,    .20,  1.6, 7,   1.2],  w: s => .35 + .8 * s.arid + .9 * s.snow + .7 * s.night * (1 - s.cloud) + .4 * s.haze },
-  silk:    { v: [1,   0,   .12,    .85,  .05,  0,   0,    1,    .15,  1.25, 9,  1.6],   w: s => .2 + 1.1 * s.human },
-  water:   { v: [.80, .12, .15,    .10,  0,    0,   1,    0,    .20,  2.4, 7,   1.6],  w: s => .15 + 1.1 * s.sea + .6 * s.rain + .3 * s.wet },
-  light:   { v: [.40, .30, .40,    0,    .20,  .10, .10,  0,    1,    2,  5,    1.4],  w: s => .3 + .5 * s.night + .5 * s.golden + .4 * s.cloud },
+  threads: { v: [1,   0,   0,      1,    0,    0,   0,    0,    .10,  1,  9,    1, 0, 0],    w: s => 1.5 + s.wind * .5 },
+  rings:   { v: [.06, 1,   .10,    .85,  .10,  0,   0,    0,    .15,  1.5, 8,   .8, 0, 0],   w: s => .5 + .8 * s.rain + .7 * s.night * s.lit + .4 * s.sea },
+  terrain: { v: [.10, 0,   1,      .85,  .22,  0,   0,    0,    .10,  1.15, 11, 1, 0, 0],    w: s => .35 + .9 * s.open * (1 - .5 * s.sea) + .4 * s.green },
+  veils:   { v: [.75, .10, .55,    .10,  1,    0,   0,    0,    .30,  2,  8,    1.5, 0, 0],  w: s => .5 + .9 * s.golden + .5 * s.haze + .4 * s.cloud },
+  grain:   { v: [.45, .15, .75,    0,    .12,  1,   0,    0,    .20,  1.6, 7,   1.2, 0, 0],  w: s => .35 + .8 * s.arid + .9 * s.snow + .7 * s.night * (1 - s.cloud) + .4 * s.haze },
+  silk:    { v: [1,   0,   .12,    .85,  .05,  0,   0,    1,    .15,  1.25, 9,  1.6, 0, 0],   w: s => .2 + 1.1 * s.human },
+  water:   { v: [.80, .12, .15,    .10,  0,    0,   1,    0,    .20,  2.4, 7,   1.6, 0, 0],  w: s => .15 + 1.1 * s.sea + .6 * s.rain + .3 * s.wet },
+  light:   { v: [.40, .30, .40,    0,    .20,  .10, .10,  0,    1,    2,  5,    1.4, 0, 0],  w: s => .3 + .5 * s.night + .5 * s.golden + .4 * s.cloud },
+  poles:   { v: [.10, 0,   .08,    .85,  .12,  0,   0,    0,    .20,  1.3, 9,   .9, 1, 0],   w: s => .3 + .7 * s.night * (1 - s.cloud) + .6 * s.aurora + .3 * s.sea },
+  agate:   { v: [.15, 0,   0,      .75,  .45,  0,   0,    0,    .12,  1.35, 9,  1,  0, 1],   w: s => .3 + .5 * s.arid + .5 * s.green + .4 * s.wet },
 };
 export const NAMES = Object.keys(FORMS);
 

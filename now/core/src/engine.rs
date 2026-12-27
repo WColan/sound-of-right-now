@@ -81,7 +81,9 @@ impl Engine {
         // The second pattern wanders slowly around the listener.
         if ev.role == Role::Counter { ev.az += 0.55 * (self.now * std::f64::consts::TAU / 47.0).sin() as f32; }
         if self.mute[ev.role as usize] { return; }
-        let gain = ev.gain * ev.inst.trim();
+        // After dark the tune and the bass sit further back in the room.
+        let hush = if matches!(ev.role, Role::Lead | Role::Bass) { 1.0 - 0.2 * self.sense.night } else { 1.0 };
+        let gain = ev.gain * ev.inst.trim() * hush;
         let mk = |kind, enc| Voice { kind, enc, gain, verb: ev.verb, echo: ev.echo, wait, role: ev.role };
         let r = &mut self.rng;
         if ev.inst.perc() {
@@ -177,6 +179,7 @@ impl Engine {
             let g = self.fade * self.fade * OUT;
             l[k] *= g; r[k] *= g;
         }
+        self.master.target = -18.0 - 2.5 * self.sense.night;
         self.master.process(l, r);
     }
     pub fn voices(&self) -> usize { self.voices.len() }

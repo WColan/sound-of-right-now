@@ -5,9 +5,9 @@ void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(p*2.-
 const MAX = 32;
 const FS = `#version 300 es
 precision highp float;out vec4 o;
-uniform vec2 R;uniform float T,U,P,Z;uniform vec3 A,B,C,D;uniform vec4 W,X,Y,F1,F2,F3;uniform vec2 S,M,H,V;uniform vec4 N[${MAX}],K[${MAX}];uniform int Q;
+uniform vec2 R;uniform float T,U,P,Z;uniform vec3 A,B,C,D;uniform vec4 W,X,Y,F1,F2,F3;uniform vec2 F4;uniform vec2 S,M,H,V;uniform vec4 N[${MAX}],K[${MAX}];uniform int Q;
 // W wind,rain,haze,snow  X glow,night,cloud,tide  Y intensity,aurora,lines per unit,moonlit
-// F1 strata,rings,terrain,tilt  F2 lines,bands,dots,sheen  F3 weave,glow,layers,warp  H ring centre  V drift
+// F1 strata,rings,terrain,tilt  F2 lines,bands,dots,sheen  F3 weave,glow,layers,warp  F4 poles,agate  H ring centre  V drift
 float h(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*f*(f*(f*6.-15.)+10.);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);}
 float fb(vec2 p){float a=.5,s=0.;for(int i=0;i<4;i++){s+=a*n(p);p=mat2(1.6,1.2,-1.2,1.6)*p+3.1;a*=.5;}return s;}
@@ -25,6 +25,8 @@ float field(vec2 p,vec2 q){float w=.2+W.x*1.5,amp=(.018+.05*w)*F3.w;
  float f=s*F1.x;
  if(F1.y>.01)f+=(length(p-H)+(n(p*2.4+T*.05)-.5)*amp*1.3-T*.006)*F1.y;
  if(F1.z>.01)f+=(fb(p*1.15+V*T*.012+7.)-.47)*1.15*F1.z;
+ if(F4.x>.01){float d=0.;for(int i=0;i<3;i++){float a=float(i)*2.094+T*.013,b=.34+.13*sin(T*.021+float(i)*2.4);vec2 r=p-H*.35-vec2(cos(a),sin(a*1.3+1.))*b;d+=log(dot(r,r)+.004);}f+=(d*.085+(n(p*2.1+T*.04)-.5)*amp*1.2)*F4.x;}
+ if(F4.y>.01){vec2 w1=vec2(n(q*1.25+V*T*.010+2.),n(q*1.25-T*.012+9.))-.5;f+=(q.y*.42+(n(q*1.7+w1*2.3+T*.008)-.5)*.62+(n(q*4.1+w1*3.)-.5)*.07)*F4.y;}
  return f;}
 float line(float v,float g,float w){float d=abs(fract(v)-.5)/max(g,1e-4);return smoothstep(w+.75*U,max(0.,w-.75*U),d)*smoothstep(1.,.4,g);}
 void main(){
@@ -101,7 +103,7 @@ export class View {
     const f = this.form = formNow(this.cell, this.clock(), s, this.hold, this.kept), k2 = 1 - Math.exp(-dt * .4), G = n => { const i = 'f_' + n; return c[i] = c[i] === undefined ? f[n] : c[i] + (f[n] - c[i]) * k2; }, small = Math.min(innerWidth, innerHeight);
     // Lines gather as the music does. Never finer than the eye can follow, on a phone or a wall.
     const L = ease('L', Math.min(small / 9.5, 120 * small / innerHeight) / f.gap * (.84 + .3 * (s.intensity || 0)));
-    gl.uniform4f(u('F1'), G('strata'), G('rings'), G('terrain'), G('tilt')); gl.uniform4f(u('F2'), G('lines'), G('bands'), G('dots'), G('sheen')); gl.uniform4f(u('F3'), G('weave'), G('glow'), G('layers'), G('warp'));
+    gl.uniform4f(u('F1'), G('strata'), G('rings'), G('terrain'), G('tilt')); gl.uniform4f(u('F2'), G('lines'), G('bands'), G('dots'), G('sheen')); gl.uniform4f(u('F3'), G('weave'), G('glow'), G('layers'), G('warp')); gl.uniform2f(u('F4'), G('poles'), G('agate'));
     'ABCD'.split('').forEach((n, i) => gl.uniform3fv(u(n), rgb(this.pal[i])));
     gl.uniform4f(u('W'), ease('wind', s.wind), ease('rain', s.rain), ease('haze', s.haze), ease('snow', s.snow));
     gl.uniform4f(u('X'), ease('glow', Math.min(1, s.light * .55 + s.golden * .85) * (1 - s.cloud * .6)), ease('night', s.night), ease('cloud', s.cloud), ease('tide', s.tide));
