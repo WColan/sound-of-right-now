@@ -46,11 +46,11 @@ async function settle(p) {
 function clear() { track.reset(); notes.again(); $('calls').replaceChildren(); $('count').textContent = ''; $('done').hidden = $('stop').hidden = true; body.classList.remove('still'); }
 function field(n) { while (rivals.length < n) { const r = new Rider(rivals.length + 1); rivals.push(r); scene.add(r); } rivals.forEach((r, i) => { r.visible = i < n; U.uOthers.value[i].set(0, -1e4, 0, 0); }); field.n = n; }
 /** The slope behind the menu: a rider following today's line */
-function attract() { phase = 'door'; paused = false; body.className = 'door' + (input.last === 'Touch' ? ' touch' : ''); clear(); field(0); ghost.visible = false; run = null; G.restart(kit, 0); G.go(); G.auto(); for (let i = 0; i < 90; i++) S = G.step(.1); G.events(); look(1, true); if (!body.contains(document.activeElement) || document.activeElement === body) $('go').focus({ focusVisible: false }); }
+function attract() { phase = 'door'; paused = false; body.className = 'door' + (input.last === 'Touch' ? ' touch' : ''); clear(); field(0); ghost.visible = false; run = null; G.restart(kit, 0); G.go(); G.auto(); for (let i = 0; i < 90; i++) S = G.step(.1); G.events(); look(1, true); ground.fill(cam.position, U.uSun.value); if (!body.contains(document.activeElement) || document.activeElement === body) $('go').focus({ focusVisible: false }); }
 function begin() {
   if (!ready) return; document.activeElement?.blur?.(); body.className = 'on' + (input.last === 'Touch' ? ' touch' : ''); paused = false; clear(); if (day !== today()) load(); body.className = 'on' + (input.last === 'Touch' ? ' touch' : '');
   const b = best(key()); G.restart(kit, mode === 'race' ? 5 : 0); field(mode === 'race' ? 5 : 0); run = { tape: new Tape(), splits: [], best: b, top: null, air: 0, start: null }; run.ghost = mode === 'trial' && b?.run ? new Ghost(b.run, b.kit) : null; ghost.visible = !!run.ghost; if (ghost.visible) ghost.ghost(.42);
-  tips(); S = G.step(0); look(1, true); input.clear(); if (opened) sound.wake()?.catch(() => {}); if (timed(mode)) { phase = 'count'; run.n = 3; run.wait = 1.1; run.prev = null; } else { phase = 'ride'; G.go(); }
+  tips(); S = G.step(0); look(1, true); ground.fill(cam.position, U.uSun.value); input.clear(); if (opened) sound.wake()?.catch(() => {}); if (timed(mode)) { phase = 'count'; run.n = 3; run.wait = 1.1; run.prev = null; } else { phase = 'ride'; G.go(); }
 }
 // The controls, beside the first few starts on this device. The key has no day in it, so clearing out old courses leaves it alone.
 let seen = 0; try { seen = +localStorage.getItem('ride:starts') || 0; } catch {}

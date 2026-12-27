@@ -69,6 +69,8 @@ export class Ground extends Group {
     if (old) { old.mesh.geometry.dispose(); old.mesh.geometry = g; old.sun = this.sun.clone(); return old; }
     const mesh = new Mesh(g, this.mats[l]); mesh.position.set(x0, 0, z0); mesh.matrixAutoUpdate = false; mesh.updateMatrix(); mesh.visible = false; this.add(mesh); return { mesh, sun: this.sun.clone(), used: 0 };
   }
+  /** Finish the ground here before it is seen, or the rider would stand in a coarser version of it */
+  fill(cam, sun, ms = 140) { const t = performance.now(); do this.update(cam, sun, 12); while (this.wanted && performance.now() - t < ms); }
   /** Choose squares for this viewpoint, making new ones for at most `ms`. Returns how many are still wanted. */
   update(cam, sun, ms = 2.5) {
     this.sun.copy(sun); this.age++; const want = [], show = [], key = (l, i, j) => l * 1e8 + (i + 4000) * 1e4 + j + 4000;
@@ -84,7 +86,7 @@ export class Ground extends Group {
     };
     for (let j = -4; j <= 1; j++) for (let i = -3; i < 3; i++) if (near(0, i, j) < 7200) visit(0, i, j);
     for (const t of this.tiles.values()) t.mesh.visible = false; for (const t of show) t.mesh.visible = true;
-    want.sort((a, b) => a[0] - b[0]); const t0 = performance.now(); let made = 0;
+    this.wanted = want.length; want.sort((a, b) => a[0] - b[0]); const t0 = performance.now(); let made = 0;
     for (const [, l, i, j] of want) { if (made && performance.now() - t0 > ms) break; const t = this.make(l, i, j); t.used = this.age; this.tiles.set(key(l, i, j), t); made++; }
     if (!want.length) for (const [k, t] of this.tiles) if (t.sun.dot(this.sun) < .99996) { const l = Math.floor(k / 1e8), r = k - l * 1e8; this.make(l, Math.floor(r / 1e4) - 4000, r % 1e4 - 4000, t); break; } // follow the Sun, a square at a time
     if (this.tiles.size > 460) for (const [k, t] of this.tiles) if (this.age - t.used > 240) { this.drop(t); this.tiles.delete(k); }
