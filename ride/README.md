@@ -13,6 +13,10 @@ npm run dev      # http://localhost:5291
 
 `?at=lat,lon&name=Name` starts at a set place. `&mode=free|trial|race|tricks` and `&face=0..11` choose what is selected. `&auto` lets the rider steer themself. `&still` stops the clock, for tests that step time with `ride.tick(ms)`.
 
+### Full screen on iPhone
+
+Served from its own address, Ride added to the Home Screen opens without browser bars and draws behind the clock and the home bar. iOS reads these settings when the icon is added, so an older icon has to be removed and added again. The address must be https, which the sound needs. In a Claude artifact the page is a frame inside claude.ai, so claude.ai decides the space around it.
+
 ## Modes
 
 | | |

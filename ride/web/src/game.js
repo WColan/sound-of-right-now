@@ -14,7 +14,9 @@ import { Here, device, first, remember, search } from './here.js';
 import { Ghost, Tape, best, keep } from './store.js';
 
 const $ = i => document.getElementById(i), body = document.body, params = new URLSearchParams(location.search), clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), ease = (dt, t) => 1 - Math.exp(-dt / t);
-const gl = new WebGLRenderer({ canvas: $('view'), antialias: true, powerPreference: 'high-performance', stencil: false }); gl.info.autoReset = false; gl.autoClear = true;
+// Opened from a Home Screen rather than in a browser tab
+if (self === top && (navigator.standalone || matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches)) document.documentElement.classList.add('app');
+const canvas = $('view'), gl = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', stencil: false }); gl.info.autoReset = false; gl.autoClear = true;
 const scene = new Scene(), cam = new PerspectiveCamera(62, 1, .3, 12000), sky = new Sky(), input = new Input($('view'), $('t-boost')), sound = new RideSound();
 const MODES = { free: 'Free ride', trial: 'Time trial', race: 'Race', tricks: 'Tricks' }, KITS = ['Snowboard', 'Skis'];
 let G, ground, trees, built, scenery, lanes = [], notes, track, spray, falling, me, ghost, rivals = [], S = null, state = null, mode = 'free', face = 0, kit = 0, day = 0, info = null, infos = [], phase = 'door', paused = false, opened = null, q = 1, last = 0, ready = false, run = null, now = 0;
@@ -118,7 +120,7 @@ let view = 0; try { view = Math.max(0, VIEWS.findIndex(x => x.name === localStor
 function change() { if (phase !== 'ride' && phase !== 'count' || paused) return; view = (view + 1) % VIEWS.length; try { localStorage.setItem('ride:view', VIEWS[view].name); } catch {} call(`${VIEWS[view].name} view`, '', true); }
 const eye = new Vector3(), aim = new Vector3(), v = new Vector3(), t = new Vector3(), w = new Vector3(), go = new Vector3(0, 0, -1), to = new Vector3(); let jolt = 0, fov = 60, orbit = 0, idle = 0, drift = 0;
 function look(dt, jump) {
-  v.set(S.vx, S.vy, S.vz); const sp = v.length(), dir = t.set(S.vx, 0, S.vz); if (dir.lengthSq() < 4 || S.down > 0) dir.copy(go); dir.normalize(); go.lerp(dir, jump ? 1 : ease(dt, .16)).normalize(); const wide = innerWidth / innerHeight, cine = phase === 'door' || phase === 'done', land = (a, b) => G.height(a, b);
+  v.set(S.vx, S.vy, S.vz); const sp = v.length(), dir = t.set(S.vx, 0, S.vz); if (dir.lengthSq() < 4 || S.down > 0) dir.copy(go); dir.normalize(); go.lerp(dir, jump ? 1 : ease(dt, .16)).normalize(); const wide = canvas.clientWidth / canvas.clientHeight, cine = phase === 'door' || phase === 'done', land = (a, b) => G.height(a, b);
   if (cine) {
     orbit += dt * .10; const a = phase === 'door' ? 2.5 + Math.sin(orbit * .9) * .55 : orbit * 2 + 2.6, r = (phase === 'door' ? 5.2 : 7) * (wide > 1 ? 1 : 1.15); w.set(S.x + Math.sin(a) * r, 0, S.z + Math.cos(a) * r); w.y = Math.max(land(w.x, w.z) + .75, S.y - .6);
     if (!jump) eye.addScaledVector(v, dt); eye.lerp(w, jump ? 1 : ease(dt, .5)); eye.y = Math.max(eye.y, land(eye.x, eye.z) + .7);
@@ -141,7 +143,7 @@ function look(dt, jump) {
 
 // ---- Every frame
 const log = { t: [], make: 0, js: 0 };
-function size() { const d = Math.min(devicePixelRatio || 1, 2) * q; if (gl.getPixelRatio() !== d || gl.w !== innerWidth || gl.h !== innerHeight) { gl.setPixelRatio(d); gl.setSize(gl.w = innerWidth, gl.h = innerHeight, false); } }
+function size() { const w = canvas.clientWidth, h = canvas.clientHeight, d = Math.min(devicePixelRatio || 1, 2) * q; if (gl.getPixelRatio() !== d || gl.w !== w || gl.h !== h) { gl.setPixelRatio(d); gl.setSize(gl.w = w, gl.h = h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); } }
 let slow = 0, good = 0;
 function adapt(ms) { if (ms > 100) return; if (ms > 21) { slow++; good = 0; } else { slow = Math.max(0, slow - .4); good++; } if (slow > 30 && q > .5) { q = Math.max(.5, q * .87); slow = 0; adapt.wait = Math.min(7200, (adapt.wait || 1200) * 2); } if (good > (adapt.wait || 1200) && q < 1) { q = Math.min(1, q / .87); good = 0; } }
 let told = 0, boosting = 0; const BASE = { free: 0, trial: .24, race: .34, tricks: .16 };
