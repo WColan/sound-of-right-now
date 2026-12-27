@@ -6,7 +6,7 @@ export function loadAtlas(url = new URL('world.bin.gz', document.baseURI)) {
   return loading ??= (async () => {
     const r = await fetch(url);
     if (!r.ok) throw new Error('atlas ' + r.status);
-    let buf = new Uint8Array(await r.arrayBuffer());
+    let buf = url.pathname.endsWith('.json') ? Uint8Array.from(atob((await r.json()).gz), c => c.charCodeAt()) : new Uint8Array(await r.arrayBuffer());
     // Some servers unpack .gz for us; only unpack if still packed.
     if (buf[0] === 0x1f && buf[1] === 0x8b) buf = new Uint8Array(await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
     const undo = (o, w, h) => { for (let y = 0; y < h; y++) for (let x = 1, k = o + y * w + 1; x < w; x++, k++) buf[k] += buf[k - 1]; };
@@ -15,6 +15,9 @@ export function loadAtlas(url = new URL('world.bin.gz', document.baseURI)) {
     B = buf;
   })().catch(e => { loading = null; throw e; });
 }
+
+/** One of the fine layers as stored: 0 elevation, 1 people, 2 distance to the coast (128 and up is land). */
+export const raster = i => B?.subarray(28 * N1 + i * N2, 28 * N1 + (i + 1) * N2);
 
 const temp = v => v ? (v - 1) / 254 * 105 - 60 : NaN;
 const rain = v => v ? ((v - 1) / 254) ** 2 * 1600 : NaN;

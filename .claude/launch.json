@@ -57,6 +57,20 @@
         "127.0.0.1"
       ],
       "port": 5192
+    },
+    {
+      "name": "now-artifact",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "5193",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "now/dist-artifact"
+      ],
+      "port": 5193
     }
   ]
 }

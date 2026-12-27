@@ -20,6 +20,18 @@ Generative music and visuals for a place at the current moment. A Rust engine co
 - Coordinates are rounded to 0.1° before any request.
 - If a source fails, playback continues from climate data and astronomy.
 
+## Claude artifact
+
+`now/artifact/build.sh` assembles `now/dist-artifact`, a version that needs no network and no location permission. It uses the live app's own files, with `data.js` and `place.js` replaced.
+
+| | Web app | Artifact |
+|---|---|---|
+| Location | Device, or time zone | Time zone, search (70,285 towns), map or coordinates. The last place chosen in the device's own time zone is kept as Home |
+| Weather, air, waves, birds, earthquakes, geomagnetic | Live | Unavailable; climate averages instead |
+| Sun, moon, planets, season, population, language | Yes | Yes |
+
+`artifact/places.json` is made by `tools/places.py` from GeoNames cities5000 (CC BY 4.0).
+
 ## Gallery mode
 
 Add `?gallery` to the address, or press G. Hides all controls and defaults to speakers.

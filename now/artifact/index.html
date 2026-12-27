@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b1020">
+<title>Now, live</title>
+<meta name="claude:search" content="Generative music and abstract full-screen visuals made on the spot for a chosen place at the current moment, from the time, sun, moon, planets, season, climate and population. Pick a town, tap the map or type coordinates. Details shows key, mode, tempo, chord, instruments and inputs. An ambient music player.">
+<link rel="stylesheet" href="./src/style.css">
+<style>#map{position:static;width:min(100%,1100px);height:auto;margin:22px auto 0;cursor:crosshair}#map[hidden]{display:none}#map:not([hidden])+#hits{min-height:0;padding:0}#find small a{color:inherit}#find>form>small{display:block;margin-top:14px;opacity:.7}</style>
+</head>
+<body>
+<canvas id="view" aria-hidden="true"></canvas>
+<main id="door">
+  <h1>Now</h1>
+  <p id="line">&nbsp;</p>
+  <div class="row"><button id="here" class="big">Listen</button><button id="d-find" class="big quiet">Find a place</button><button id="away" class="big quiet">Somewhere else</button></div>
+</main>
+<div id="caption" aria-live="polite"><span id="where"></span><span id="when"></span><span id="note"></span></div>
+<nav id="bar" aria-label="Controls">
+  <button id="b-here">Home</button><button id="b-away">Somewhere else</button><button id="b-find">Find a place</button>
+  <span class="gap"></span>
+  <button id="b-stop">Pause</button><button id="b-why" aria-controls="why">Details</button>  <button id="b-out" title="Switch between headphones and speakers">Headphones</button><button id="b-full">Full screen</button>
+</nav>
+<aside id="why" aria-label="Details" hidden><button id="w-close">Close</button><div id="w-body"></div></aside>
+<dialog id="find"><form method="dialog"><label for="q">Find a place</label><input id="q" type="search" autocomplete="off" enterkeyhint="search" placeholder="Town or coordinates"><canvas id="map" width="1440" height="720" role="img" aria-label="World map. Tap to choose a place."></canvas><div id="hits"></div><small>Place names: <a href="https://www.geonames.org">GeoNames</a>, CC BY 4.0</small></form></dialog>
+<script type="module" src="./src/main.js"></script>
+<script type="module" src="./src/map.js"></script>
+</body>
+</html>
