@@ -98,6 +98,36 @@ impl Reverb {
     }
 }
 
+/// First reflections from six surfaces of an uneven room. Each is the scene mirrored in
+/// that surface, a little later and duller. They are what puts sound outside the head.
+pub struct Early { buf: Vec<[f32; 4]>, w: usize, lp: [[OnePole; 4]; 6], taps: [usize; 6], pub level: f32, now: f32 }
+/// Mirrored axis (ambisonic order Y Z X), side of the wall, milliseconds, strength
+const WALLS: [(usize, f32, f32, f32); 6] = [(2, -1.0, 6.7, 0.62), (1, 1.0, 11.3, 0.60), (1, -1.0, 15.9, 0.56), (3, 1.0, 20.3, 0.48), (2, 1.0, 25.1, 0.40), (3, -1.0, 31.7, 0.42)];
+impl Early {
+    pub fn new(sr: f32) -> Early {
+        let mut lp: [[OnePole; 4]; 6] = Default::default();
+        for (k, w) in lp.iter_mut().enumerate() { for p in w.iter_mut() { p.set(6200.0 - 550.0 * k as f32, sr); } }
+        Early { buf: vec![[0.0; 4]; (0.05 * sr) as usize], w: 0, lp, taps: std::array::from_fn(|k| (WALLS[k].2 * 0.001 * sr) as usize), level: 0.4, now: 0.0 }
+    }
+    pub fn process(&mut self, x: &[[f32; BLOCK]; 4], out: &mut [[f32; BLOCK]; CH]) {
+        let n = self.buf.len();
+        for s in 0..BLOCK {
+            self.now += (self.level - self.now) * 0.0002;
+            self.buf[self.w] = [x[0][s], x[1][s], x[2][s], x[3][s]];
+            for (k, (axis, side, _, g)) in WALLS.iter().enumerate() {
+                let v = self.buf[(self.w + n - self.taps[k]) % n];
+                let g = g * self.now;
+                for c in 0..4 {
+                    let mut y = if c == *axis { -v[c] } else { v[c] };
+                    if c == *axis { y = y * 0.6 + side * v[0] * 0.7; } // and it comes from the wall
+                    out[c][s] += self.lp[k][c].lp(y) * g;
+                }
+            }
+            self.w = (self.w + 1) % n;
+        }
+    }
+}
+
 /// Tempo-synced echo that bounces between two directions.
 pub struct Echo { buf: Vec<f32>, w: usize, lp: OnePole, hp: OnePole, d: f32, sr: f32 }
 impl Echo {

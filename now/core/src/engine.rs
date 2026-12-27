@@ -6,7 +6,7 @@ use crate::dsp::binaural::Binaural;
 use crate::dsp::instruments::{Inst, Struck, Sustain};
 use crate::dsp::master::Master;
 use crate::dsp::perc::Perc;
-use crate::dsp::reverb::{Echo, Reverb};
+use crate::dsp::reverb::{Early, Echo, Reverb};
 use crate::dsp::BLOCK;
 use crate::rng::Rng;
 use crate::score::*;
@@ -28,7 +28,7 @@ pub struct Engine {
     voices: Vec<Voice>,
     pub bus: Box<[[f32; BLOCK]; CH]>,
     verb_in: Box<[[f32; BLOCK]; 4]>,
-    rev: Reverb, echo: Echo, echo_enc: [[f32; CH]; 2],
+    rev: Reverb, early: Early, echo: Echo, echo_enc: [[f32; CH]; 2],
     air: Atmos, master: Master,
     rng: Rng,
     dec: [[f32; CH]; 2],
@@ -51,7 +51,7 @@ impl Engine {
         let p = (into / comp.phrase_len()) as usize;
         let mut e = Engine {
             sr, now, world, comp, sense, queue: VecDeque::new(), next_phrase: p, voices: Vec::with_capacity(160),
-            bus: Box::new([[0.0; BLOCK]; CH]), verb_in: Box::new([[0.0; BLOCK]; 4]), rev: Reverb::new(sr), echo: Echo::new(sr),
+            bus: Box::new([[0.0; BLOCK]; CH]), verb_in: Box::new([[0.0; BLOCK]; 4]), rev: Reverb::new(sr), early: Early::new(sr), echo: Echo::new(sr),
             echo_enc: [encode_wide(1.35, 0.1, 0.2), encode_wide(-1.35, 0.1, 0.2)],
             air: Atmos::new(sr, 5), master: Master::new(sr), rng: Rng::new(idx as u64), dec: stereo(), fade: 0.0, fade_to: 1.0,
             heard: VecDeque::new(), mute: [false; ROLES + 1], tones: vec![0], sense_at: now, room: (0.0, 0.0), phones: false, ears: Binaural::new(sr),
@@ -77,7 +77,9 @@ impl Engine {
         }
     }
 
-    fn start(&mut self, ev: Ev, wait: usize) {
+    fn start(&mut self, mut ev: Ev, wait: usize) {
+        // The second pattern wanders slowly around the listener.
+        if ev.role == Role::Counter { ev.az += 0.55 * (self.now * std::f64::consts::TAU / 47.0).sin() as f32; }
         if self.mute[ev.role as usize] { return; }
         let gain = ev.gain * ev.inst.trim();
         let mk = |kind, enc| Voice { kind, enc, gain, verb: ev.verb, echo: ev.echo, wait, role: ev.role };
@@ -150,6 +152,9 @@ impl Engine {
         let t60 = 2.4 + 2.6 * s.open + 1.4 * s.night + 0.8 * s.wet - 0.9 * s.snow;
         let damp = 2600.0 + 4200.0 * (1.0 - s.haze) * (1.0 - 0.5 * s.wet) - 900.0 * s.snow;
         if (t60 - self.room.0).abs() > 0.05 || (damp - self.room.1).abs() > 80.0 { self.room = (t60, damp); self.rev.set(t60, 0.85 + 0.5 * s.open, damp, 0.012 + 0.03 * s.open); }
+        // Rooms and streets answer quickly; open country hardly answers at all.
+        self.early.level = 1.55 - 0.75 * s.open - 0.30 * s.snow;
+        self.early.process(verb, bus);
         self.rev.process(verb, bus, 0.55);
         self.now += dt;
     }
