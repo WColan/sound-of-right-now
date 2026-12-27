@@ -29,8 +29,33 @@ pub struct Ev {
 #[derive(Clone, Debug)]
 pub struct Part { pub inst: Inst, pub enter: f32, pub az: f32, pub lo: i32, pub hi: i32, pub gain: f32 }
 
+/// Night is calm everywhere, but not in the same way everywhere.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Night { Not, Tide, City, Grove, Open, Frost, Vigil }
+
+/// The kind of night a place has. A place mostly keeps to one, and now and then visits its second.
+pub fn night_kind(s: &Sense, place: u64, idx: i64) -> (Night, Drive) {
+    if s.night < 0.5 { return (Night::Not, Drive::Night); }
+    let cold = 1.0 - s.warmth;
+    let mut lean = Rng::at(place, 81, 0);
+    let mut w = [
+        (Night::Tide, s.sea * 1.3, Drive::Sea),
+        (Night::City, s.human * s.human * 1.5, Drive::People),
+        (Night::Grove, s.green * s.warmth * 1.5 + s.insects * 0.5, Drive::Green),
+        (Night::Open, s.open * 0.7 + s.arid * 0.7, Drive::Open),
+        (Night::Frost, (cold - 0.45).max(0.0) * 2.6 + s.snow * 0.8 + s.aurora * 0.6, Drive::Cold),
+        (Night::Vigil, 0.45, Drive::Night),
+    ];
+    for k in w.iter_mut() { k.1 *= 0.65 + 0.7 * lean.f(); }
+    w.sort_by(|a, b| b.1.total_cmp(&a.1));
+    let visit = w[1].1 > w[0].1 * 0.35 && Rng::at(place, 82, idx).chance(0.3);
+    let k = w[visit as usize];
+    (k.0, k.2)
+}
+
 #[derive(Clone, Debug)]
 pub struct Chapter {
+    pub night: Night,
     pub idx: i64,
     pub seed: u64,
     pub beats: usize,
@@ -210,10 +235,18 @@ impl Composer {
             [(4, 4), (4, 3), (3, 4), (5, 4), (7, 4)][r.weighted(&w)]
         };
         let bars = 8;
+        // Nights draw from their own stream, so days are untouched by anything decided here.
+        let (night, night_why) = night_kind(s, place, idx);
+        let mut nr = Rng::at(seed, 80, 0);
+        let (beats, sub) = if night == Night::Not || nr.chance(0.2) { (beats, sub) } else { match night {
+            Night::Tide => (4, 3), Night::City => (4, 4), Night::Grove => *nr.pick(&[(4, 4), (3, 4), (4, 3)]),
+            Night::Frost => *nr.pick(&[(3, 4), (4, 4)]), Night::Vigil => *nr.pick(&[(4, 4), (3, 4), (5, 4)]), _ => (beats, sub) } };
+        let night_bpm = match night { Night::City => 8.0, Night::Grove => 7.0, Night::Tide => 2.0, Night::Frost => 3.0, Night::Open => -2.0, _ => 0.0 };
         let luck = r.bi();
-        let target = 54.0 + 36.0 * s.energy as f64 + luck as f64 * 6.0;
+        let target = 54.0 + 36.0 * s.energy as f64 + luck as f64 * 6.0 + night_bpm as f64;
         let mut why_tempo: Terms = s.why_energy.iter().map(|(d, v)| (*d, v * 36.0)).collect();
         why_tempo.push((Drive::Chance, luck * 6.0));
+        if night_bpm != 0.0 { why_tempo.push((night_why, night_bpm)); }
         let phrase_beats = beats * bars;
         let phrases = ((target * CHAPTER / 60.0) / phrase_beats as f64).round().max(6.0) as usize;
         let beat = CHAPTER / (phrases * phrase_beats) as f64;
@@ -225,6 +258,8 @@ impl Composer {
         use Drive as D;
         let mut why_mode = vec![(D::Base, 0.10), (D::Daylight, 0.30 * s.light), (D::Comfort, 0.26 * s.ease), (D::LowSun, 0.12 * s.golden), (D::Season, 0.12 * (s.season * 0.5 + 0.5)), (D::Warmth, 0.10 * s.warmth),
             (D::Storm, -0.14 * s.storm), (D::Falling, -0.10 * s.falling), (D::Night, -0.12 * s.night), (D::Haze, -0.08 * s.haze), (D::Rain, -0.05 * s.rain)];
+        let glow = match night { Night::City => 0.13, Night::Tide => 0.10, Night::Grove => 0.06, Night::Open => 0.05, _ => 0.0 };
+        if glow > 0.0 { why_mode.push((night_why, glow)); }
         let lightness = total(&why_mode);
         let luck = r.bi();
         let mut x = (1.0 - lightness.clamp(0.0, 1.0)) * 5.0 + luck * 0.9;
@@ -241,7 +276,8 @@ impl Composer {
         let colour = (0.22 + 0.4 * s.wet + 0.25 * s.human + 0.2 * s.golden - 0.35 * s.open + r.bi() * 0.18).clamp(0.05, 1.0);
         // Shape
         let kind = r.weighted(&[2.0, 1.4, 1.0 + s.golden + s.falling, 1.2 + s.human, 0.3 + s.night * 1.6 + s.snow + (1.0 - s.energy) * 0.8]);
-        let peak = 0.72 + 0.28 * s.energy;
+        let kind = match night { Night::City | Night::Grove => 3, Night::Tide => 1, Night::Frost => [0, 3][nr.int(2)], _ => kind };
+        let peak = (0.72 + 0.28 * s.energy).max(if night == Night::Not { 0.0 } else { 0.86 });
         let shape: Vec<f32> = (0..phrases).map(|p| arc(kind, (p as f32 + 0.5) / phrases as f32) * peak).collect();
         let sections: Vec<u8> = {
             // Two phrases to a period: long enough to settle into, short enough to stay curious
@@ -317,6 +353,45 @@ impl Composer {
         parts[Role::Sky as usize] = mk(if cold > 0.55 { Glass } else { Bowl }, 0.0, 0.0, 0.5 + 0.5 * s.night);
         if s.rain > 0.0 { parts[Role::Rain as usize] = mk(if s.warmth > 0.5 { Kalimba } else { Glass }, 0.0, 0.0, 0.6); }
 
+        // Recast for the kind of night
+        let mut recast = |parts: &mut [Option<Part>; ROLES], role: Role, p: Option<Part>| { if p.is_some() { why_part[role as usize] = night_why; } parts[role as usize] = p; };
+        match night {
+            Night::City => {
+                recast(&mut parts, Role::Bed, mk(*nr.pick(&[Tine, Felt, Vibes]), 0.0, 0.0, 0.9));
+                recast(&mut parts, Role::Bass, mk(Upright, 0.24, 0.0, 0.95));
+                recast(&mut parts, Role::Beat, mk(Skin, 0.32, 0.0, 0.55));
+                recast(&mut parts, Role::Lead, mk(*nr.pick(&[Breath, Vibes, Felt, Steel]), 0.3, -side * 0.3, 1.0));
+            }
+            Night::Tide => {
+                recast(&mut parts, Role::Pulse, mk(*nr.pick(&[Harp, Felt, Steel]), 0.0, side * 0.6, 0.95));
+                parts[Role::Beat as usize] = None;
+            }
+            Night::Grove => {
+                let a = *nr.pick(&[Marimba, Kalimba]);
+                recast(&mut parts, Role::Pulse, mk(a, 0.0, side * 0.9, 0.9));
+                recast(&mut parts, Role::Counter, mk(if a == Marimba { Kalimba } else { Marimba }, 0.28, -side * 1.0, 0.75));
+                recast(&mut parts, Role::Lead, mk(*nr.pick(&[Breath, Choir, Harp]), 0.34, -side * 0.3, 1.0));
+                parts[Role::Beat as usize] = None;
+            }
+            Night::Open => {
+                parts[Role::Pulse as usize] = None; parts[Role::Counter as usize] = None; parts[Role::Beat as usize] = None;
+                recast(&mut parts, Role::Lead, mk(*nr.pick(&[Breath, Steel, Bowl, Strings]), 0.0, -side * 0.35, 1.1));
+                recast(&mut parts, Role::Answer, mk(*nr.pick(&[Steel, Harp, Kalimba]), 0.2, side * 1.2, 0.85));
+            }
+            Night::Frost => {
+                recast(&mut parts, Role::Pulse, mk(Glass, 0.0, side * 0.9, 0.6));
+                recast(&mut parts, Role::Counter, mk(*nr.pick(&[Vibes, Harp, Glass]), 0.22, -side * 0.9, 0.6));
+                recast(&mut parts, Role::Bed, mk(*nr.pick(&[BowedGlass, Strings, Choir]), 0.12, 0.0, 1.0));
+                parts[Role::Beat as usize] = None;
+            }
+            Night::Vigil => {
+                recast(&mut parts, Role::Bed, mk(*nr.pick(&[Felt, Harp, Choir]), 0.0, 0.0, 1.0));
+                recast(&mut parts, Role::Lead, mk(*nr.pick(&[Strings, Choir, Felt]), 0.26, -side * 0.3, 1.0));
+                parts[Role::Pulse as usize] = None; parts[Role::Beat as usize] = None;
+            }
+            Night::Not => {}
+        }
+
         // Ostinatos: one lies in the bar, the other may drift across it
         let bar = beats * sub;
         let pat = |r: &mut Rng, len: usize, dens: f32| -> Vec<Step> {
@@ -339,8 +414,21 @@ impl Composer {
         let pulse_pat = pat(&mut r, bar, dens);
         let cl = if sub == 4 { *r.pick(&[bar, 12, 10, 14]) } else { *r.pick(&[bar, 9, 8]) };
         let counter_pat = pat(&mut r, cl, (dens * 0.75).max(0.16));
+        let (pulse_pat, counter_pat) = match night {
+            Night::Tide => { // a wave: up and back once a bar
+                let top = bar as i32 / 2;
+                ((0..bar as i32).map(|i| Step { on: i % sub as i32 == 0 || nr.chance(0.8), rung: if i <= top { i } else { bar as i32 - i }, acc: nr.range(0.7, 1.0) }).collect(), counter_pat)
+            }
+            Night::Grove => { let l = *nr.pick(&[bar, 10, 14]); (pat(&mut nr, bar, 0.42), pat(&mut nr, l, 0.36)) }
+            Night::City => (pat(&mut nr, bar, 0.22), pat(&mut nr, bar, 0.18)),
+            Night::Frost => { // the second follows the first, one beat behind
+                let a = pat(&mut nr, bar, 0.36);
+                let b = (0..bar).map(|i| a[(i + bar - sub) % bar]).collect(); (a, b)
+            }
+            _ => (pulse_pat, counter_pat),
+        };
         Chapter {
-            idx, seed, beats, sub, bars, phrases, beat, key, mode, cyc: [c0, c1, c2, c3], variants, colour, sections, shape, strange,
+            night, idx, seed, beats, sub, bars, phrases, beat, key, mode, cyc: [c0, c1, c2, c3], variants, colour, sections, shape, strange,
             ped: r.f() < 0.25 + s.open * 0.35,
             parts, theme: theme(s), swing: if sub == 4 { (s.stress * 0.10 + r.f() * 0.06) * s.energy.max(0.3) } else { 0.0 },
             pulse_pat, counter_pat, bright, home, why_mode, why_tempo, why_part,
@@ -404,6 +492,7 @@ impl Composer {
             let mut r = Rng::at(c.seed, 11, p as i64);
             if let Some((part, g)) = on(Role::Bed, &mut r) {
                 let n = if x > 0.6 { 5 } else { 4 };
+                let struck = !part.inst.sustained();
                 let mut segs: Vec<(usize, usize, Vec<i32>)> = vec![];
                 let mut b = 0;
                 while b < c.bars {
@@ -414,7 +503,24 @@ impl Composer {
                     segs.push((b, e, v));
                     b = e;
                 }
-                for i in 0..segs.len() {
+                if struck {
+                    // Chords played by hand: rolled at each change, touched again more softly between
+                    for (b, e, v) in &segs {
+                        for bar in (*b..*e).step_by(if c.night == Night::City { 1 } else { 2 }) {
+                            let first = bar == *b;
+                            let late = if c.night == Night::City && !first { [0.0, 1.5, 2.5][r.int(3)] } else { 0.0 };
+                            if !first && !r.chance(0.45 + 0.4 * x) { continue; }
+                            let roll = if part.inst == Inst::Harp { 0.075 } else if first { 0.035 } else { 0.012 };
+                            let from = if first { 0 } else { 1 };
+                            for (k, &m) in v.iter().enumerate().skip(from) {
+                                let st = bar as f64 * bar_len + late * c.beat + k as f64 * roll + r.gauss() as f64 * 0.006;
+                                out.push(Ev { t: t0 + st.max(0.0), role: Role::Bed, inst: part.inst, midi: chords[*b].tune(m, blend * 0.7), vel: (0.24 + 0.3 * lev(st as f32 / plen as f32)) * if first { 1.0 } else { 0.72 } * r.range(0.9, 1.05),
+                                    dur: ((*e - bar) as f64 * bar_len) as f32, bright: c.bright, az: (k as f32 / n as f32 - 0.4) * 1.4, el: 0.05, size: 0.15, gain: g * 0.7, verb: 0.25 + 0.3 * space, echo: 0.06, ..base.clone() });
+                            }
+                        }
+                    }
+                }
+                for i in 0..if struck { 0 } else { segs.len() } {
                     for (k, &m) in segs[i].2.clone().iter().enumerate() {
                         if i > 0 && segs[i - 1].2.contains(&m) { continue; }
                         let mut j = i;
@@ -471,7 +577,7 @@ impl Composer {
             let chord_at = |b: f32| chords[((b / c.beats as f32 + 0.001) as usize).min(c.bars - 1)].clone();
             let mut said: Option<(f32, Vec<Tone>)> = None;
             let mut r = Rng::at(c.seed, 14, p as i64);
-            let mut say = |out: &mut Vec<Ev>, r: &mut Rng, role: Role, part: &Part, g: f32, line: &[(f32, f32, i32)], room: f32, quiet: f32| {
+            let say = |out: &mut Vec<Ev>, r: &mut Rng, role: Role, part: &Part, g: f32, line: &[(f32, f32, i32)], room: f32, quiet: f32| {
                 let n = line.len();
                 let top = line.iter().map(|x| x.2).max().unwrap_or(60);
                 let mut prev: Option<i32> = None;
@@ -567,7 +673,10 @@ impl Composer {
                 let every = if q.chance(0.5) { 2 } else { 1 };
                 let has_wood = q.f() < 0.4 + s.green * 0.3;
                 let wood = euclid(3 + q.int(3), bar_steps * 2, q.int(9));
-                let brush = q.chance(0.5);
+                let late = c.night == Night::City; // after dark only a heartbeat and brushes on the beat
+                let brush = q.chance(0.5) || late;
+                let every = if late { c.sub } else { every };
+                let has_wood = has_wood && !late;
                 for i in 0..c.bars * bar_steps {
                     let inten = lev(i as f32 / (c.bars * bar_steps) as f32);
                     let k = i % bar_steps;
@@ -575,7 +684,7 @@ impl Composer {
                     let t = t0 + i as f64 * stp + sw + r.gauss() as f64 * 0.004;
                     let mut hit = |inst: Inst, midi: f32, vel: f32, az: f32, verb: f32| out.push(Ev { t, role: Role::Beat, inst, midi, vel: vel * r.range(0.8, 1.05), az, el: 0.0, size: 0.1, gain: g * 0.68, verb, ..base.clone() });
                     if kick[k] { hit(Inst::Kick, 26.0 + (c.key + 10).rem_euclid(12) as f32, 0.55 + 0.35 * inten, 0.0, 0.08); }
-                    if skin[k] && inten > 0.45 { hit(Inst::Skin, 45.0 + c.key as f32 + if k % 3 == 0 { 7.0 } else { 0.0 }, 0.25 + 0.4 * inten, 0.7, 0.3); }
+                    if skin[k] && inten > 0.45 && !late { hit(Inst::Skin, 45.0 + c.key as f32 + if k % 3 == 0 { 7.0 } else { 0.0 }, 0.25 + 0.4 * inten, 0.7, 0.3); }
                     if i % every == 0 && inten > 0.4 { let a = if k % c.sub == 0 { 0.55 } else { 0.85 }; hit(if brush { Inst::Brush } else { Inst::Shaker }, 60.0, (0.12 + 0.3 * inten) * a, -0.8, 0.2); }
                     if has_wood && wood[i % (bar_steps * 2)] && inten > 0.6 { hit(Inst::Wood, 79.0 + (c.key - 7).rem_euclid(12) as f32, 0.2 + 0.25 * inten, 1.3, 0.45); }
                 }
@@ -619,5 +728,36 @@ impl Composer {
         }
         out.sort_by(|a, b| a.t.total_cmp(&b.t));
         out
+    }
+}
+
+#[cfg(test)]
+mod night_tests {
+    use super::*;
+    use crate::world::World;
+    fn chapter(f: &[(&str, f64)], unix: f64) -> Composer {
+        let mut w = World::default();
+        for (k, v) in f { assert!(w.set(k, *v)); }
+        Composer::new(Sense::new(&w, unix), (unix / CHAPTER) as i64)
+    }
+    const DESERT: &[(&str, f64)] = &[("lat", 23.0), ("lon", 10.0), ("temp_month", 13.0), ("temp_year", 23.0), ("rain_year", 20.0), ("rain_month", 1.0), ("pop_density", 0.1), ("coast_km", 1100.0)];
+    const FROZEN: &[(&str, f64)] = &[("lat", 62.0), ("lon", 129.7), ("temp_month", -38.0), ("temp_year", -9.0), ("rain_year", 240.0), ("rain_month", 10.0), ("pop_density", 20.0), ("coast_km", 700.0)];
+    const MIDNIGHT: f64 = 1798329600.0;
+    #[test]
+    fn day_has_no_kind_of_night() { assert_eq!(chapter(DESERT, MIDNIGHT + 11.5 * 3600.0).ch.night, Night::Not); }
+    #[test]
+    fn places_have_their_own_nights() {
+        let most = |f: &[(&str, f64)], h: f64| { let c = chapter(f, MIDNIGHT + h * 3600.0); (0..40).filter(|i| night_kind(&c.sense, c.place, *i).0 == c.ch.night).count() };
+        assert_ne!(chapter(DESERT, MIDNIGHT + 23.3 * 3600.0).ch.night, chapter(FROZEN, MIDNIGHT + 15.4 * 3600.0).ch.night);
+        assert!(most(DESERT, 23.3) >= 8);
+    }
+    #[test]
+    fn reasons_still_add_up() { // the tempo shown is the tempo aimed for, whatever the night
+        for f in [DESERT, FROZEN] { for h in 0..24 {
+            let c = chapter(f, MIDNIGHT + h as f64 * 3600.0);
+            let shown = 54.0 + total(&c.ch.why_tempo) as f64;
+            let grid = 60.0 / (CHAPTER / (6 * c.ch.beats * c.ch.bars) as f64);
+            assert!((60.0 / c.ch.beat - shown).abs() < grid, "{shown} {}", 60.0 / c.ch.beat);
+        } }
     }
 }
