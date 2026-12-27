@@ -43,8 +43,8 @@ world! {
 /// same terms are shown to anyone who asks why, so the explanation cannot drift from the music.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[repr(u8)]
-pub enum Drive { Base, Chance, Daylight, Comfort, LowSun, Season, Warmth, Cold, Heat, Storm, Falling, Night, Haze, Rain, Snow, Wind, People, Green, Dry, Open, Humid, Aurora, High, Sea, Rarity }
-pub const DRIVES: &[&str] = &["base", "chance", "daylight", "comfort", "lowsun", "season", "warmth", "cold", "heat", "storm", "falling", "night", "haze", "rain", "snow", "wind", "people", "green", "dry", "open", "humid", "aurora", "high", "sea", "rarity"];
+pub enum Drive { Base, Chance, Daylight, Comfort, LowSun, Season, Warmth, Cold, Heat, Storm, Falling, Night, Haze, Rain, Snow, Wind, People, Green, Dry, Open, Humid, Aurora, High, Sea, Rarity, Place }
+pub const DRIVES: &[&str] = &["base", "chance", "daylight", "comfort", "lowsun", "season", "warmth", "cold", "heat", "storm", "falling", "night", "haze", "rain", "snow", "wind", "people", "green", "dry", "open", "humid", "aurora", "high", "sea", "rarity", "place"];
 pub type Terms = Vec<(Drive, f32)>;
 pub fn total(t: &[(Drive, f32)]) -> f32 { let mut it = t.iter(); let mut x = it.next().map_or(0.0, |v| v.1); for v in it { x += v.1; } x }
 
@@ -211,7 +211,7 @@ mod tests {
         assert_eq!(at(190.0), at(-170.0));
     }
     #[test]
-    fn drives_are_named_in_order() { assert_eq!(DRIVES.len(), Drive::Rarity as usize + 1); assert_eq!(DRIVES[Drive::Wind as usize], "wind"); }
+    fn drives_are_named_in_order() { assert_eq!(DRIVES.len(), Drive::Place as usize + 1); assert_eq!(DRIVES[Drive::Wind as usize], "wind"); }
     #[test]
     fn survives_knowing_nothing() {
         for lat in [-90.0, -45.0, 0.0, 12.0, 90.0] {

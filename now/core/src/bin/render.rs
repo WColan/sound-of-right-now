@@ -71,7 +71,8 @@ fn main() {
                 let mut w = now_core::world::World::default();
                 for (k, v) in ["lat", "lon", "temp_month", "temp_range", "rain_month", "rain_year", "pop_density", "coast_km", "elevation"].iter().zip(f) { w.set(k, *v); }
                 w.temp_year = f[2];
-                let unix = 1798329600.0 + (24.0 - f[1] / 15.0) * 3600.0;
+                let hour: f64 = a.get(1).and_then(|x| x.parse().ok()).unwrap_or(24.0);
+                let unix = 1798329600.0 + (hour - f[1] / 15.0) * 3600.0;
                 let s = Sense::new(&w, unix);
                 for k in 0..4 {
                     let idx = (unix / CHAPTER) as i64 + k;
@@ -79,7 +80,7 @@ fn main() {
                     let ev: Vec<Ev> = (0..c.ch.phrases).flat_map(|p| c.phrase(p)).collect();
                     let per = |r: Role| ev.iter().filter(|e| e.role == r).count();
                     let cast: Vec<String> = c.ch.parts.iter().enumerate().filter_map(|(i, p)| p.as_ref().map(|p| format!("{:?}{}", p.inst, ev.iter().filter(|e| e.role as usize == i).count()))).collect();
-                    println!("{:<11} {:<6} {:>3.0} {}/{} {:<10} {:>4}/min lead {:>3}  {}", if k == 0 { n } else { "" }, format!("{:?}", c.ch.night), 60.0 / c.ch.beat, c.ch.beats, c.ch.sub, format!("{:?}", c.ch.mode), ev.len() * 60 / CHAPTER as usize, per(Role::Lead) + per(Role::Answer), cast.join(" "));
+                    println!("{:<11} {:<6} {:>3.0} {}/{} {:<10} {:>4}/min lead {:>3}  {}", if k == 0 { n } else { "" }, if c.ch.night == Night::Not { format!("{:?}", c.ch.day) } else { format!("{:?}", c.ch.night) }, 60.0 / c.ch.beat, c.ch.beats, c.ch.sub, format!("{:?}", c.ch.mode), ev.len() * 60 / CHAPTER as usize, per(Role::Lead) + per(Role::Answer), cast.join(" "));
                 }
             }
         }
