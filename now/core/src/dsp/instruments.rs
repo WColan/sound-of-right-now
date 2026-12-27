@@ -28,7 +28,19 @@ impl Inst {
     /// Level trims, set from measured K-weighted loudness so parts balance by default.
     pub fn trim(self) -> f32 { super::db(TRIM_DB[self as usize]) }
 }
-pub static TRIM_DB: [f32; 22] = [0.9, -1.9, -2.4, -0.7, -5.6, -5.0, -11.7, -9.8, -7.2, -13.1, -11.6, -10.3, -14.7, -13.8, -11.0, -9.7, 5.8, -1.3, -8.0, -6.0, -8.9, -11.3];
+pub static TRIM_DB: [f32; 22] = [1.3, -2.6, -2.5, -0.8, -5.9, -5.1, -12.1, -10.4, -7.1, -13.1, -11.6, -10.3, -14.7, -13.8, -11.0, -9.7, 3.3, -1.3, -8.0, -6.0, -8.9, -11.3];
+
+/// How the wooden body of an instrument colours what the string gives it.
+fn body(inst: Inst, f: f32) -> f32 {
+    match inst {
+        // air in the soundbox, then the first plates of the top
+        Inst::Steel => 0.62 + 0.75 * peak(f, 104.0, 22.0) + 0.85 * peak(f, 205.0, 40.0) + 0.45 * peak(f, 410.0, 80.0) + 0.35 * peak(f, 2300.0, 900.0),
+        Inst::Harp => 0.70 + 0.45 * peak(f, 170.0, 45.0) + 0.55 * peak(f, 330.0, 90.0) + 0.30 * peak(f, 1150.0, 450.0),
+        Inst::Felt => 0.78 + 0.30 * peak(f, 118.0, 40.0) + 0.35 * peak(f, 270.0, 100.0) + 0.22 * peak(f, 900.0, 400.0),
+        Inst::Upright => 0.66 + 0.55 * peak(f, 62.0, 14.0) + 0.75 * peak(f, 108.0, 28.0) + 0.45 * peak(f, 215.0, 60.0) + 0.40 * peak(f, 640.0, 220.0),
+        _ => 1.0,
+    }
+}
 
 /// Struck or plucked: a bank of decaying modes, plus the noise of contact.
 pub struct Struck {
@@ -56,6 +68,9 @@ impl Struck {
         };
         let v = vel.clamp(0.02, 1.0);
         let br = 0.6 + bright * 0.8;
+        // No two strikes land in quite the same spot or with quite the same hand.
+        let spot = r.gauss().clamp(-2.0, 2.0);
+        let br = br * (1.0 + 0.09 * r.gauss().clamp(-2.0, 2.0));
         let (mut atk, mut rel, mut nf, mut na, mut nd) = (0.0008, 0.5, 2000.0, 0.0, 0.006);
         let mut trem = 0.0;
         match inst {
@@ -64,10 +79,12 @@ impl Struck {
                 let fc = (380.0 + 1700.0 * v.powf(1.4)) * br + f0 * 0.9;
                 let t1 = (10.0 * (130.0 / f0).powf(0.62)).clamp(0.5, 16.0);
                 let det = 1.0 + r.range(0.00012, 0.0004);
-                for n in 1..=16 {
+                // The soundboard knocks as the hammer lands
+                for (f, a, t) in [(92.0, 0.10, 0.16), (178.0, 0.07, 0.11), (287.0, 0.045, 0.08)] { put(&mut b, f * (1.0 + 0.02 * spot), a * (0.25 + v), t, r); }
+                for n in 1..=14 {
                     let nn = n as f32;
                     let f = nn * f0 * (1.0 + inh * nn * nn).sqrt();
-                    let a = ((PI * nn / 8.3).sin().abs() + 0.04) / nn.powf(0.35) * (-f / fc).exp();
+                    let a = ((PI * nn / (8.3 + 0.25 * spot)).sin().abs() + 0.04) * body(inst, f) / nn.powf(0.35) * (-f / fc).exp();
                     let t = t1 / (1.0 + 0.10 * nn.powf(1.25)) * r.range(0.85, 1.15);
                     put(&mut b, f, a * 0.72, t * 0.34, r);
                     put(&mut b, f * det, a * 0.30, t * 1.15, r);
@@ -77,15 +94,16 @@ impl Struck {
             }
             Inst::Harp | Inst::Steel => {
                 let steel = inst == Inst::Steel;
-                let pos = if steel { 0.17 } else { 0.31 } + r.bi() * 0.02;
+                let pos = if steel { 0.17 } else { 0.31 } + spot * 0.022;
                 let fc = (if steel { 2600.0 } else { 1300.0 } + 3000.0 * v) * br;
                 let t1 = if steel { 7.0 } else { 4.4 } * (196.0 / f0).powf(0.55);
                 let damp = if steel { 0.035 } else { 0.075 };
                 let inh = if steel { 0.00006 } else { 0.00002 };
+                if steel { for (f, a, t) in [(104.0, 0.05, 0.14), (205.0, 0.045, 0.10)] { put(&mut b, f, a * v, t, r); } }
                 for n in 1..=N {
                     let nn = n as f32;
                     let f = nn * f0 * (1.0 + inh * nn * nn).sqrt();
-                    let a = (PI * nn * pos).sin() / nn.powf(1.15) * (-f / fc).exp();
+                    let a = (PI * nn * pos).sin() / nn.powf(1.15) * (-f / fc).exp() * body(inst, f);
                     put(&mut b, f, a, (t1 / (1.0 + damp * nn.powf(1.7))).min(9.0) * r.range(0.88, 1.12), r);
                 }
                 atk = if steel { 0.0005 } else { 0.0011 }; rel = 0.45;
@@ -93,21 +111,21 @@ impl Struck {
             }
             Inst::Marimba => {
                 let t1 = (1.9 * (196.0 / f0).powf(0.72)).clamp(0.25, 3.2);
-                for (q, a, t) in [(1.0, 1.0, 1.0), (3.98, 0.30 * v * br, 0.24), (9.55, 0.10 * v * v * br, 0.10), (16.4, 0.03 * v * v * br, 0.05)] {
+                for (q, a, t) in [(1.0, 1.0, 1.0), (3.98, (0.30 + 0.05 * spot) * v * br, 0.24), (9.55, (0.10 - 0.025 * spot) * v * v * br, 0.10), (16.4, 0.03 * v * v * br, 0.05)] {
                     put(&mut b, f0 * q, a, t1 * t, r);
                 }
                 atk = 0.0012; nf = 900.0; na = 0.10 * v; nd = 0.007;
             }
             Inst::Kalimba => {
                 let t1 = (3.1 * (262.0 / f0).powf(0.6)).clamp(0.4, 5.0);
-                for (q, a, t) in [(1.0, 1.0, 1.0), (1.003, 0.25, 1.1), (2.0, 0.05, 0.5), (3.02, 0.035, 0.3), (5.95, 0.17 * br * v, 0.16), (6.31, 0.10 * br * v, 0.13), (16.2, 0.04 * v * br, 0.05)] {
+                for (q, a, t) in [(1.0, 1.0, 1.0), (1.003, 0.25, 1.1), (2.0, 0.05, 0.5), (3.02, 0.035, 0.3), (5.95, (0.17 + 0.03 * spot) * br * v, 0.16), (6.31, (0.10 - 0.02 * spot) * br * v, 0.13), (16.2, 0.04 * v * br, 0.05)] {
                     put(&mut b, f0 * q, a, t1 * t, r);
                 }
                 atk = 0.0014; nf = 1300.0; na = 0.07 * v; nd = 0.009;
             }
             Inst::Vibes => {
                 let t1 = (7.5 * (262.0 / f0).powf(0.5)).clamp(1.5, 11.0);
-                for (q, a, t) in [(1.0, 1.0, 1.0), (4.0, 0.20 * br * (0.4 + v), 0.30), (10.1, 0.05 * v * br, 0.10), (17.0, 0.015 * v, 0.05)] {
+                for (q, a, t) in [(1.0, 1.0, 1.0), (4.0, (0.20 + 0.03 * spot) * br * (0.4 + v), 0.30), (10.1, 0.05 * v * br, 0.10), (17.0, 0.015 * v, 0.05)] {
                     put(&mut b, f0 * q, a, t1 * t, r);
                 }
                 atk = 0.0018; rel = 1.0; trem = 0.16; nf = 700.0; na = 0.03 * v; nd = 0.008;
@@ -139,7 +157,7 @@ impl Struck {
                 let fc = (240.0 + 420.0 * v) * br;
                 for n in 1..=20 {
                     let nn = n as f32;
-                    let a = ((PI * nn * 0.24).sin() / nn.powf(0.8)) * (-(nn * f0) / fc).exp();
+                    let a = ((PI * nn * (0.24 + 0.012 * spot)).sin() / nn.powf(0.8)) * (-(nn * f0) / fc).exp() * body(inst, nn * f0);
                     put(&mut b, nn * f0, a, t1 / (1.0 + 0.16 * nn.powf(1.3)), r);
                 }
                 atk = 0.004; rel = 0.18; nf = 500.0; na = 0.05 * v; nd = 0.012;
@@ -259,11 +277,18 @@ impl Sustain {
             Inst::BowedGlass => (1.5, 0.05, 0.5, 0.004), Inst::Reed => (0.0, 0.03, 0.2, 0.004), Inst::Warm => (3.0, 0.02, 0.4, 0.0), _ => (0.0, 0.0, 0.05, 0.0),
         };
         // Vibrato arrives after the note has settled, as a player's would.
-        let vd = ((t1 - 0.5) / 1.2).clamp(0.0, 1.0);
+        let late = 0.35 + 0.5 * ((self.drift_seed >> 7) & 255) as f32 / 255.0;
+        let vd = ((t1 - late) / 1.2).clamp(0.0, 1.0) * (0.75 + 0.5 * ((self.drift_seed >> 19) & 255) as f32 / 255.0);
         self.vib_ph += 2.0 * PI * self.vib_hz * dt;
         let vs = self.vib_ph.sin();
         let drift = crate::rng::smooth_noise(self.drift_seed, t1 as f64 * 0.7) * 4.0;
         let mut cents = vs * vib_c * vd + drift;
+        match self.inst { // players find the note rather than starting on it
+            Inst::Breath => cents -= 26.0 * (-t1 / 0.055).exp(),
+            Inst::Choir => cents -= 18.0 * (-t1 / 0.11).exp(),
+            Inst::Strings => cents -= 7.0 * (-t1 / 0.06).exp(),
+            _ => {}
+        }
         if self.glide_t > 0.0 { cents += (self.glide_from - 0.0) * (-t1 / self.glide_t).exp(); }
         let f0 = self.f0 * 2f32.powf(cents / 1200.0);
         self.vowel = (self.vowel + self.r.bi() * dt * 0.6).clamp(0.0, 1.0);
@@ -291,7 +316,11 @@ impl Sustain {
             self.nz1.set(f0.min(6000.0), if self.inst == Inst::Breath { 7.0 } else { 2.5 }, self.sr);
             self.nz2.set((f0 * 2.6).clamp(900.0, 5200.0), 1.1, self.sr);
             // A breath of air at the start of each note
-            let chiff = if self.inst == Inst::Breath { 1.0 + 2.2 * (-t1 * 14.0).exp() } else { 1.0 };
+            let chiff = match self.inst {
+                Inst::Breath => (1.0 + 2.2 * (-t1 * 14.0).exp()) * (1.0 + 0.45 * crate::rng::smooth_noise(self.drift_seed ^ 77, t1 as f64 * 5.5)),
+                Inst::Strings => 1.0 + 1.8 * (-t1 * 9.0).exp(), // the bow biting
+                _ => 1.0,
+            };
             let target = nlev * level * chiff * 4.0;
             let step = (target - self.nlev) / n as f32;
             for o in out.iter_mut() {
