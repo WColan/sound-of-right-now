@@ -58,6 +58,7 @@ function caption() {
 }
 async function begin(find) {
   opened ??= sound.open(); body.classList.add('on'); wake();
+  sound.wake()?.catch(() => {}); // it may have been paused
   try { await opened; } catch (e) { opened = null; body.classList.remove('on'); $('line').textContent = `Audio failed to start (${e.message}). Requires a current version of Safari, Chrome, Edge or Firefox.`; console.error(e); return; }
   $('b-out').hidden = sound.outs > 2;
   if (!playing) { $('where').textContent = 'Listening'; $('when').textContent = $('note').textContent = ''; $('caption').classList.add('show'); }
@@ -80,7 +81,7 @@ $('b-out').onclick = () => { const m = (sound.mode ?? 1) ? 0 : 1; sound.output(m
 try { if (localStorage.getItem('now-out') === '0') { sound.mode = 0; $('b-out').textContent = 'Speakers'; } } catch {}
 $('b-full').onclick = () => document.fullscreenElement ? document.exitFullscreen() : body.requestFullscreen?.().catch(() => {});
 if (!document.fullscreenEnabled) $('b-full').hidden = true;
-$('b-stop').onclick = async () => { if (playing) { playing = false; sound.volume(0); setTimeout(() => !playing && sound.ctx.suspend(), 500); $('b-stop').textContent = 'Play'; } else { await sound.ctx.resume(); playing = true; sound.volume(1); tend(); $('b-stop').textContent = 'Pause'; } };
+$('b-stop').onclick = async () => { if (playing) { playing = false; sound.volume(0); setTimeout(() => !playing && sound.sleep(), 500); $('b-stop').textContent = 'Play'; } else { await sound.wake(); playing = true; tend(); $('b-stop').textContent = 'Pause'; } };
 $('b-find').onclick = () => { $('find').showModal(); $('q').value = ''; $('hits').replaceChildren(); $('q').focus(); };
 $('find').onclick = e => e.target === $('find') && $('find').close();
 let qt; $('q').oninput = () => { clearTimeout(qt); qt = setTimeout(async () => { const q = $('q').value.trim(); if (q.length < 2) return $('hits').replaceChildren(); let r = []; try { r = await search(q); } catch { $('hits').textContent = 'Search unavailable'; return; } if ($('q').value.trim() !== q) return; $('hits').replaceChildren(...r.map(p => { const b = document.createElement('button'), s = document.createElement('small'); b.type = 'button'; b.textContent = p.label || p.name; s.textContent = p.label ? p.name || '' : p.area; b.append(s); b.onclick = () => { $('find').close(); remember(p); begin(async () => ({ ...p, away: true })); }; return b; })); if (!r.length) $('hits').textContent = 'Nothing by that name.'; }, 260); };

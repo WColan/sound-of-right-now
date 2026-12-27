@@ -11,12 +11,22 @@ export async function peeker() {
   return (world, unix = Date.now() / 1000) => { new Float64Array(x.memory.buffer, x.now_world(n), FIELDS.length).set(pack(world)); return unpack(new Float32Array(x.memory.buffer, x.now_peek(n, unix), STATE.length)); };
 }
 
+// iPhones mute web audio with the ring switch unless the page may choose its audio session, which embedded pages
+// may not. Playing any media element, even a silent one, has the same effect.
+function hush() {
+  if (!/iP(hone|ad|od)/.test(navigator.userAgent) && !(navigator.maxTouchPoints > 1 && /Mac/.test(navigator.userAgent))) return null;
+  const n = 8000 * 4, b = new DataView(new ArrayBuffer(44 + n * 2)), t = (o, s) => [...s].forEach((c, i) => b.setUint8(o + i, c.charCodeAt()));
+  t(0, 'RIFF'); b.setUint32(4, 36 + n * 2, true); t(8, 'WAVEfmt '); b.setUint32(16, 16, true); b.setUint16(20, 1, true); b.setUint16(22, 1, true); b.setUint32(24, 8000, true); b.setUint32(28, 16000, true); b.setUint16(32, 2, true); b.setUint16(34, 16, true); t(36, 'data'); b.setUint32(40, n * 2, true);
+  const a = new Audio(URL.createObjectURL(new Blob([b.buffer], { type: 'audio/wav' }))); a.loop = true; a.setAttribute('playsinline', ''); return a;
+}
+
 export class Sound {
   constructor() { this.onNote = this.onState = () => {}; }
   /** Must be called from a tap. */
   async open() {
     // iPhones otherwise treat web audio as a sound effect and mute it with the silent switch
     try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch {}
+    this.quiet = hush(); this.quiet?.play().catch(() => {});
     this.ctx = new AudioContext({ latencyHint: 'playback', sampleRate: 48000 });
     const resumed = this.ctx.resume();
     await this.ctx.audioWorklet.addModule(new URL('worklet.js', document.baseURI));
@@ -49,6 +59,9 @@ export class Sound {
   update(world) { this.node?.port.postMessage({ type: 'update', world: pack(world) }); }
   ask() { this.node?.port.postMessage({ type: 'why', size: WHY }); }
   output(mode) { this.mode = mode; this.node?.port.postMessage({ type: 'output', mode }); }
+  /** Call from a tap where possible: iPhones only start sound that way. */
+  wake() { this.quiet?.play().catch(() => {}); this.volume(1); return this.ctx?.resume(); }
+  sleep() { this.quiet?.pause(); return this.ctx?.suspend(); }
   volume(v) { this.gain?.gain.setTargetAtTime(v * v, this.ctx.currentTime, .08); }
   get latency() { return (this.ctx?.outputLatency || this.ctx?.baseLatency || 0) + .02; }
 }
