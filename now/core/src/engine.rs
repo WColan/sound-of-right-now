@@ -2,6 +2,7 @@
 
 use crate::dsp::ambi::*;
 use crate::dsp::atmos::Atmos;
+use crate::dsp::binaural::Binaural;
 use crate::dsp::instruments::{Inst, Struck, Sustain};
 use crate::dsp::master::Master;
 use crate::dsp::perc::Perc;
@@ -37,6 +38,8 @@ pub struct Engine {
     tones: Vec<i32>,
     sense_at: f64,
     room: (f32, f32),
+    pub phones: bool,
+    ears: Binaural,
 }
 
 impl Engine {
@@ -51,7 +54,7 @@ impl Engine {
             bus: Box::new([[0.0; BLOCK]; CH]), verb_in: Box::new([[0.0; BLOCK]; 4]), rev: Reverb::new(sr), echo: Echo::new(sr),
             echo_enc: [encode_wide(1.35, 0.1, 0.2), encode_wide(-1.35, 0.1, 0.2)],
             air: Atmos::new(sr, 5), master: Master::new(sr), rng: Rng::new(idx as u64), dec: stereo(), fade: 0.0, fade_to: 1.0,
-            heard: VecDeque::new(), mute: [false; ROLES + 1], tones: vec![0], sense_at: now, room: (0.0, 0.0),
+            heard: VecDeque::new(), mute: [false; ROLES + 1], tones: vec![0], sense_at: now, room: (0.0, 0.0), phones: false, ears: Binaural::new(sr),
         };
         e.refill(into);
         // Joining mid-chapter: pick up what is already sounding.
@@ -63,6 +66,7 @@ impl Engine {
         }
         e
     }
+    pub fn set_output(&mut self, mode: i32) { self.phones = mode == 1; }
     pub fn set_world(&mut self, w: World) { self.world = w; self.sense_at = 0.0; }
 
     fn refill(&mut self, into: f64) {
@@ -154,11 +158,14 @@ impl Engine {
     pub fn stereo(&mut self, l: &mut [f32; BLOCK], r: &mut [f32; BLOCK]) {
         self.block();
         l.fill(0.0); r.fill(0.0);
-        for c in 0..CH {
+        if self.phones {
+            self.ears.process(&self.bus, l, r);
+            for k in 0..BLOCK { l[k] *= PHONES; r[k] *= PHONES; }
+        } else { for c in 0..CH {
             let (a, b) = (self.dec[0][c], self.dec[1][c]);
             if a == 0.0 && b == 0.0 { continue; }
             for k in 0..BLOCK { l[k] += self.bus[c][k] * a; r[k] += self.bus[c][k] * b; }
-        }
+        } }
         let step = 1.0 / (4.0 * self.sr);
         for k in 0..BLOCK {
             self.fade += (self.fade_to - self.fade).clamp(-step * 2.0, step);
@@ -171,6 +178,8 @@ impl Engine {
 }
 
 const OUT: f32 = 1.12;
+/// Matches headphone loudness to the loudspeaker decode
+const PHONES: f32 = 0.65;
 
 /// Two virtual microphones for plain loudspeakers
 fn stereo() -> [[f32; CH]; 2] {

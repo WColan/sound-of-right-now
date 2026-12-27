@@ -1,6 +1,7 @@
 pub mod ambi;
 pub mod atmos;
 pub mod bank;
+pub mod binaural;
 pub mod instruments;
 pub mod master;
 pub mod perc;

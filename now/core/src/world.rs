@@ -119,7 +119,8 @@ impl Sense {
         let snow_cm = or(w.snow, 0.0).max(0.0);
         let wind = or(w.wind, 3.5).max(0.0);
         let gust = or(w.gust, wind * 1.5).max(wind);
-        let coast = or(w.coast_km, 200.0);
+        let mut coast = or(w.coast_km, 200.0);
+        if coast < 0.0 && (coast > -10.0 || or(w.elevation, 0.0) > 1.0) { coast = 0.0; }
         let sea = if coast < 0.0 { 1.0 } else { (-coast / 14.0).exp() as f32 };
         let light = sstep(-7.0, 38.0, s.sun.alt) * (1.0 - 0.5 * cloud * cloud);
         let night = 1.0 - sstep(-14.0, -1.0, s.sun.alt);

@@ -25,9 +25,23 @@
         "--bind",
         "127.0.0.1",
         "--directory",
-        "now/renders/sketch"
+        "now/renders/page"
       ],
       "port": 5190
+    },
+    {
+      "name": "now",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "vite",
+        "now/web",
+        "--port",
+        "5191",
+        "--strictPort",
+        "--host",
+        "127.0.0.1"
+      ],
+      "port": 5191
     }
   ]
 }

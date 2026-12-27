@@ -1,0 +1,41 @@
+import { FIELDS, STATE } from './fields.js';
+export const pack = w => Float64Array.from(FIELDS, k => (typeof w[k] === 'number' ? w[k] : NaN));
+export const unpack = a => Object.fromEntries(STATE.map((k, i) => [k, a[i]]));
+
+let bytes = null;
+export const engineBytes = () => bytes ??= fetch(new URL('now.wasm', document.baseURI)).then(r => { if (!r.ok) throw new Error('engine ' + r.status); return r.arrayBuffer(); }).catch(e => { bytes = null; throw e; });
+
+/** A silent copy on the main thread that turns readings into feelings for the picture. */
+export async function peeker() {
+  const x = (await WebAssembly.instantiate(await engineBytes(), {})).instance.exports, n = x.now_new(48000);
+  return (world, unix = Date.now() / 1000) => { new Float64Array(x.memory.buffer, x.now_world(n), FIELDS.length).set(pack(world)); return unpack(new Float32Array(x.memory.buffer, x.now_peek(n, unix), STATE.length)); };
+}
+
+export class Sound {
+  constructor() { this.onNote = this.onState = () => {}; }
+  /** Must be called from a tap. */
+  async open() {
+    this.ctx = new AudioContext({ latencyHint: 'playback', sampleRate: 48000 });
+    const resumed = this.ctx.resume();
+    await this.ctx.audioWorklet.addModule(new URL('worklet.js', document.baseURI));
+    this.gain = this.ctx.createGain(); this.gain.connect(this.ctx.destination);
+    await resumed; this.wasm = await engineBytes();
+  }
+  play(world, unix = Date.now() / 1000) {
+    const old = this.node;
+    if (old) { old.port.postMessage({ type: 'fade', to: 0 }); setTimeout(() => { old.port.postMessage({ type: 'end' }); old.disconnect(); }, 2600); }
+    const node = this.node = new AudioWorkletNode(this.ctx, 'now', { numberOfInputs: 0, outputChannelCount: [2], processorOptions: { wasm: this.wasm, fields: FIELDS.length, states: STATE.length } });
+    node.port.onmessage = ({ data: m }) => {
+      if (node !== this.node) return;
+      if (m.ev) for (let i = 0; i < m.ev.length; i += 9) this.onNote({ role: m.ev[i], inst: m.ev[i + 1], midi: m.ev[i + 2], level: m.ev[i + 3], az: m.ev[i + 4], el: m.ev[i + 5], dur: m.ev[i + 6], id: m.ev[i + 7] });
+      if (m.st) this.onState(unpack(m.st));
+    };
+    node.connect(this.gain);
+    node.port.postMessage({ type: 'output', mode: this.mode ?? 1 });
+    node.port.postMessage({ type: 'start', world: pack(world), unix });
+  }
+  update(world) { this.node?.port.postMessage({ type: 'update', world: pack(world) }); }
+  output(mode) { this.mode = mode; this.node?.port.postMessage({ type: 'output', mode }); }
+  volume(v) { this.gain?.gain.setTargetAtTime(v * v, this.ctx.currentTime, .08); }
+  get latency() { return (this.ctx?.outputLatency || this.ctx?.baseLatency || 0) + .02; }
+}
