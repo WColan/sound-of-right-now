@@ -34,6 +34,7 @@
       "runtimeExecutable": "npx",
       "runtimeArgs": [
         "vite",
+        "preview",
         "now/web",
         "--port",
         "5191",
@@ -42,6 +43,20 @@
         "127.0.0.1"
       ],
       "port": 5191
+    },
+    {
+      "name": "now-dev",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "vite",
+        "now/web",
+        "--port",
+        "5192",
+        "--strictPort",
+        "--host",
+        "127.0.0.1"
+      ],
+      "port": 5192
     }
   ]
 }
