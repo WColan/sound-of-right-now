@@ -13,6 +13,8 @@ void main(){vec3 v=vP-cameraPosition;float dist=length(v);if(dist<7.&&hash(gl_Fr
 #elif KIND==1
  vec3 r=vec3(vn(vP.xy*4.+vP.z),vn(vP.yz*4.),vn(vP.zx*4.))-.5;n=normalize(n+r*1.3);float leaf=vn(vP.xz*8.+vP.y*7.);vec3 lush=mix(vec3(.030,.075,.016),vec3(.115,.185,.040),leaf*.6+vR*.5),dry=mix(vec3(.17,.10,.03),vec3(.32,.22,.07),leaf);
  a=mix(vec3(.07,.05,.035)*(.6+k),mix(dry,lush,smoothstep(.05,.45,uEarth.z+vR*.2))*(.35+.75*vS),step(.01,vS));thin=.9*step(.01,vS);
+#elif KIND==3
+ vec3 q=(vec3(vn(vP.xy*1.3),vn(vP.yz*1.3),vn(vP.zx*1.3))-.5);n=normalize(n+q*.6);a=mix(vec3(.16,.42,.56),vec3(.66,.84,.90),smoothstep(.2,.8,vn(vec2(vP.x+vP.z,vP.y*1.4))));a=mix(a,vec3(.93,.95,.97),smoothstep(.45,.75,n.y+(k-.5)*.3));thin=.5;
 #else
  n=normalize(n+(vec3(vn(vP.xy*5.),vn(vP.yz*5.),vn(vP.zx*5.))-.5)*.7);a=mix(mix(vec3(.13,.125,.12),mix(vec3(.38,.20,.11),vec3(.62,.40,.24),vn(vec2(vP.y*3.+vR*9.,2.))),uEarth.x),vec3(.040,.038,.042),uEarth.y)*(.7+.6*k);thin=0.;
 #endif
@@ -39,6 +41,8 @@ function ball(push, ix, cx, cy, cz, r, rows, cols, rough, seed, shadeOf) {
 }
 const leafy = (rows, cols, n) => shape((push, ix) => { post(push, ix, .028, .5); ball(push, ix, 0, .70, 0, .27, rows, cols, .35, 3, y => .62 + .38 * y); for (let k = 0; k < n; k++) { const a = k * 2.4 + .5, r = .15 + .05 * rnd(k); ball(push, ix, Math.cos(a) * r, .55 + .28 * rnd(k + 9), Math.sin(a) * r, .15 + .05 * rnd(k + 4), rows, cols, .4, k * 97 + 11, y => .55 + .4 * y); } });
 const rock = () => shape((push, ix) => ball(push, ix, 0, .32, 0, .5, 5, 8, .55, 41, y => .5 + .5 * y));
+/** A leaning tower of ice, flat-faced */
+const serac = () => { const g = shape((push, ix) => { const S = 6, rows = [[-.1, .46], [.35, .42], [.72, .33], [1, .22]], at = rows.map(([y, r], j) => Array.from({ length: S }, (_, i) => { const a = i / S * 6.283 + j * .14, q = r * (.8 + .45 * rnd(i * 7 + j)); return push(Math.cos(a) * q + y * .12, y + (j === 3 ? .16 * rnd(i + 3) : 0), Math.sin(a) * q, .5); })), top = push(.14, 1.08, 0, .5); for (let j = 0; j < 3; j++) for (let i = 0; i < S; i++) { const k = (i + 1) % S; ix.push(at[j][i], at[j + 1][i], at[j][k], at[j][k], at[j + 1][i], at[j + 1][k]); } for (let i = 0; i < S; i++) ix.push(at[3][i], top, at[3][(i + 1) % S]); }).toNonIndexed(); g.computeVertexNormals(); return g; };
 
 /** Shadows drawn from above into one picture, which the ground looks up */
 class Shade {
@@ -59,16 +63,17 @@ const NEAR = 900, FAR = 5000;
 export class Trees extends Group {
   constructor(core) {
     super(); this.core = core; this.at = new Vector3(1e9, 0, 0); this.shade = new Shade(1400); this.list = new Float32Array(1400 * 4); const m = KIND => new ShaderMaterial({ defines: { KIND }, vertexShader: 'uniform float uT;' + VERT, fragmentShader: FRAG, uniforms: { ...U } }), many = (g, k, n) => { const i = new InstancedMesh(g, k, n); i.frustumCulled = false; i.count = 0; this.add(i); return i; };
-    const M = [0, 1, 2].map(m); this.sets = [[many(fir(6, 7), M[0], NEAR), many(fir(5, 4), M[0], FAR)], [many(leafy(5, 8, 5), M[1], NEAR), many(leafy(3, 5, 2), M[1], FAR)], [many(rock(), M[2], NEAR), many(rock(), M[2], FAR)]];
+    const M = [0, 1, 2, 3].map(m); this.sets = [[many(fir(6, 7), M[0], NEAR), many(fir(5, 4), M[0], FAR)], [many(leafy(5, 8, 5), M[1], NEAR), many(leafy(3, 5, 2), M[1], FAR)], [many(rock(), M[2], NEAR), many(rock(), M[2], FAR)], [many(serac(), M[3], NEAR), many(serac(), M[3], FAR)]]; this.also = [];
   }
   reset(slope) { this.at.set(1e9, 0, 0); this.slope = slope; }
   update(gl, p, reach = 520) {
-    if (this.at.distanceTo(p) < 24) return; this.at.copy(p); const t = this.core.trees(p.x, p.z - reach * .35, reach), m = new Matrix4(), q = new Quaternion(), s = new Vector3(), o = new Vector3(), up = new Vector3(0, 1, 0), n = [0, 0, 0, 0, 0, 0], cx = p.x, cz = p.z - 70; let c = 0;
+    if (this.at.distanceTo(p) < 24) return; this.at.copy(p); const t = this.core.trees(p.x, p.z - reach * .35, reach), m = new Matrix4(), q = new Quaternion(), s = new Vector3(), o = new Vector3(), up = new Vector3(0, 1, 0), n = [0, 0, 0, 0, 0, 0, 0, 0], cx = p.x, cz = p.z - 70; let c = 0;
     for (let i = 0; i < t.length; i += 6) {
-      const h = t[i + 3], r = t[i + 4], k = t[i + 5], wide = k === 2 ? h * (1 + r * .5) : h * (.85 + r * .4); m.compose(o.set(t[i], t[i + 1], t[i + 2]), q.setFromAxisAngle(up, r * 6.28), s.set(wide, k === 2 ? h * (.8 + r * .5) : h, wide));
+      const h = t[i + 3], r = t[i + 4], k = t[i + 5], wide = k >= 2 ? h * (1 + r * .5) * (k === 3 ? .8 : 1) : h * (.85 + r * .4); m.compose(o.set(t[i], t[i + 1], t[i + 2]), q.setFromAxisAngle(up, r * 6.28), s.set(wide, k === 2 ? h * (.8 + r * .5) : h, wide));
       const far = Math.hypot(t[i] - p.x, t[i + 2] - p.z) < 105 && n[k * 2] < NEAR ? 0 : 1, j = k * 2 + far; if (n[j] < (far ? FAR : NEAR)) this.sets[k][far].setMatrixAt(n[j]++, m);
       if (c < 1400 && Math.abs(t[i] - cx) < 175 && Math.abs(t[i + 2] - cz) < 175) this.list.set([t[i], t[i + 2], h, k], c++ * 4);
     }
+    for (const o of this.also) if (c < 1400 && Math.abs(o[0] - cx) < 175 && Math.abs(o[1] - cz) < 175) this.list.set(o, c++ * 4);
     this.sets.flat().forEach((x, i) => { x.count = n[i]; x.visible = n[i] > 0; x.instanceMatrix.needsUpdate = true; }); this.shade.draw(gl, this.list, c, cx, cz, this.slope || .35);
   }
 }

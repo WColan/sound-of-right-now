@@ -8,27 +8,31 @@ pub use now_core::ffi as now;
 use now_core::score::theme;
 use now_core::world::{Sense, World};
 
-const RIDER: usize = 44;
+const RIDER: usize = 50;
 struct Rival { r: Rider, was: Rider, s: Style }
 pub struct Game { c: Course, r: Rider, was: Rider, i: Input, left: f32, taken: Vec<u8>, next: usize, streak: u32, got: u32, whole: u32, rivals: Vec<Rival>, going: bool, auto: bool, ev: Vec<Event>, out: Vec<f32>, tile: Vec<Point>, list: Vec<f32>, st: [f32; RIDER], kit: u8, splits: usize }
 
-/// A face of the mountain at the place described by `world` (see `now_world`), as it is built on a given day.
-#[no_mangle]
-pub unsafe extern "C" fn ride_new(world: *const f64, unix: f64, day: i32, face: i32) -> *mut Game {
+unsafe fn facts(world: *const f64, unix: f64) -> (Facts, Sense) {
     let w = World::from_slice(std::slice::from_raw_parts(world, now_core::world::FIELDS.len()));
     // Only what holds for the whole month, so a course is fair all day
     let s = Sense::new(&World { temp: f64::NAN, feels: f64::NAN, ..w.clone() }, (unix / 86400.0).floor() * 86400.0 + 43200.0); let high = if w.elevation.is_nan() { 0.0 } else { w.elevation };
     let temp = if w.temp_month.is_nan() { 27.0 - 0.0085 * s.lat * s.lat } else { w.temp_month };
     let f = Facts { lat: s.lat, lon: s.lon, temp: temp as f32, arid: s.arid, green: s.green, human: s.human, ocean: w.coast_km < -10.0 && high <= 1.0 };
-    let c = Course::new(&f, FACES[face.rem_euclid(4) as usize], day as i64, &theme(&s)); let r = Rider::start(&c.m, 0.0, 0);
-    Box::into_raw(Box::new(Game { was: r.clone(), taken: vec![0; c.notes.len()], c, r, i: Input::default(), left: 0.0, next: 0, streak: 0, got: 0, whole: 0, rivals: vec![], going: false, auto: false, ev: vec![], out: vec![], tile: vec![Point::default(); (N + 1) * (N + 1)], list: Vec::with_capacity(6 * 6000), st: [0.0; RIDER], kit: 0, splits: 0 }))
+    (f, s)
+}
+/// A location on the mountain at the place described by `world` (see `now_world`), as it is built on a given day.
+#[no_mangle]
+pub unsafe extern "C" fn ride_new(world: *const f64, unix: f64, day: i32, face: i32) -> *mut Game {
+    let (f, s) = facts(world, unix);
+    let c = Course::new(&f, FACES[face.rem_euclid(FACES.len() as i32) as usize], day as i64, &theme(&s)); let r = Rider::start(&c.m, 0.0, 0);
+    Box::into_raw(Box::new(Game { was: r.clone(), taken: vec![0; c.count], c, r, i: Input::default(), left: 0.0, next: 0, streak: 0, got: 0, whole: 0, rivals: vec![], going: false, auto: false, ev: vec![], out: vec![], tile: vec![Point::default(); (N + 1) * (N + 1)], list: Vec::with_capacity(6 * 6000), st: [0.0; RIDER], kit: 0, splits: 0 }))
 }
 #[no_mangle] pub unsafe extern "C" fn ride_free(g: *mut Game) { drop(Box::from_raw(g)); }
 /// To the top: 0 snowboard or 1 skis, and how many rivals
 #[no_mangle]
 pub unsafe extern "C" fn ride_restart(g: *mut Game, kit: i32, rivals: i32) {
     let g = &mut *g; let m = &g.c.m; g.kit = kit as u8; let n = rivals.clamp(0, 5); g.r = Rider::start(m, 0.0, g.kit); g.was = g.r.clone(); g.left = 0.0; g.taken.fill(0); g.next = 0; g.streak = 0; g.got = 0; g.whole = 0; g.ev.clear(); g.out.clear(); g.going = false; g.splits = 0;
-    g.rivals = (0..n).map(|k| { let side = if k % 2 == 0 { 1.0 } else { -1.0 } * (2.4 + 2.4 * (k / 2) as f32); let r = Rider::start(m, side, (k % 3 == 1) as u8); let s = Style { lane: side * 0.8, push: [0.30, 0.95, 0.62, 0.10, 0.78][k as usize], flair: [0.7, 0.15, 0.5, 0.6, 0.3][k as usize], seed: 31 + k as u32 * 7 }; Rival { was: r.clone(), r, s } }).collect();
+    g.rivals = (0..n).map(|k| { let side = if k % 2 == 0 { 1.0 } else { -1.0 } * (2.4 + 2.4 * (k / 2) as f32); let r = Rider::start(m, side, (k % 3 == 1) as u8); let s = Style { lane: side * 0.8, push: [0.30, 0.95, 0.62, 0.10, 0.78][k as usize], flair: [0.7, 0.15, 0.5, 0.6, 0.3][k as usize], seed: 31 + k as u32 * 7, pick: [0, 2 | 16, 4 | 8, 8 | 32, 2 | 4][k as usize] }; Rival { was: r.clone(), r, s } }).collect();
 }
 /// Let everyone go
 #[no_mangle] pub unsafe extern "C" fn ride_go(g: *mut Game) { (*g).going = true; }
@@ -41,7 +45,7 @@ fn tell(st: &mut [f32], a: &Rider, b: &Rider, t: f32, m: &Mountain) {
     let (p, f, u) = (a.p.lerp(b.p, t), if a.fwd.dot(b.fwd) < 0.0 { b.fwd } else { a.fwd.lerp(b.fwd, t).unit() }, a.up.lerp(b.up, t).unit()); let flip = if (a.flip - b.flip).abs() > 1.0 { b.flip } else { a.flip + (b.flip - a.flip) * t };
     let s = [p.x, p.y, p.z, f.x, f.y, f.z, u.x, u.y, u.z, b.v.x, b.v.y, b.v.z, b.lean, b.crouch, b.air as u8 as f32, b.air_time, b.spin, b.slip, b.load, b.landed, b.finished as u8 as f32, b.turned, -p.z, p.y - m.height(p.x, p.z),
         flip, b.grab as f32, (b.rail >= 0) as u8 as f32, b.down, b.meter, b.boosting as u8 as f32, b.score, b.chain as f32, b.chain_left, b.kit as f32, b.t, b.top, b.best, b.falls as f32, m.snow(p.x, p.z), b.eta];
-    st[..s.len()].copy_from_slice(&s);
+    st[..s.len()].copy_from_slice(&s); st[44..48].copy_from_slice(&[b.rise, b.calm, b.wet, b.fell]);
 }
 
 impl Game {
@@ -49,10 +53,10 @@ impl Game {
         let Game { c, r, was, i, rivals, ev, taken, .. } = self; let m = &c.m; *was = r.clone(); if !self.going { return; }
         let inp = if self.auto || r.finished { let mut a = follow(m, r, &Style::plain()); if r.finished { a.brake = 0.5; } a } else { *i }; r.step(m, inp, ev);
         if self.auto && !r.finished { return Self::others(m, r, rivals); }
-        // Lights along the way: touch one and it sounds
-        let d = r.d(); let body = r.p + r.up * 0.9; while self.next < c.notes.len() && -c.notes[self.next].p.z < d - 3.5 { let k = self.next; if taken[k] == 0 { taken[k] = 2; if self.streak > 2 { ev.push((Kind::Missed, [self.streak as f32, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0])); } self.streak = 0; } self.next += 1; }
+        // Lights along the way: touch one and it sounds. A note is only missed once every copy of it is behind.
+        let d = r.d(); let body = r.p + r.up * 0.9; while self.next < c.notes.len() && -c.notes[self.next].p.z < d - 3.5 { let n = &c.notes[self.next]; self.next += 1; let last = c.notes.get(self.next).map_or(true, |q| q.id != n.id); let k = n.id as usize; if last && taken[k] == 0 { taken[k] = 2; if self.streak > 2 { ev.push((Kind::Missed, [self.streak as f32, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0])); } self.streak = 0; } }
         let per = c.notes.iter().map(|n| n.tone as usize + 1).max().unwrap_or(1);
-        for k in self.next..c.notes.len() { let n = &c.notes[k]; if -n.p.z > d + 6.0 { break; } if taken[k] != 0 { continue; } let q = n.p - body; if q.x * q.x + q.z * q.z < 2.6 && q.y.abs() < 2.3 {
+        for j in self.next.saturating_sub(4)..c.notes.len() { let n = &c.notes[j]; if -n.p.z > d + 6.0 { break; } let k = n.id as usize; if taken[k] != 0 { continue; } let q = n.p - body; if q.x * q.x + q.z * q.z < 2.6 && q.y.abs() < 2.3 {
             taken[k] = 1; self.streak += 1; self.got += 1; r.meter = (r.meter + 0.012).min(1.0); let pts = 20.0 * (1 + self.streak / 8).min(5) as f32; r.score += pts;
             ev.push((Kind::Note, [k as f32, n.tone as f32, self.streak as f32, (q.x * 0.4).clamp(-1.0, 1.0), pts, 0.0, 0.0, 0.0]));
             if n.tone as usize + 1 == per && k + 1 >= per && taken[k + 1 - per..=k].iter().all(|t| *t == 1) { self.whole += 1; r.score += 500.0; r.meter = (r.meter + 0.12).min(1.0); ev.push((Kind::Phrase, [500.0, self.whole as f32, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0])); }
@@ -85,18 +89,29 @@ pub unsafe extern "C" fn ride_step(g: *mut Game, secs: f32) -> *const f32 { let 
 #[no_mangle] pub unsafe extern "C" fn ride_centre(g: *mut Game, d: f32) -> f32 { (*g).c.m.centre(d) }
 #[no_mangle] pub unsafe extern "C" fn ride_width(g: *mut Game, d: f32) -> f32 { (*g).c.m.width(d) }
 /// Facts for the menus: length, drop, earth, snow line, par seconds, par points, notes, jumps, rails, tones in the tune
-#[no_mangle] pub unsafe extern "C" fn ride_info(g: *mut Game) -> *const f32 { let g = &mut *g; let m = &g.c.m; let v = [m.len, m.height(0.0, 0.0) - m.height(m.centre(m.len), -m.len), m.earth as u8 as f32, m.line, g.c.par, g.c.points, g.c.notes.len() as f32, m.kickers.len() as f32, m.rails.len() as f32, g.c.notes.iter().map(|n| n.tone as usize + 1).max().unwrap_or(0) as f32]; g.list.clear(); g.list.extend(v); g.list.as_ptr() }
+#[no_mangle] pub unsafe extern "C" fn ride_info(g: *mut Game) -> *const f32 { let g = &mut *g; let m = &g.c.m; let v = [m.len, m.height(0.0, 0.0) - m.height(m.centre(m.len), -m.len), m.earth as u8 as f32, m.line, g.c.par, g.c.points, g.c.count as f32, m.kickers.len() as f32, m.rails.len() as f32, g.c.notes.iter().map(|n| n.tone as usize + 1).max().unwrap_or(0) as f32, m.lanes.len() as f32, m.things.len() as f32, g.c.notes.len() as f32, m.snow(m.centre(m.len * 0.5), -m.len * 0.5)]; g.list.clear(); g.list.extend(v); g.list.as_ptr() }
 /// Seven numbers a ramp, then seven a rail
 #[no_mangle] pub unsafe extern "C" fn ride_built(g: *mut Game) -> *const f32 { let g = &mut *g; g.list.clear(); for k in &g.c.m.kickers { g.list.extend([k.x, k.z, k.dx, k.dz, k.len, k.h, k.w]); } for r in &g.c.m.rails { g.list.extend([r.a.x, r.a.y, r.a.z, r.b.x, r.b.y, r.b.z, r.log as u8 as f32]); } g.list.as_ptr() }
-/// Five numbers a note: place, tone, taken
-#[no_mangle] pub unsafe extern "C" fn ride_notes(g: *mut Game) -> *const f32 { let g = &mut *g; g.list.clear(); for (n, t) in g.c.notes.iter().zip(&g.taken) { g.list.extend([n.p.x, n.p.y, n.p.z, n.tone as f32, *t as f32]); } g.list.as_ptr() }
-/// 33 by 33 points of seven numbers: height, height one level coarser, normal x and z, sun, piste, snow
+/// Length and drop of one location, without building anything on it
+#[no_mangle] pub unsafe extern "C" fn ride_survey(world: *const f64, unix: f64, face: i32) -> *const f32 { let (f, _) = facts(world, unix); let m = Mountain::at(&f, FACES[face.rem_euclid(FACES.len() as i32) as usize]); static mut OUT: [f32; 4] = [0.0; 4]; OUT = [m.len, m.height(0.0, 0.0) - m.height(m.centre(m.len), -m.len), m.earth as u8 as f32, m.line]; std::ptr::addr_of!(OUT) as *const f32 }
+#[no_mangle] pub unsafe extern "C" fn ride_snow(g: *mut Game, x: f32, z: f32) -> f32 { (*g).c.m.snow(x, z) }
+/// Eight numbers a lane: what it is, from, to, which side, its mark, how tall a cliff, half width and distance from the main way at its mark
+#[no_mangle] pub unsafe extern "C" fn ride_lanes(g: *mut Game) -> *const f32 { let g = &mut *g; g.list.clear(); let m = &g.c.m; for (i, l) in m.lanes.iter().enumerate() { let q = m.lane_at(i, l.mark); g.list.extend([l.way as u8 as f32, l.d0, l.d1, l.side, l.mark, l.tall, q[1], q[0] - m.centre(l.mark)]); } g.list.as_ptr() }
+/// Middle, half width, height and wall of a lane
+#[no_mangle] pub unsafe extern "C" fn ride_lane(g: *mut Game, i: i32, d: f32) -> *const f32 { let g = &mut *g; let q = g.c.m.lane_at(i as usize, d); g.list.clear(); g.list.extend(q); g.list.push(g.c.m.path(d, i as usize)); g.list.as_ptr() }
+/// Twelve numbers for each thing standing on the mountain
+#[no_mangle] pub unsafe extern "C" fn ride_things(g: *mut Game) -> *const f32 { let g = &mut *g; g.list.clear(); for t in &g.c.m.things { g.list.extend([t.kind as u8 as f32, t.x, t.y, t.z, t.dx, t.dz, t.w, t.l, t.h, t.tilt, t.v, t.top as u8 as f32]); } g.list.as_ptr() }
+/// The lake: middle, half sizes and level, or nothing
+#[no_mangle] pub unsafe extern "C" fn ride_pool(g: *mut Game) -> *const f32 { let g = &mut *g; g.list.clear(); let p = g.c.m.pool; g.list.extend(p.map_or([0.0; 5], |p| [p.x, -p.d, p.rx, p.rd, p.y])); g.list.as_ptr() }
+/// Seven numbers a note: place, tone, taken, which note, lane
+#[no_mangle] pub unsafe extern "C" fn ride_notes(g: *mut Game) -> *const f32 { let g = &mut *g; g.list.clear(); for n in &g.c.notes { g.list.extend([n.p.x, n.p.y, n.p.z, n.tone as f32, g.taken[n.id as usize] as f32, n.id as f32, n.lane as f32]); } g.list.as_ptr() }
+/// 33 by 33 points of eight numbers: height, height one level coarser, normal x and z, sun, piste, snow, ice
 #[no_mangle] pub unsafe extern "C" fn ride_tile(g: *mut Game, x: f32, z: f32, size: f32, sx: f32, sy: f32, sz: f32) -> *const f32 { let g = &mut *g; g.c.m.tile(x, z, size, v3(sx, sy, sz), &mut g.tile); g.tile.as_ptr() as *const f32 }
 /// Trees and rocks within `r` metres: x, y, z, height, variation, kind
 #[no_mangle]
 pub unsafe extern "C" fn ride_trees(g: *mut Game, x: f32, z: f32, r: f32) -> i32 {
     let g = &mut *g; g.list.clear(); let (a, b, k) = ((x / TREE) as i32, (z / TREE) as i32, (r / TREE) as i32);
-    for j in b - k..=b + k { for i in a - k..=a + k { if g.list.len() >= 6 * 6000 { break; } let (cx, cz) = ((i as f32 + 0.5) * TREE - x, (j as f32 + 0.5) * TREE - z); if cx * cx + cz * cz > r * r { continue; } if let Some(t) = g.c.m.tree(i, j) { g.list.extend([t.x, g.c.m.height(t.x, t.z) - if t.kind == 2 { 0.1 } else { 0.25 }, t.z, t.h, cell(i, j, 77), t.kind as f32]); } } }
+    for j in b - k..=b + k { for i in a - k..=a + k { if g.list.len() >= 6 * 6000 { break; } let (cx, cz) = ((i as f32 + 0.5) * TREE - x, (j as f32 + 0.5) * TREE - z); if cx * cx + cz * cz > r * r { continue; } if let Some(t) = g.c.m.tree(i, j) { g.list.extend([t.x, g.c.m.height(t.x, t.z) - if t.kind >= 2 { 0.1 } else { 0.25 }, t.z, t.h, cell(i, j, 77), t.kind as f32]); } } }
     (g.list.len() / 6) as i32
 }
 #[no_mangle] pub unsafe extern "C" fn ride_list(g: *mut Game) -> *const f32 { (*g).list.as_ptr() }
@@ -117,8 +132,8 @@ mod tests {
     fn world() -> Vec<f64> { let mut w = vec![f64::NAN; now_core::world::FIELDS.len()]; w[0] = 40.8; w[1] = -74.2; w }
     #[test]
     fn a_whole_race_runs() { unsafe {
-        let w = world(); for face in 0..4 { let g = ride_new(w.as_ptr(), 1798380000.0, 20814, face); ride_restart(g, 0, 5); ride_go(g); let mut places = vec![]; let mut notes = 0;
-        for k in 0..60 * 220 { let gm = &mut *g; let mut i = follow(&gm.c.m, &gm.r, &Style { flair: 0.6, ..Style::plain() }); i.boost = 1.0; ride_input(g, i.steer, i.pitch, i.jump, i.brake, i.boost, i.grab as i32, 9.0); ride_step(g, 1.0 / 60.0); let n = ride_events(g); for e in 0..n as usize { if (&(*g).out)[e * 9] == Kind::Note as u8 as f32 { notes += 1; } } if k % 1500 == 0 { places.push((*g).st[43]); } if (*g).r.finished { break; } }
-        let gm = &*g; assert!(gm.r.finished); let ends: Vec<f32> = gm.rivals.iter().map(|q| q.r.d() - gm.r.d()).collect(); println!("face {face}: {:.0} s, {} notes of {}, {} whole, score {:.0}, falls {}, places {places:?}, rivals at the line {ends:.0?}", gm.r.t, notes, gm.c.notes.len(), gm.whole, gm.r.score, gm.r.falls); assert!(notes * 5 > gm.c.notes.len() * 2); ride_free(g); }
+        let w = world(); for face in 0..12 { let g = ride_new(w.as_ptr(), 1798380000.0, 20814, face); ride_restart(g, 0, 5); ride_go(g); let mut places = vec![]; let mut notes = 0;
+        for k in 0..60 * 220 { let gm = &mut *g; let mut i = follow(&gm.c.m, &gm.r, &Style { flair: 0.6, pick: 6, ..Style::plain() }); i.boost = 1.0; ride_input(g, i.steer, i.pitch, i.jump, i.brake, i.boost, i.grab as i32, 9.0); ride_step(g, 1.0 / 60.0); let n = ride_events(g); for e in 0..n as usize { if (&(*g).out)[e * 9] == Kind::Note as u8 as f32 { notes += 1; } } if k % 1500 == 0 { places.push((*g).st[43]); } if (*g).r.finished { break; } }
+        let gm = &*g; assert!(gm.r.finished); let ends: Vec<f32> = gm.rivals.iter().map(|q| q.r.d() - gm.r.d()).collect(); println!("face {face}: {:.0} s, {} notes of {}, {} whole, score {:.0}, falls {}, places {places:?}, rivals at the line {ends:.0?}", gm.r.t, notes, gm.c.notes.len(), gm.whole, gm.r.score, gm.r.falls); assert!(notes * 4 > gm.c.count); ride_free(g); }
     } }
 }

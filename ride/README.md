@@ -11,7 +11,7 @@ npm install
 npm run dev      # http://localhost:5291
 ```
 
-`?at=lat,lon&name=Name` starts at a set place. `&mode=free|trial|race|tricks` and `&face=0..3` choose what is selected. `&auto` lets the rider steer themself. `&still` stops the clock, for tests that step time with `ride.tick(ms)`.
+`?at=lat,lon&name=Name` starts at a set place. `&mode=free|trial|race|tricks` and `&face=0..11` choose what is selected. `&auto` lets the rider steer themself. `&still` stops the clock, for tests that step time with `ride.tick(ms)`.
 
 ## Modes
 
@@ -22,9 +22,28 @@ npm run dev      # http://localhost:5291
 | Race | Five computer riders |
 | Tricks | Score, with medals set by what a simulated rider scores on the course |
 
-## Courses
+## Locations
 
-Each place has one mountain with four faces: Summit, Steep, Trees (Rocks where nothing grows) and Park. Shape comes from the place and never changes. Jumps, rails and notes are laid out again each local day. A simulated rider has to finish a course before it is used.
+Each place has twelve locations. Their shape comes from the place and never changes. Jumps, rails, notes and everything standing on them are laid out again each local day. A simulated rider has to finish the main run and every other trail before a course is used.
+
+| | Surroundings | Other trails |
+|---|---|---|
+| Summit | Ground falls away on both sides, then an open bowl | Cliff, bowl, glade, lodge |
+| Ridge | Narrow crest between jagged peaks | Bowl, cliff, camp |
+| Chute | Dark rock walls, opening onto a plain | Two gullies, cliff, lodge |
+| Cliffs | A shelf: mesa wall on one side, drop on the other. Arches | Two cliffs, gully, lodge |
+| Glacier | Ice spires, crevasses | Ice tunnel, ice towers, camp |
+| Forest | Low wooded hills. Boulders where nothing grows | Three glades, cliff, lodge |
+| Canyon | Layered rock walls, arches | Slot, rim, camp |
+| Quarry | Cut benches, stone blocks, machines | Tunnel, rails, cliff, lodge |
+| Park | Lifts, crowds, containers | Halfpipe, two rail lines, lodge |
+| Village | Houses and lamps below one great peak | Alley, rooftops, square |
+| Lake | Ring of mountains round a lake, frozen or open | Glade, lakeside, cliff |
+| Bay | Town, lighthouse and sea | Bowl, cliff, glade, harbour |
+
+Signs on the snow and on screen name each trail before it splits off. Trails rejoin the main run. The lodge, camp, square, lakeside and harbour are places to stop: the music settles and the view goes slowly round.
+
+Along the way: houses, cabins, log piles, tents, fires, stalls, boats, machines, stands of trees and heaps of boulders in mid-trail, and up to about 600 people. Log piles, crates, stone blocks and the village roofs can be ridden over. Snowmen and hay bales can be knocked down.
 
 | From now | In the game |
 |---|---|
@@ -34,6 +53,13 @@ Each place has one mountain with four faces: Summit, Steep, Trees (Rocks where n
 | Sun, moon, cloud, haze, rain, snow, wind | Light, visibility, what falls, headlamp at night |
 | Tune | Lights along the way down, one for each note |
 | Beat | Countdown, and extra points for landing on it |
+
+## Riding
+
+- On grass, sand and ash the board and skis stand on wheels. They fold away on snow.
+- Rails keep the speed they are entered with. The score is by the metre.
+- After a fall the rider slides to a stop, sits, gets up and sets off again. Only a fast fall includes a roll, and never more than one.
+- The boost meter shows the level as a percentage, what was just added, and what has just been used. On touch screens a ring round the button shows the same.
 
 ## Controls
 
@@ -64,13 +90,14 @@ Two small hooks were added to `now/core` for this: separate levels for each inst
 
 | | |
 |---|---|
-| `core/src/mountain.rs` | Height, ground, trees and sunlight at any point |
-| `core/src/course.rs` | The day's jumps, rails and notes |
+| `core/src/mountain.rs` | The twelve locations and their trails: height, ground, trees and sunlight at any point |
+| `core/src/course.rs` | The day's jumps, rails, notes and scenery |
 | `core/src/ride.rs` | Riding, air, rails, crashes, scoring and the computer riders, 120 steps a second |
 | `core/src/drive.rs` | Music layers and riding sounds |
 | `core/src/ffi.rs` | C interface; also exports Sound of Now's |
 | `core/src/bin/mix.rs` | Writes recordings of the mix at each level, with loudness |
 | `web/src/ground.js` `plants.js` `built.js` `sky.js` `light.js` | Terrain, trees and shadows, ramps and rails, sky, shared light |
+| `web/src/scenery.js` | Buildings, people, signs, lifts, tunnels, water |
 | `web/src/figure.js` `rider.js` | The rider's body, movement and gear |
 | `web/src/effects.js` | Tracks, spray, falling weather, notes |
 | `web/src/game.js` `input.js` `sound.js` `store.js` `here.js` | Modes, camera and display, controls, audio thread, bests and ghosts, place and readings |
@@ -81,4 +108,4 @@ Downhill faces the equator, as the listener does in Sound of Now, so the Sun, th
 
 ## Tests
 
-`cd core && cargo test --release`. These ride 240 courses (60 places, four faces) to the finish, run a whole race on each face, and check turns, spins, flips and crashes.
+`cd core && cargo test --release`. These ride every location and every trail to the finish at a set of places, run whole races, and check turns, spins, flips, falls and that rails keep speed. `PLACES=30` sets how many places, and `WHY=1` prints why a course was laid out again.

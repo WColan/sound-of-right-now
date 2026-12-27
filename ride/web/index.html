@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="theme-color" content="#0b1020">
-<meta name="description" content="Snowboard and ski game. Mountain, courses, sky and music from local data.">
+<meta name="description" content="Snowboard and ski game. Twelve locations, with courses, sky and music from local data.">
 <title>Ride</title>
-<meta name="claude:search" content="A 3D snowboard and ski game in the browser. Free ride, time trial with a ghost, races against five computer riders, and a trick mode with spins, flips, grabs and rails. Four courses a day on a procedurally generated mountain of snow, grass, sand or volcanic ash. Each mountain belongs to a chosen place, the light follows the real Sun and Moon there now, and generative music builds as you ride. Touch, keyboard or game controller.">
+<meta name="claude:search" content="A 3D snowboard and ski game in the browser. Free ride, time trial with a ghost, races against five computer riders, and a trick mode with spins, flips, grabs and rails. Twelve locations for every place in the world: summit, ridge, chute, cliffs, glacier, forest, canyon, quarry, park, village, lake and bay, with trails that split, houses, people, tunnels, halfpipes and rest stops, on snow, grass, sand or volcanic ash. New jumps and rails each day, light from the real Sun and Moon there now, and generative music that builds as you ride. Touch, keyboard or game controller.">
 <link rel="stylesheet" href="./src/style.css">
 </head>
 <body class="door">
@@ -15,18 +15,19 @@
   <h1>Ride</h1>
   <p id="line">&nbsp;</p>
   <div class="pick" id="modes" role="group" aria-label="Mode"></div>
-  <div class="pick" id="faces" role="group" aria-label="Course"></div>
+  <div class="pick" id="faces" role="group" aria-label="Location"></div>
   <div class="pick" id="kits" role="group" aria-label="Equipment"></div>
   <div class="row"><button id="go" class="big">Start</button><button id="d-find" class="big quiet">Find a place</button></div>
 </main>
 <div id="hud" aria-hidden="true">
-  <div id="speed"><b>0</b><span>km/h</span><i id="boost"><i></i></i></div>
+  <div id="speed"><b>0</b><span>km/h</span><div id="boost"><p>Boost <b id="b-pct">0%</b><em id="b-gain"></em></p><div><i id="b-was"></i><i id="b-new"></i><i id="b-now"></i></div></div></div>
+  <div id="fork"><span></span><span></span></div>
   <div id="tally"><b></b><span></span><small></small></div>
   <div id="calls"></div><div id="count"></div><dl id="tips"></dl>
 </div>
-<button id="b-stop">Pause</button><button id="b-view">View</button><button id="t-boost" aria-label="Boost">Boost</button>
+<button id="b-stop">Pause</button><button id="b-view">View</button><button id="t-boost" aria-label="Boost"><span>Boost</span><span id="t-pct">0%</span></button>
 <section id="stop" class="panel" aria-label="Paused" hidden><h2>Paused</h2><button id="b-on" class="big">Resume</button><button id="b-again" class="big">Restart</button><button id="b-menu" class="big">Menu</button><button id="b-find" class="big">Find a place</button><button id="b-data" class="big" aria-controls="data">Details</button><dl id="keys"></dl></section>
-<section id="done" class="panel" aria-label="Results" hidden><h2></h2><dl></dl><div class="row"><button id="e-again" class="big">Again</button><button id="e-next" class="big">Next course</button><button id="e-menu" class="big">Menu</button></div></section>
+<section id="done" class="panel" aria-label="Results" hidden><h2></h2><dl></dl><div class="row"><button id="e-again" class="big">Again</button><button id="e-next" class="big">Next location</button><button id="e-menu" class="big">Menu</button></div></section>
 <aside id="data" aria-label="Details" hidden><dl></dl></aside>
 <dialog id="find"><form method="dialog"><label for="q">Find a place</label><input id="q" type="search" autocomplete="off" enterkeyhint="search" placeholder="Town or coordinates"><div id="hits"></div><small>Place names: <a href="https://www.geonames.org">GeoNames</a>, CC BY 4.0</small></form></dialog>
 <script type="module" src="./src/game.js"></script>

@@ -4,7 +4,7 @@ export const best = key => get(key);
 export function keep(key, day, r) {
   try { for (const k of Object.keys(localStorage)) { const d = k.startsWith(P) && +k.split(':')[2]; if (d && d < day - 1) localStorage.removeItem(k); } localStorage.setItem(P + key, JSON.stringify(r)); } catch { try { localStorage.setItem(P + key, JSON.stringify({ ...r, run: undefined })); } catch {} }
 }
-const KEYS = ['x', 'y', 'z', 'fx', 'fy', 'fz', 'ux', 'uy', 'uz', 'lean', 'crouch', 'flip', 'grab'], BIG = 8, HZ = 15;
+const KEYS = ['x', 'y', 'z', 'fx', 'fy', 'fz', 'ux', 'uy', 'uz', 'lean', 'crouch', 'flip', 'grab', 'rise', 'fell', 'snow'], BIG = 8, HZ = 15;
 /** Writes down a run fifteen times a second */
 export class Tape {
   constructor() { this.a = []; this.n = 0; }

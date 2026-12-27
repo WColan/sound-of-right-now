@@ -3,7 +3,7 @@ import { Vector3, Vector4, Color } from 'three';
 import { palette, mix, rgb } from '../../../now/web/src/colour.js';
 
 export const U = { uA: { value: new Color() }, uB: { value: new Color() }, uC: { value: new Color() }, uD: { value: new Color() }, uSun: { value: new Vector3(0, 1, 0) }, uKey: { value: new Color() }, uAmb: { value: new Color() }, uAir: { value: new Vector4(1e-4, 0, 0, 0) }, uT: { value: 0 }, uRider: { value: new Vector4() }, uRiderUp: { value: new Vector3(0, 1, 0) },
-  uOthers: { value: Array.from({ length: 5 }, () => new Vector4(0, -1e4, 0, 0)) }, uLamp: { value: new Vector4() }, uLampDir: { value: new Vector3(0, 0, -1) }, uBeat: { value: 0 }, uTint: { value: new Color(1, .3, .1) }, uEarth: { value: new Vector4(0, 0, .6, 0) }, uShade: { value: null }, uShadeAt: { value: new Vector4(0, 0, 1, 0) } };
+  uOthers: { value: Array.from({ length: 5 }, () => new Vector4(0, -1e4, 0, 0)) }, uLamp: { value: new Vector4() }, uLampDir: { value: new Vector3(0, 0, -1) }, uBeat: { value: 0 }, uTint: { value: new Color(1, .3, .1) }, uEarth: { value: new Vector4(0, 0, .6, 0) }, uSpot: { value: new Vector4() }, uRock: { value: new Vector3(1, 1, 1) }, uShade: { value: null }, uShadeAt: { value: new Vector4(0, 0, 1, 0) } };
 
 export const GLSL = `
 uniform vec3 uA,uB,uC,uD,uSun,uKey,uAmb;uniform vec4 uAir,uLamp;uniform vec3 uLampDir;uniform float uT; // uAir: density, haze, night, cloud
