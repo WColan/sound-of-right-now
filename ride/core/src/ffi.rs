@@ -95,7 +95,7 @@ impl Game {
 }
 /// Advance by some seconds and describe the player. See `STATE` in web/src/core.js.
 #[no_mangle]
-pub unsafe extern "C" fn ride_step(g: *mut Game, secs: f32) -> *const f32 { let g = &mut *g; g.left = (g.left + secs).min(0.12); while g.left >= DT { g.tick(); g.left -= DT; } let t = if g.going { g.left / DT } else { 1.0 }; let Game { st, was, r, c, .. } = g; tell(st, was, r, t, &c.m); st[40] = g.got as f32; st[41] = g.streak as f32; st[42] = g.whole as f32; st[43] = 1.0 + g.rivals.iter().filter(|q| if q.r.finished && g.r.finished { q.r.t < g.r.t } else { q.r.d() > g.r.d() }).count() as f32; g.st.as_ptr() }
+pub unsafe extern "C" fn ride_step(g: *mut Game, secs: f32) -> *const f32 { let g = &mut *g; g.left = (g.left + secs).min(0.12); while g.left >= DT { g.tick(); g.left -= DT; } let t = if g.going { g.left / DT } else { 1.0 }; let Game { st, was, r, c, .. } = g; tell(st, was, r, t, &c.m); st[40] = g.got as f32; st[41] = g.streak as f32; st[42] = g.whole as f32; st[43] = 1.0 + g.rivals.iter().filter(|q| if q.r.finished || g.r.finished { q.r.ended < g.r.ended } else { q.r.d() > g.r.d() }).count() as f32; g.st.as_ptr() }
 #[no_mangle] pub unsafe extern "C" fn ride_rival(g: *mut Game, k: i32) -> *const f32 { let g = &mut *g; let t = if g.going { g.left / DT } else { 1.0 }; let q = &g.rivals[k as usize]; g.list.clear(); g.list.resize(RIDER, 0.0); tell(&mut g.list, &q.was, &q.r, t, &g.c.m); g.list.as_ptr() }
 /// What happened since the last call: nine numbers each
 #[no_mangle] pub unsafe extern "C" fn ride_events(g: *mut Game) -> i32 { let g = &mut *g; g.out.clear(); for (k, a) in g.ev.drain(..) { g.out.push(k as u8 as f32); g.out.extend(a); } (g.out.len() / 9) as i32 }
@@ -168,6 +168,16 @@ mod tests {
         let w = world(); for face in 0..12 { let g = ride_new(w.as_ptr(), 1798380000.0, 20814, face); ride_restart(g, 0, 5, 0); ride_go(g); let mut places = vec![]; let mut notes = 0;
         for k in 0..60 * 220 { let gm = &mut *g; let mut i = follow(&gm.c.m, &gm.r, &Style { flair: 0.6, pick: 6, ..Style::plain() }); i.boost = 1.0; ride_input(g, i.steer, i.pitch, i.jump, i.brake, i.boost, i.grab as i32, 9.0, 0.0); ride_step(g, 1.0 / 60.0); let n = ride_events(g); for e in 0..n as usize { if (&(*g).out)[e * 9] == Kind::Note as u8 as f32 { notes += 1; } } if k % 1500 == 0 { places.push((*g).st[43]); } if (*g).r.finished { break; } }
         let gm = &*g; assert!(gm.r.finished); let ends: Vec<f32> = gm.rivals.iter().map(|q| q.r.d() - gm.r.d()).collect(); println!("face {face}: {:.0} s, {} notes of {}, {} whole, score {:.0}, falls {}, places {places:?}, rivals at the line {ends:.0?}", gm.r.t, notes, gm.c.notes.len(), gm.whole, gm.r.score, gm.r.falls); assert!(notes * 4 > gm.c.count); ride_free(g); }
+    } }
+    /// The place given at the end is the order over the line, whoever wins, and it does not change afterwards
+    #[test]
+    fn the_place_is_the_order_over_the_line() { unsafe {
+        let w = world(); let mut seen = [0; 7]; for face in 0..12 { for pace in 0..3 { let g = ride_new(w.as_ptr(), 1798380000.0, 20814, face); ride_restart(g, 0, 5, 0); ride_go(g); let (mut over, mut mine, mut before) = (0, 0, 0.0);
+            for _ in 0..60 * 400 { let gm = &mut *g; let mut i = follow(&gm.c.m, &gm.r, &Style::plain()); if pace == 0 { i.boost = 1.0; gm.r.meter = 1.0; } if pace == 2 && gm.r.v.len() > 13.0 { i.brake = 0.4; } if !gm.r.finished { before = gm.st[43]; }
+                ride_input(g, i.steer, i.pitch, i.jump, i.brake, i.boost, 0, 9.0, 0.0); ride_step(g, 1.0 / 60.0); ride_events(g); let gm = &*g;
+                if gm.r.finished && mine == 0 { mine = gm.st[43] as i32; let most = gm.rivals.iter().filter(|q| q.r.finished).count() as i32; assert!(mine > over && mine <= 1 + most, "face {face} pace {pace}: given {mine}, shown {before} on the way, {over} already over the line"); seen[mine as usize] += 1; } over = gm.rivals.iter().filter(|q| q.r.finished).count() as i32; if mine > 0 { assert_eq!(gm.st[43] as i32, mine, "changed after the finish"); if over == 5 { break; } } }
+            let gm = &*g; println!("face {face} pace {pace}: {mine} of 6 in {:.0} s, others {:.0?}", gm.r.ended, gm.rivals.iter().map(|q| q.r.ended).collect::<Vec<_>>()); assert!(mine > 0); ride_free(g); } }
+        println!("places {seen:?}"); assert!(seen[1] > 0 && seen[6] > 0);
     } }
     /// How many lights someone gets who rides to one side of the line
     #[test]

@@ -33,7 +33,8 @@ pub struct Rider {
     pub down: f32, pub fell: f32, pub rise: f32, roll: (f32, f32, f32), safe: f32, still: f32,
     /// In a place to stop, and on water or ice
     pub calm: f32, pub wet: f32, pub smashed: Vec<u16>, far: f32,
-    pub slip: f32, pub load: f32, pub landed: f32, pub finished: bool, held: bool,
+    pub slip: f32, pub load: f32, pub landed: f32, pub finished: bool, /// When they crossed the line. The clock itself runs on.
+    pub ended: f32, held: bool,
     pub meter: f32, pub boosting: bool, pub score: f32, pub chain: u32, pub chain_left: f32, pub best: f32, pub falls: u32, near: f32,
     /// 0 snowboard, 1 skis
     pub kit: u8, pub t: f32, pub top: f32,
@@ -55,7 +56,7 @@ impl Rider {
     pub fn start(m: &Mountain, lane: f32, kit: u8) -> Rider {
         let x = m.centre(0.0) + lane;
         Rider { p: v3(x, m.height(x, 0.0), 0.0), v: v3(0.0, 0.0, -5.0), yaw: 0.0, up: UP, fwd: v3(0.0, 0.0, -1.0), lean: 0.0, crouch: 0.0, air: false, air_time: 0.0, eta: 0.0, look: 0.0, spin: 0.0, turned: 0.0, flip: 0.0, flipv: 0.0, grab: 0, grabbed: 0, grab_time: 0.0,
-            rail: -1, rail_time: 0.0, rail_way: 0.0, off_rail: 0.0, down: 0.0, fell: 0.0, rise: 0.0, roll: (0.0, 0.0, 0.5), calm: 0.0, wet: 0.0, smashed: vec![], far: 0.0, safe: 1.0, still: 0.0, slip: 0.0, load: 1.0, landed: 0.0, finished: false, held: false, meter: 0.25, boosting: false, score: 0.0, chain: 0, chain_left: 0.0, best: 0.0, falls: 0, near: 0.0, kit, t: 0.0, top: 0.0,
+            rail: -1, rail_time: 0.0, rail_way: 0.0, off_rail: 0.0, down: 0.0, fell: 0.0, rise: 0.0, roll: (0.0, 0.0, 0.5), calm: 0.0, wet: 0.0, smashed: vec![], far: 0.0, safe: 1.0, still: 0.0, slip: 0.0, load: 1.0, landed: 0.0, finished: false, ended: f32::INFINITY, held: false, meter: 0.25, boosting: false, score: 0.0, chain: 0, chain_left: 0.0, best: 0.0, falls: 0, near: 0.0, kit, t: 0.0, top: 0.0,
             leanv: 0.0, tuck: 0.0, wind: (0.0, 0.0), wound: (0.0, 0.0), free: (false, false), popped: false, skid: 0.0, parked: false, hold: 0.0, foot: false, gait: 0.0, aim: -1, brushed: 0.0, open: false, over: false }
     }
     pub fn d(&self) -> f32 { -self.p.z }
@@ -108,7 +109,7 @@ impl Rider {
         if (lost || self.still > 3.0) && self.down <= 0.0 { self.recover(m, ev); }
     }
     /// Over the finish
-    fn line(&mut self, m: &Mountain, ev: &mut Vec<Event>) { if !self.over && self.d() > m.len { self.over = true; self.finished = !self.open; ev.push((Kind::Finish, [self.t, self.score, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0])); } let end = m.len + 78.0; if self.d() > end { self.p.z = -end; self.v.z = self.v.z.max(0.0); } }
+    fn line(&mut self, m: &Mountain, ev: &mut Vec<Event>) { if !self.over && self.d() > m.len { self.over = true; self.finished = !self.open; self.ended = self.t - ((self.d() - m.len) / (-self.v.z).max(1.0)).min(DT); ev.push((Kind::Finish, [self.t, self.score, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0])); } let end = m.len + 78.0; if self.d() > end { self.p.z = -end; self.v.z = self.v.z.max(0.0); } }
 
     fn carve(&mut self, m: &Mountain, i: Input, steer: f32, released: bool, ski: bool, dt: f32, ev: &mut Vec<Event>) {
         let (_, n) = m.floor(self.p); let (grip, roll) = m.feel(self.p.x, self.p.z); let speed = self.v.len(); let ready = i.jump > 0.5;
