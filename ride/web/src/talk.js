@@ -48,11 +48,11 @@ export const FOLK = [
     'Same tune as yesterday, different weather. That’s most of music, honestly.',
     'Those lights in the air are notes. Take them in order and you owe someone a royalty.',
     'You do hear the music, right? Good. Good, good, good.',
-    'Every place has its own tune. This one’s mostly about {place}. The rest is about lunch.',
+    'Every mountain’s got its own tune. {hill}’s is the only one I can hum.',
     'The best bit of a jump is the gap. Ask any drummer.'] },
   { name: 'Carol', lines: [ // came for something else
     'I was told there’d be a gift shop.',
-    'They told me {place} didn’t have a mountain. I said, well, look up.',
+    'It’s called {hill}. I asked why. Nobody knows. Nobody’s even embarrassed about it.',
     'I’ve taken four hundred photos today. One’s of my thumb. It’s the best one.',
     'Is this the queue for the toilet? I’ve been in it since nine.',
     'I asked for a beach. The app said “close enough”.',
@@ -98,7 +98,7 @@ export const FOLK = [
     'A raven watched you come down just now. It’s told the others.',
     [c => c.night, 'An owl can hear a mouse under the snow. It could definitely hear you.'],
     [c => c.rain > .05, 'Ducks call this “fine”.'],
-    'Sit still for ten minutes and the mountain starts up again like you’re not here. Best show in {place}.',
+    'Sit still for ten minutes and the mountain starts up again like you’re not here. Best show on {hill}.',
     'I keep a list of everything I’ve seen. You’re between a finch and a different finch.'] },
 ];
 
@@ -115,21 +115,19 @@ export const SHOUTS = [
 ];
 export const RIVALS = ['On your left.', 'You again.', 'See you at the bottom.', 'That’s my line. You can borrow it.', 'I’m not racing. I’m winning.', 'Don’t mind me.', 'I had soup before this. Pray for us both.', 'After you. No, after me.', 'Is that your top speed or your polite one?', 'Tell my mum I was in front.'];
 export const HIT = ['Hey! …Good arm.', 'I’ve got no gloves and a long memory.', 'You’ll never prove it was you. I will.', 'Right in the biscuit.', 'That’s how friendships start.', 'Do it again and I’m telling the mountain.', 'You were aiming at the tree. We’ll say you were aiming at the tree.'];
-export const FIVE = ['Ow! Worth it!', 'Cold hands!', 'Yes!', 'I’m never washing this mitten!', 'Did you feel that?'];
 export const SELLER = ['On the house. The house is a tent.', 'It’s mostly sugar. So’s courage.', 'That’s the last one. I say that every time.', 'Careful, it’s hotter than you are fast.', 'Drink it here. The view’s included.', 'No charge. You looked like you were about to do something silly.'];
 export const DOORS = ['We’re not a shop. People keep asking.', 'Is it about the music? It’s not us.', 'Nobody’s home!', 'Come back when you’ve got biscuits.', 'If you’re the wind again, very funny.', 'You’ve got the wrong house. They’re all the wrong house.', 'One minute! …No, I’ve decided against it.', 'Did you walk here? Uphill? Voluntarily?'];
 export const TENT = ['You can’t knock on a tent.', 'I heard “knock knock”. Out loud. You said it out loud.', 'I’m asleep. This is me talking in my sleep.'];
 export const GARY = ['GARY! NO!', 'He had a family!', 'That took all morning!', 'Gary would’ve wanted this.'];
 export const BELL = ['Every time. Every single time.', 'Is it lunch? It had better be lunch.', 'That’s in tune with everything else. Did you notice?', 'Do it again. The birds had only just settled.', 'Somebody’s getting married. Or there’s soup.'];
 export const HORN = ['I nearly dropped my soup!', 'He’ll come back for that, you know. He loves that machine.', 'That’s an A if you’re generous.', 'Loud! I liked it.', 'Every goat for a mile just looked up.'];
-export const NEAR = ['That was close enough to marry!', 'I saw my whole life! It was short!', 'Personal space!'];
 
 /** Everything a line may mention, from the state of the world */
-export function context({ s = {}, w = {}, info, S, place, tz, sky, kit, trick, crash, aurora }) {
+export function context({ s = {}, w = {}, info, S, hill, tz, sky, kit, trick, crash, aurora }) {
   let time = '', day = ''; try { const o = { timeZone: tz }; time = new Date().toLocaleTimeString([], { ...o, hour: 'numeric', minute: '2-digit' }); day = new Date().toLocaleDateString('en', { ...o, weekday: 'long' }); } catch { time = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); day = new Date().toLocaleDateString('en', { weekday: 'long' }); }
   const t = isFinite(w.temp) ? w.temp : isFinite(w.temp_month) ? w.temp_month : null, clear = (s.cloud ?? 0) < .6 && (s.haze ?? 0) < .6, up = clear && s.alt < -5 ? (sky?.planets ?? []).filter(p => p.alt > 8) : [];
   return { temp: t === null ? null : t, night: s.alt < -4, alt: s.alt, fists: (n => n < 2 ? 'one fist' : `${n} fists`)(Math.round(s.alt / 10)), wind: isFinite(w.wind) ? Math.round(w.wind * 3.6) : 0, rain: s.rain || 0, snowing: s.snow > .1, clear, moonUp: s.moonalt > 4, lit: Math.round((s.lit || 0) * 100), planets: up.length > 0, planet: up[0]?.name, aurora: aurora > .12,
-    key: s.key === undefined ? 'tune' : `${KEYS[((s.key % 12) + 12) % 12]} ${MODES[s.mode] ?? 'major'}`, bpm: s.beat ? Math.round(60 / s.beat) : 60, place, time, day, drop: Math.round(info.drop).toLocaleString(), notes: info.notes, falls: S.falls, top: Math.round(S.top * 3.6), kmh: Math.round(S.speed * 3.6), kit, trick, crash, boost: S.boost > 0, stopped: S.parked > .5 || S.foot > .5,
+    key: s.key === undefined ? 'tune' : `${KEYS[((s.key % 12) + 12) % 12]} ${MODES[s.mode] ?? 'major'}`, bpm: s.beat ? Math.round(60 / s.beat) : 60, hill, time, day, drop: Math.round(info.drop).toLocaleString(), notes: info.notes, falls: S.falls, top: Math.round(S.top * 3.6), kmh: Math.round(S.speed * 3.6), kit, trick, crash, boost: S.boost > 0, stopped: S.parked > .5 || S.foot > .5,
     snowy: S.snow > .5, sand: S.snow < .5 && info.earth === 1, ash: S.snow < .5 && info.earth === 2, green: S.snow < .5 && info.earth === 0 };
 }
 const degrees = t => `${t < -.5 ? '−' : ''}${Math.abs(Math.round(t))} °C`;
@@ -147,16 +145,19 @@ export class Talk {
   deck(list) { if (!this.decks.has(list)) this.decks.set(list, new Deck(list)); return this.decks.get(list); }
   who(v) { return FOLK[Math.floor(v * 7919) % FOLK.length]; }
   /** `at` gives the place in the world to speak from. A speaker's new line replaces their last. */
-  say(id, at, words, { name = '', stay = 0, loud = false } = {}) {
-    if (!words) return; this.now.filter(b => b.id === id).forEach(b => this.drop(b)); while (this.now.length > 2) this.drop(this.now[0]);
-    const e = document.createElement('div'); e.className = 'say' + (loud ? ' loud' : ''); if (name) { const n = document.createElement('small'); n.textContent = name; e.append(n); } e.append(words); this.box.append(e); const b = { id, at, e, left: stay || 1.6 + words.length * .052, x: 0, y: 0, seen: false }; this.now.push(b); return b;
+  /** `aside`: a line of small text at the edge of the sky, for when the slope has to stay in sight. Only ever one thing at a time. */
+  say(id, at, words, { name = '', stay = 0, aside = false } = {}) {
+    if (!words) return; for (const b of [...this.now]) this.drop(b);
+    const e = document.createElement('div'); e.className = 'say' + (aside ? ' aside' : ''); if (name) { const n = document.createElement('small'); n.textContent = name; e.append(n); } e.append(words); this.box.append(e); const b = { id, at, e, aside, left: stay || 1.6 + words.length * .052, x: 0, y: 0, seen: false }; this.now.push(b); return b;
   }
   drop(b) { this.now = this.now.filter(x => x !== b); b.e.classList.add('gone'); setTimeout(() => b.e.remove(), 260); }
+  /** Riding off: nothing stays over the slope */
+  hush() { for (const b of this.now) if (!b.aside) this.drop(b); }
   clear() { this.now.forEach(b => b.e.remove()); this.now = []; }
   speaking(id) { return this.now.some(b => b.id === id); }
   update(dt, cam, v, W, H) {
     for (const b of [...this.now]) {
-      if ((b.left -= dt) < 0) { this.drop(b); continue; } const p = b.at(); v.set(p.x, p.y, p.z).project(cam); const seen = v.z < 1 && Math.abs(v.x) < 1.3 && Math.abs(v.y) < 1.6; if (seen) { b.x = (v.x + 1) / 2 * W; b.y = (1 - v.y) / 2 * H; b.seen = true; } else if (!b.seen) { b.e.style.visibility = 'hidden'; continue; }
+      if ((b.left -= dt) < 0) { this.drop(b); continue; } if (b.aside) continue; const p = b.at(); v.set(p.x, p.y, p.z).project(cam); const seen = v.z < 1 && Math.abs(v.x) < 1.3 && Math.abs(v.y) < 1.6; if (seen) { b.x = (v.x + 1) / 2 * W; b.y = (1 - v.y) / 2 * H; b.seen = true; } else if (!b.seen) { b.e.style.visibility = 'hidden'; continue; }
       // Gone by already: finish the sentence at the edge of the picture
       if (!seen) b.left = Math.min(b.left, 1.1); b.w ??= b.e.offsetWidth; b.h ??= b.e.offsetHeight; const x = Math.min(W - b.w / 2 - 10, Math.max(b.w / 2 + 10, b.x)), y = Math.min(H - 20, Math.max(b.h + 64, b.y)); b.e.style.visibility = ''; b.e.style.transform = `translate(${(x - b.w / 2).toFixed(1)}px,${(y - b.h).toFixed(1)}px)`; b.e.style.setProperty('--tail', `${Math.min(b.w - 20, Math.max(20, b.x - x + b.w / 2)).toFixed(0)}px`); b.e.classList.toggle('past', !seen);
     }

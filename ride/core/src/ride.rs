@@ -96,7 +96,7 @@ impl Rider {
         if ready && !self.air { self.wind = (ease(self.wind.0, steer, 0.12, dt), ease(self.wind.1, i.pitch.clamp(-1.0, 1.0), 0.12, dt)); } else if !ready && !released { self.wind = (ease(self.wind.0, 0.0, 0.10, dt), ease(self.wind.1, 0.0, 0.10, dt)); }
         self.tuck = ease(self.tuck, if ground && !ready { smooth(0.3, 0.85, -i.pitch) } else { 0.0 }, 0.16, dt);
         // The body rolls into a lean and out of it again; it never jumps from one to another
-        let to = if ready && ground { 0.0 } else { steer }; let w = if self.air { 9.0 } else { (if ski { 13.0 } else { 12.0 }) - 3.6 * smooth(8.0, 32.0, speed) }; self.leanv += ((to - self.lean) * w * w - 2.0 * w * self.leanv) * dt; self.lean += self.leanv * dt;
+        let to = if ready && ground { 0.0 } else { steer }; let w = if self.air { 9.0 } else { (if ski { 18.5 } else { 17.5 }) - 4.0 * smooth(8.0, 32.0, speed) }; self.leanv += ((to - self.lean) * w * w - 2.0 * w * self.leanv) * dt; self.lean += self.leanv * dt;
         self.boosting = i.boost > 0.5 && self.meter > 0.0 && !self.finished; if self.boosting { self.meter = (self.meter - 0.27 * dt).max(0.0); }
         if self.rail >= 0 { self.slide(m, steer, released, i.beat, dt, ev); } else if !self.air { self.carve(m, i, steer, released, ski, dt, ev); } else { self.fly(m, i, steer, released, ski, dt, ev); }
         if self.foot { return; }
@@ -122,7 +122,7 @@ impl Rider {
         // Carving: a tighter arc when slow, a longer one at speed. The arc turns the board; the edge turns the rider.
         // Holding a turn ends in a traverse across the slope, never a circle.
         self.yaw = wrap(self.yaw, TAU); let across = 1.0 - smooth(1.02, 1.42, self.yaw * self.lean.signum());
-        self.yaw += across * self.lean * (2.05 - 1.10 * smooth(5.0, 32.0, speed)) * if ski { 1.06 } else { 1.0 } * (0.35 + 0.65 * smooth(0.5, 6.0, speed)) * (1.0 + 0.45 * brake) * (1.0 - 0.30 * self.tuck) * dt;
+        self.yaw += across * self.lean * (2.45 - 1.32 * smooth(5.0, 32.0, speed)) * if ski { 1.06 } else { 1.0 } * (0.35 + 0.65 * smooth(0.5, 6.0, speed)) * (1.0 + 0.45 * brake) * (1.0 - 0.30 * self.tuck) * dt;
         if let Some((want, pull)) = self.drawn(m, steer, ready) { self.yaw += wrap(want - self.yaw, TAU) * (1.0 - (-dt * 5.5 * pull).exp()); }
         let f = self.heading().flat(n).unit(); let s = f.cross(n);
         let v = self.v.flat(n) + v3(0.0, -G, 0.0).flat(n) * dt; let (vf, vs) = (v.dot(f), v.dot(s));
@@ -345,7 +345,7 @@ mod tests {
         for k in 0..60 { r.step(&m, Input { jump: (k < 20) as u8 as f32, ..Default::default() }, &mut ev); } assert!(!r.foot); for _ in 0..600 { r.step(&m, Input::default(), &mut ev); } assert!(r.v.len() > 3.0, "back on the board and moving");
     }
     #[test]
-    fn a_lean_rolls_in_and_out() { let (mut worst, mut last) = (0f32, None); let (_, _) = ride(0.0, 3.0, |r| { if let Some(l) = last { worst = worst.max((r.lean - l as f32).abs() / DT); } last = Some(r.lean); Input { steer: if r.t % 1.0 < 0.5 { 1.0 } else { -1.0 }, ..Default::default() } }); println!("fastest lean {worst:.1} a second"); assert!(worst < 9.0); }
+    fn a_lean_rolls_in_and_out() { let (mut worst, mut last) = (0f32, None); let (_, _) = ride(0.0, 3.0, |r| { if let Some(l) = last { worst = worst.max((r.lean - l as f32).abs() / DT); } last = Some(r.lean); Input { steer: if r.t % 1.0 < 0.5 { 1.0 } else { -1.0 }, ..Default::default() } }); println!("fastest lean {worst:.1} a second"); assert!(worst < 12.0); }
     #[test]
     fn hitting_a_tree_hurts() { let m = Mountain::at(&facts(40.8, -74.2), Face::Forest); let mut hit = 0; for k in 0..20 { let mut r = Rider::start(&m, 0.0, 0); let mut ev = vec![]; while r.t < 40.0 { let mut i = follow(&m, &r, &Style::plain()); if r.t > 14.0 { i.steer = if (r.t * 0.4 + k as f32) % 2.0 < 1.0 { 0.35 } else { -0.35 }; } r.step(&m, i, &mut ev); } hit += r.falls; } println!("{hit} falls in 20 careless runs"); assert!(hit > 5); }
     #[test]

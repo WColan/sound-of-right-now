@@ -12,7 +12,7 @@
 <link rel="manifest" href="./app.webmanifest">
 <meta name="description" content="Snowboard and ski game with courses, sky and music from local data.">
 <title>SNOW</title>
-<meta name="claude:search" content="SNOW: a 3D snowboard and ski game in the browser, driven by Sound of Now. Free ride, time trial with a ghost, races against five computer riders, and a trick mode with spins, flips, grabs and rails, wound up before the jump. Stop anywhere, get off and walk: talk to people, sit by a fire, ride the chairlift, throw snowballs, ring bells, knock on doors, and look at the Moon and planets through a telescope. Twelve locations for every place in the world, on snow, grass, sand or volcanic ash. New jumps and rails each day, stars, planets and light where they really are now, aurora on some nights, and generative music that builds as you ride. Touch, keyboard and trackpad, or game controller.">
+<meta name="claude:search" content="SNOW: a 3D snowboard and ski game in the browser, driven by Sound of Now. Free ride, time trial with a ghost, races against five computer riders, and a trick mode with spins, flips, grabs and rails, wound up before the jump. Stop anywhere, get off and walk: talk to people, sit by a fire, ride the chairlift, throw snowballs, ring bells, knock on doors, and look at the Moon and planets through a telescope. Every place on Earth gives a different mountain with its own name and twelve locations, on snow, grass, sand or volcanic ash, under that place's time, weather, sky and tune. New jumps and rails each day, stars, planets and light where they really are now, aurora on some nights, and generative music that builds as you ride. Touch, keyboard and trackpad, or game controller.">
 <link rel="stylesheet" href="./src/style.css">
 </head>
 <body class="door">
@@ -22,7 +22,7 @@
   <h1 aria-label="SNOW"><span>S</span>NOW</h1>
   <p id="line">&nbsp;</p>
   <p id="more">&nbsp;</p>
-  <div class="row"><button id="go" class="big">Ride</button><button id="d-else" class="big quiet">Somewhere else</button></div>
+  <div class="row"><button id="go" class="big">Ride</button><button id="d-else" class="big quiet">Another mountain</button></div>
 </main>
 <div id="talk" aria-live="polite"></div>
 <div id="hud" aria-hidden="true">
@@ -41,7 +41,7 @@
   <div class="set"><span>Location</span><div class="step"><button id="f-prev" aria-label="Previous location">‹</button><div><b id="f-name"></b><small id="f-more"></small></div><button id="f-next" aria-label="Next location">›</button></div></div>
   <div class="set"><span>Equipment</span><div class="pick" id="kits" role="group" aria-label="Equipment"></div></div>
   <div class="set"><span>View</span><div class="pick" id="views" role="group" aria-label="View"></div></div>
-  <div class="set"><span>Place</span><div class="pick"><button id="b-find">Find</button><button id="b-here">Here</button><button id="b-else">Somewhere else</button></div></div>
+  <div class="set"><span id="s-from">Conditions from</span><div class="pick"><button id="b-find">Find a place</button><button id="b-here">Here</button><button id="b-else">Another mountain</button></div></div>
   <details><summary>Controls</summary><dl id="keys"></dl></details>
   <div class="row"><button id="b-data" aria-controls="data">Details</button><button id="b-menu" hidden>Title</button><button id="b-close">Close</button></div>
 </section>

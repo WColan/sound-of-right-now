@@ -2,7 +2,7 @@
 
 Sound of **NOW**, on **S**now. The folder, branch and address keep the working name `ride`.
 
-A snowboard and ski game driven by [Sound of Now](../now). The mountain belongs to a place, the light and weather are the place's own, and the music is Sound of Now's, building with the ride.
+A snowboard and ski game driven by [Sound of Now](../now). Each place on Earth gives one mountain, and that mountain's time, light, weather and tune are the place's own right now. The music is Sound of Now's, building with the ride.
 
 ## Run
 
@@ -21,7 +21,7 @@ Served from its own address, SNOW added to the Home Screen opens without browser
 
 ## Title and menu
 
-The title shows the mountain with a rider on it, the place, its time and weather, and two choices: Ride, and Somewhere else. Each start is at a different location. Menu holds everything else: mode, location, equipment, view, finding a place, controls and details.
+The title shows a mountain with a rider on it, its name, time and weather, and two choices: Ride, and Another mountain. The mountain has a name of its own, chosen by the same coordinates that shape it, since most places have no mountain. The place itself is in the menu, as where the conditions come from. Each start is at a different location. Menu holds everything else: mode, location, equipment, view, finding a place, controls and details.
 
 ## Modes
 
@@ -90,7 +90,9 @@ Stop, then keep holding down to get off. Walk anywhere, uphill too, and ride aga
 | Bell, machine | Ring, horn |
 | Anywhere | Throw a snowball |
 
-People also call out as a rider goes by, about speed, tricks and falls. Riding close to someone standing is a high five and adds boost. Computer riders talk when they pass or are passed.
+Each person has two things to say, then repeats the second. Doors, stalls and bells get two answers. People nearby speak up unasked once each, about every 40 seconds.
+
+Riders hear a remark about once a minute, sooner after a trick or a fall. It appears as small text under Menu, one at a time, so nothing covers the slope. Computer riders speak once each at most. Riding close to someone standing is a high five and adds boost.
 
 ## Night
 
@@ -124,7 +126,7 @@ Each star belongs to one of the twelve notes and flares when it plays. Aurora gr
 | Look around | Click and drag, or two fingers | Drag, right side | Right stick |
 | Ride | Space | Button | Y / △ |
 
-Steering eases in: a small thumb movement is a slight lean, and a full turn needs a long one.
+A small thumb movement is a slight lean. A still or shaky thumb is smoothed, a quick one is not, and coming back from a lean takes less travel than going into it. Turns are sharp when slow and longer at speed, for every kind of control.
 
 The camera keeps its height above the slope, so the way ahead stays in sight on steep ground. Looking around lasts while held, then the view returns by itself. The views are Standard, High and Close, and the choice is kept on the device.
 
@@ -149,6 +151,7 @@ Two small hooks were added to `now/core` for this: separate levels for each inst
 | `web/src/ground.js` `plants.js` `built.js` `sky.js` `light.js` | Terrain, trees and shadows, ramps and rails, sky, shared light |
 | `web/src/scenery.js` | Buildings, people, signs, lifts, tunnels, water |
 | `web/src/figure.js` `rider.js` | The rider's body, movement and gear |
+| `web/src/names.js` | What each mountain is called |
 | `web/src/life.js` `talk.js` | People, things to do, snowballs, the lift; what everyone says |
 | `web/src/effects.js` | Tracks, spray, falling weather, notes |
 | `web/src/game.js` `input.js` `sound.js` `store.js` `here.js` | Modes, camera and display, controls, audio thread, bests and ghosts, place and readings |

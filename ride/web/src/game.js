@@ -10,6 +10,7 @@ import { Falling, Notes, Spray, Track } from './effects.js';
 import { Sky, lights } from './sky.js';
 import { Life } from './life.js';
 import { Talk } from './talk.js';
+import { mountain } from './names.js';
 import { ELSEWHERE } from '../../../now/web/src/elsewhere.js';
 import { GRABS, Rider } from './rider.js';
 import { GUIDE, Input, WALK } from './input.js';
@@ -32,6 +33,8 @@ const here = new Here({ state(s) { light(s, state ? .35 : 1); }, name: line, wor
 function heavens() { if (!G || !isFinite(here.world.lat)) return; skyNow = G.sky(here.world, Date.now() / 1000); if (state) sky.feel(state, skyNow, here.world.lat, here.world.lon, aurora); }
 setInterval(heavens, 3e4);
 function light(s, k) { feel(s, k); aurora = lights(s, here.world, day || today()); sky.feel(s, null, here.world.lat, here.world.lon, aurora); state = s; if (info) U.uEarth.value.set(+(info.earth === 1), +(info.earth === 2), s.green, 0); if (info) { const [much, line] = WOODS[face]; U.uWood.value.set(info.earth ? 0 : much * clamp(.35 + s.green), info.drop * line); } U.uLamp.value.w = clamp((3 - s.alt) / 7) * 1.15; body.style.setProperty('--tint', '#' + U.uTint.value.getHexString()); }
+/** The mountain has a name of its own. The place it takes its time, weather, sky and tune from is named separately. */
+const hill = () => here.place && info?.of === here.world ? mountain(here.world.lat, here.world.lon, info.earth) : '';
 const named = () => { const p = here.place; return p ? p.name || `${Math.abs(p.lat).toFixed(1)}° ${p.lat < 0 ? 'S' : 'N'}, ${Math.abs(p.lon).toFixed(1)}° ${p.lon < 0 ? 'W' : 'E'}` : ''; };
 const COUNT = 12, SPOTS = ['Summit', 'Ridge', 'Chute', 'Cliffs', 'Glacier', 'Forest', 'Canyon', 'Quarry', 'Park', 'Village', 'Lake', 'Bay'];
 /** Where nothing grows, the forest is boulders, and where there is never ice, the glacier is open sand or rock */
@@ -49,7 +52,7 @@ function line() {
   const w = here.world, tz = here.place?.tz, s = state, live = isFinite(w.temp), a = []; let time = '', month = ''; try { time = new Date().toLocaleTimeString([], { timeZone: tz, hour: 'numeric', minute: '2-digit' }); month = new Date().toLocaleDateString([], { timeZone: tz, month: 'long' }); } catch {}
   if (tz && time) a.push(time); if (live) { a.push(signed(w.temp)); if (s) a.push(s.snow > .1 ? 'Snow' : s.rain > .1 ? 'Rain' : s.haze > .6 ? 'Fog' : s.cloud > .7 ? 'Cloudy' : s.cloud > .3 ? 'Partly cloudy' : 'Clear'); } else if (isFinite(w.temp_month)) a.push(`${month} average ${signed(w.temp_month)}`);
   try { const [h, m] = new Date().toLocaleTimeString('en-GB', { timeZone: tz, hour: '2-digit', minute: '2-digit' }).split(':').map(Number); if (scenery) scenery.time.value = { x: (h % 12 + m / 60) / 12 * 6.2832, y: m / 60 * 6.2832 }; } catch {}
-  $('line').textContent = $('s-place').textContent = named() || ' '; $('more').textContent = $('s-now').textContent = a.join(', ') || ' ';
+  $('line').textContent = $('s-place').textContent = hill() || ' '; $('s-from').textContent = `Conditions from ${named()}`; $('more').textContent = $('s-now').textContent = a.join(', ') || ' ';
 }
 setInterval(() => here.place && line(), 2e4);
 function today() { const tz = here.place?.tz; let d; try { d = new Date().toLocaleDateString('en-CA', { timeZone: tz }); } catch { d = new Date().toLocaleDateString('en-CA'); } return Math.floor(Date.parse(d + 'T00:00:00Z') / 864e5); }
@@ -64,7 +67,7 @@ function swap(k) { kit = k; G?.kit(k); if (S) S.kit = k; save(); }
 /** Another location of this place */
 function move(by) { face = (face + by + COUNT) % COUNT; save(); dirty = true; load(); }
 function load() {
-  life?.reset(); day = today(); info = G.open(here.world, day, face); infos[face] = info; lanes = G.lanes(info); U.uRock.value.set(...ROCK[face]); U.uSpot.value.set(+(face === 6), +(face === 4 && info.line > 0), +(face === 7), 0); if (state) light(state, 1); ground.reset(); trees.reset(info.drop / info.len); built.build(info); scenery.build(info, face, state?.human ?? .5, laneName); trees.also = scenery.shadows; notes.lay(G.notes(info), G, info.tones); heavens(); attract(); picks(); line();
+  life?.reset(); day = today(); info = G.open(here.world, day, face); info.of = here.world; infos[face] = info; line(); lanes = G.lanes(info); U.uRock.value.set(...ROCK[face]); U.uSpot.value.set(+(face === 6), +(face === 4 && info.line > 0), +(face === 7), 0); if (state) light(state, 1); ground.reset(); trees.reset(info.drop / info.len); built.build(info); scenery.build(info, face, state?.human ?? .5, laneName); trees.also = scenery.shadows; notes.lay(G.notes(info), G, info.tones); heavens(); attract(); picks(); line();
 }
 async function settle(p) {
   ready = false; if (!await here.go(p)) return false; infos = []; load(); ready = true; const mine = here.n;
@@ -202,14 +205,14 @@ function chips() {
 const next = () => fade(() => { face = (face + 1) % COUNT; save(); load(); begin(); });
 let fading = false, off = false; function fade(f) { if (fading) return; fading = true; $('veil').classList.add('on'); setTimeout(() => { try { f(); } finally { $('veil').classList.remove('on'); fading = false; } }, params.has('still') ? 0 : 420); }
 const act = {
-  env: () => ({ s: state, w: here.world, info, S, place: named(), tz: here.place?.tz, sky: skyNow, kit, aurora, face }), call, fade, jolt: k => { jolt = Math.max(jolt, k); }, kit: swap, ride: () => { fake = { with: { jump: 1 }, left: .15 }; }, off: () => { fake = { with: { pitch: 1 }, left: 1.3 }; }, rival: id => { const r = field.at?.[id - 1] ?? S; return { x: r.x, y: r.y + 2.15, z: r.z }; },
+  env: () => ({ s: state, w: here.world, info, S, hill: hill(), tz: here.place?.tz, sky: skyNow, kit, aurora, face }), call, fade, jolt: k => { jolt = Math.max(jolt, k); }, kit: swap, ride: () => { fake = { with: { jump: 1 }, left: .15 }; }, off: () => { fake = { with: { pitch: 1 }, left: 1.3 }; }, rival: id => { const r = field.at?.[id - 1] ?? S; return { x: r.x, y: r.y + 2.15, z: r.z }; },
   /** Off the lift: at the top, on foot, with a new run ready */
   top() { begin(); const x = G.route(-5) + 3.5, z = 5; G.sit(x, G.height(x, z), z, 0); G.step(0); G.stand(x, z); S = G.step(0); way = 0; look(1, true); ground.fill(cam.position, U.uSun.value); },
   shown(o) { const box = $('sight'); box.hidden = !o; if (o) { box.querySelector('b').textContent = o.name; list(box.querySelector('dl'), o.rows); } },
 };
 function frame(ms) { requestAnimationFrame(frame); if (!params.has('still')) tick(ms); }
 function tick(ms, draw = true) {
-  const raw = ms - (last || ms), dt = clamp(raw / 1000, 0, .05); last = ms; input.playing = (phase === 'ride' || phase === 'count') && !paused && !$('find').open; const quiet = ready && S && calm(); input.walk = ready && S && phase === 'ride' && (S.foot > .5 || !!life.busy); input.stay = !!quiet; input.air = !!S?.air; input.eta = S?.eta ?? 9; input.over = !!run?.over && phase === 'ride'; const i = input.read(dt); if (!ready || !S) return; const t0 = performance.now(); now = ms / 1000 % 3600;
+  const raw = ms - (last || ms), dt = clamp(raw / 1000, 0, .05); last = ms; input.playing = (phase === 'ride' || phase === 'count') && !paused && !$('find').open; const quiet = ready && S && calm(); input.walk = ready && S && phase === 'ride' && (S.foot > .5 || !!life.busy); input.stay = !!quiet; input.air = !!S?.air; input.speed = S?.speed ?? 0; input.eta = S?.eta ?? 9; input.over = !!run?.over && phase === 'ride'; const i = input.read(dt); if (!ready || !S) return; const t0 = performance.now(); now = ms / 1000 % 3600;
   if (raw > 0 && raw < 1000) { log.t.push(raw); if (log.t.length > 600) log.t.shift(); if (!document.hidden) adapt(raw); } size(); U.uT.value = now; spray.material.uniforms.uNow.value = now; spray.material.uniforms.uH.value = gl.domElement.height * 1.0; const b = sound.beat; U.uBeat.value = b === 9 ? .3 : Math.exp(-3.2 * (b < 0 ? b + sound.len : b) / sound.len);
   if (!paused) {
     if (phase === 'count') counting(dt); scenery.move(dt); life.carry(dt); if (phase === 'ride' && (!params.has('auto') || quiet)) { hands(i, dt); i.beat = b; i.view = way + input.turn; G.input(i); } else G.auto(); S = G.step(dt); const ev = G.events(); if (phase === 'ride') { run.tape.add(S); if (S.air) run.air += dt; } ev.forEach(happen);
@@ -223,7 +226,7 @@ function tick(ms, draw = true) {
 }
 function data() {
   if ($('data').hidden) return; const s = [...log.t].sort((a, b) => a - b), at = p => s[Math.min(s.length - 1, s.length * p | 0)] || 0, mean = s.reduce((a, b) => a + b, 0) / (s.length || 1);
-  list($('data').firstChild, { Place: named(), Ground: info ? (info.line > info.len ? 'Snow' : (info.line > 0 ? `Snow to ${count(info.line)} m, then ` : '') + ['grass', 'sand', 'volcanic ash'][info.earth]) : '', Jumps: info?.jumps, Rails: info?.rails, Trails: lanes.length, Objects: info?.things, People: scenery.people, 'Frames per second': (1000 / mean).toFixed(0), 'Frame time, median': at(.5).toFixed(1) + ' ms', 'Frame time, slowest 1%': at(.99).toFixed(1) + ' ms', 'Script per frame': log.js.toFixed(1) + ' ms', 'Terrain, longest': log.make.toFixed(1) + ' ms', Resolution: `${gl.domElement.width} × ${gl.domElement.height} (${Math.round(q * 100)}%)`, Triangles: gl.info.render.triangles.toLocaleString(), 'Draw calls': gl.info.render.calls, Input: input.last, Controller: input.barred ? `Blocked (${input.barred})` : input.pad || 'None detected', Sound: sound.ctx?.state || 'Off', 'Sound delay': sound.ctx ? Math.round(sound.latency * 1000) + ' ms' : '–', Graphics: data.gpu ??= (() => { const g = gl.getContext(), e = g.getExtension('WEBGL_debug_renderer_info'); return e ? g.getParameter(e.UNMASKED_RENDERER_WEBGL).replace(/^ANGLE \(|\)$/g, '') : 'Unknown'; })() });
+  list($('data').firstChild, { Mountain: hill(), 'Conditions from': named(), Ground: info ? (info.line > info.len ? 'Snow' : (info.line > 0 ? `Snow to ${count(info.line)} m, then ` : '') + ['grass', 'sand', 'volcanic ash'][info.earth]) : '', Jumps: info?.jumps, Rails: info?.rails, Trails: lanes.length, Objects: info?.things, People: scenery.people, 'Frames per second': (1000 / mean).toFixed(0), 'Frame time, median': at(.5).toFixed(1) + ' ms', 'Frame time, slowest 1%': at(.99).toFixed(1) + ' ms', 'Script per frame': log.js.toFixed(1) + ' ms', 'Terrain, longest': log.make.toFixed(1) + ' ms', Resolution: `${gl.domElement.width} × ${gl.domElement.height} (${Math.round(q * 100)}%)`, Triangles: gl.info.render.triangles.toLocaleString(), 'Draw calls': gl.info.render.calls, Input: input.last, Controller: input.barred ? `Blocked (${input.barred})` : input.pad || 'None detected', Sound: sound.ctx?.state || 'Off', 'Sound delay': sound.ctx ? Math.round(sound.latency * 1000) + ' ms' : '–', Graphics: data.gpu ??= (() => { const g = gl.getContext(), e = g.getExtension('WEBGL_debug_renderer_info'); return e ? g.getParameter(e.UNMASKED_RENDERER_WEBGL).replace(/^ANGLE \(|\)$/g, '') : 'Unknown'; })() });
 }
 setInterval(data, 500);
 

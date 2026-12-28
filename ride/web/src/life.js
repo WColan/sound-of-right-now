@@ -1,9 +1,12 @@
 // Everything there is to do on the mountain besides ride it: people to talk to, fires to sit at, things to ring, knock on, throw at and look through.
 import { InstancedMesh, Matrix4, ShaderMaterial, SphereGeometry, Vector3 } from 'three';
 import { GLSL, U } from './light.js';
-import { BELL, DOORS, FIVE, GARY, HIT, HORN, NEAR, RIVALS, SELLER, SHOUTS, TENT, context } from './talk.js';
+import { BELL, DOORS, GARY, HIT, HORN, RIVALS, SELLER, SHOUTS, TENT, context } from './talk.js';
 const HOME = new Set(['house', 'cabin', 'hut', 'tent']), clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), wrap = a => a - Math.round(a / (2 * Math.PI)) * 2 * Math.PI, WINDS = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'];
 const bearing = az => WINDS[Math.round(((az % 360) + 360) % 360 / 22.5) % 16], BALLS = 12, FAST = 24;
+
+// How much any one person, door or bell has to say, and how long the mountain keeps quiet between remarks to someone riding
+const LINES = 2, HUSH = [45, 35], NEWS = 22, STILL = [28, 24];
 
 export class Life {
   /** `on`: what the game does when asked to: env, call, top, fade, kit, jolt */
@@ -12,7 +15,7 @@ export class Life {
     this.balls = Array.from({ length: BALLS }, () => ({ live: 0, p: new Vector3(), v: new Vector3(), from: null }));
     this.mesh = new InstancedMesh(new SphereGeometry(.085, 12, 9), new ShaderMaterial({ uniforms: { ...U, uSnow: { value: 1 } }, vertexShader: `varying vec3 vP,vN;void main(){vec4 w=modelMatrix*instanceMatrix*vec4(position,1.);vP=w.xyz;vN=normal;gl_Position=projectionMatrix*viewMatrix*w;}`, fragmentShader: `precision highp float;varying vec3 vP,vN;uniform float uSnow;uniform vec4 uEarth;${GLSL}void main(){vec3 n=normalize(vN),a=mix(mix(vec3(.16,.12,.06),vec3(.66,.46,.28),uEarth.x)*(1.-.6*uEarth.y),vec3(.94,.96,.98),uSnow);gl_FragColor=vec4(show(a*(uKey*max(dot(n,uSun)*.8+.2,0.)+uAmb*(.7+.3*n.y)+lamp(vP,n)*.5)),1.);}` }), BALLS); this.mesh.frustumCulled = false; scene.add(this.mesh); this.reset(); this.draw();
   }
-  reset() { this.leave(true); this.queue = []; this.target = null; this.wait = 5; this.hum = 3; this.jeer = 6; this.balls.forEach(b => b.live = 0); this.trick = this.crash = null; this.trod = 0; this.now = 0; this.eyes = null; this.view = 0; if (this.scenery.folks) for (const f of this.scenery.folks) { f.act = f.till = 0; f.fived = f.passed = false; f.a = f.home; } }
+  reset() { this.leave(true); this.queue = []; this.target = null; this.quiet = 18; this.hum = 9; this.jeer = 14; this.jeered = new Set(); this.balls.forEach(b => b.live = 0); this.trick = this.crash = null; this.trod = 0; this.now = 0; this.eyes = null; this.view = 0; if (this.scenery.folks) for (const f of this.scenery.folks) { f.act = f.till = 0; f.fived = f.passed = false; f.a = f.home; } }
   later(secs, f) { this.queue.push([this.now + secs, f]); }
   about() { const o = this.on.env(); return context({ ...o, trick: this.trick && this.now - this.trick[1] < 4 ? this.trick[0] : '', crash: this.crash && this.now - this.crash < 5 }); }
   head(f) { return () => ({ x: f.x, y: f.y + (f.sit ? 1.52 : 2.06) * f.size, z: f.z }); }
@@ -20,7 +23,13 @@ export class Life {
   voice(v, words, x, z) { this.sound.hit(18, v * 13.7 % 1, words.split(' ').length, this.side(x, z)); }
   /** One person says one thing */
   speak(f, list, o = {}) { const words = this.talk.deck(list).draw(this.about()); if (!words) return; this.talk.say(f, this.head(f), words, o); f.act = f.act === 2 || f.act === 3 ? f.act : 1; f.till = this.now + .7 + words.length * .045; this.voice(f.v, words, f.x, f.z); }
-  chat(f) { const who = this.talk.who(f.v); this.eyes = f; this.speak(f, who.lines, { name: who.name }); f.met = (f.met || 0) + 1; }
+  /** A person has a couple of things to say, then says the last one again */
+  chat(f) {
+    const who = this.talk.who(f.v), told = f.told ??= []; this.eyes = f; if (told.length < LINES) { const words = this.talk.deck(who.lines).draw(this.about()); if (words) told.push(words); } const words = told[told.length - 1]; if (!words) return;
+    this.talk.say(f, this.head(f), words, { name: who.name }); f.act = f.act === 2 || f.act === 3 ? f.act : 1; f.till = this.now + .7 + words.length * .045; this.voice(f.v, words, f.x, f.z);
+  }
+  /** Whether `o` still has a word for this. Counts it. */
+  spare(o, what = 'words') { const n = o[what] || 0; o[what] = n + 1; return n < LINES; }
 
   // ---- What is within reach
   find(S, over) {
@@ -44,15 +53,15 @@ export class Life {
     const b = this.busy; if (b?.kind === 'scope') { b.i = (b.i + 1) % b.list.length; this.aim(); return true; } const t = this.target?.[i]; if (!t) return false; const o = t.o, S = this.S;
     if (t.kind === 'talk') this.chat(o);
     if (t.kind === 'sit') this.sit(o);
-    if (t.kind === 'drink') { this.core.treat(1); this.sound.hit(17); this.on.call('Hot chocolate', 'Boost 100%'); this.later(.5, () => this.from(o, SELLER, o.v, 1.9)); }
+    if (t.kind === 'drink') { this.core.treat(1); this.sound.hit(17); this.on.call('Hot chocolate', 'Boost 100%'); if (this.spare(o)) this.later(.5, () => this.from(o, SELLER, o.v, 1.9)); }
     if (t.kind === 'swap') { this.on.kit(S.kit > .5 ? 0 : 1); this.sound.hit(14, this.side(o.x, o.z)); }
-    if (t.kind === 'knock') { if (o.kind === 'tent') this.sound.hit(15, .1); else this.sound.hit(14, this.side(o.x, o.z)); this.later(1.1, () => this.from(o, o.kind === 'tent' ? TENT : DOORS, o.v, o.kind === 'tent' ? 1.5 : 1.8)); }
+    if (t.kind === 'knock') { if (o.kind === 'tent') this.sound.hit(15, .1); else this.sound.hit(14, this.side(o.x, o.z)); if (this.spare(o)) this.later(1.1, () => this.from(o, o.kind === 'tent' ? TENT : DOORS, o.v, o.kind === 'tent' ? 1.5 : 1.8)); }
     if (t.kind === 'horn') { this.sound.hit(13, this.side(o.x, o.z)); this.stir(o, HORN); } if (t.kind === 'ring') this.ring(o); if (t.kind === 'look') this.scope(o); if (t.kind === 'lift') this.board(); return true;
   }
   /** Words from a doorway or a counter rather than from someone you can see */
   from(o, list, v, up) { const at = { x: o.x + o.dx * (o.l + .15), y: o.y + up, z: o.z + o.dz * (o.l + .15) }, words = this.talk.deck(list).draw(this.about()); this.talk.say(o, () => at, words); this.voice(v, words, at.x, at.z); }
   /** Whoever is nearest has something to say about it */
-  stir(o, list, reach = 34) { let f = null, least = reach; for (const [q] of this.scenery.near ?? []) { const l = Math.hypot(q.x - o.x, q.z - o.z); if (l < least) { least = l; f = q; } } if (f) this.later(.8 + Math.random() * .5, () => this.speak(f, list, { loud: least > 14 })); }
+  stir(o, list, reach = 34) { if (!this.spare(o, 'stirred')) return; let f = null, least = reach; for (const [q] of this.scenery.near ?? []) { const l = Math.hypot(q.x - o.x, q.z - o.z); if (l < least) { least = l; f = q; } } if (f) this.later(.8 + Math.random() * .5, () => this.speak(f, list, { aside: !this.close })); }
   ring(o) { this.sound.hit(this.on.env().face === 11 ? 13 : 12, this.side(o.x, o.z)); this.stir(o, BELL, 60); }
 
   // ---- Sitting, the lift, the telescope
@@ -93,7 +102,7 @@ export class Life {
     const { core, scenery } = this, S = this.S; let any = false; for (const b of this.balls) {
       if (b.live <= 0) continue; any = true; b.live -= dt; b.v.y -= 9.8 * dt; b.p.addScaledVector(b.v, dt); const p = b.p, puff = k => { this.spray.burst({ x: p.x, y: p.y - .05, z: p.z, vx: b.v.x * .2, vz: b.v.z * .2, snow: b.snow }, k, this.now); this.sound.hit(15, .1); b.live = 0; };
       if (b.from) { if (Math.hypot(p.x - S.x, p.z - S.z) < .5 && p.y < S.y + 2) { puff(.25); this.on.jolt(.5); continue; } } else {
-        let done = false; for (const [f] of scenery.near ?? []) if (Math.hypot(p.x - f.x, p.z - f.z) < .5 && p.y > f.y && p.y < f.y + (f.sit ? 1.5 : 2) * f.size) { puff(.25); f.act = 3; f.till = this.now + .55; const back = Math.random() < .5; this.later(.55, () => this.speak(f, HIT)); if (back) this.later(1.5, () => { const c = this.balls.find(b => !b.live); if (!c || this.busy) return; c.live = 3; c.from = f; c.snow = b.snow; c.p.set(f.x, f.y + 1.6 * f.size, f.z); this.lob(c, this.S.x, this.S.y + 1.2, this.S.z); }); done = true; break; }
+        let done = false; for (const [f] of scenery.near ?? []) if (Math.hypot(p.x - f.x, p.z - f.z) < .5 && p.y > f.y && p.y < f.y + (f.sit ? 1.5 : 2) * f.size) { puff(.25); f.act = 3; f.till = this.now + .55; const back = Math.random() < .5; if (this.spare(f, 'hit')) this.later(.55, () => this.speak(f, HIT)); if (back) this.later(1.5, () => { const c = this.balls.find(b => !b.live); if (!c || this.busy) return; c.live = 3; c.from = f; c.snow = b.snow; c.p.set(f.x, f.y + 1.6 * f.size, f.z); this.lob(c, this.S.x, this.S.y + 1.2, this.S.z); }); done = true; break; }
         if (!done) for (const [i, h] of scenery.hits ?? []) { const q = h[3]; if (h.gone || Math.hypot(p.x - q.x, p.z - q.z) > .55 || p.y > q.y + 1.45) continue; puff(.3); this.broke(i); done = true; break; }
         if (!done) for (const t of scenery.all) if (t.kind === 'tower' && Math.hypot(p.x - t.x, p.z - t.z) < t.w + .4 && p.y < t.y + t.h) { puff(.2); this.ring(t); done = true; break; } if (done) continue; }
       if (p.y < core.height(p.x, p.z) + .04) puff(.12);
@@ -102,29 +111,32 @@ export class Life {
   }
   draw() { this.balls.forEach((b, i) => { b.live > 0 ? this.m.makeTranslation(b.p.x, b.p.y, b.p.z) : this.m.makeScale(0, 0, 0); this.mesh.setMatrixAt(i, this.m); }); this.mesh.instanceMatrix.needsUpdate = true; if (this.S) this.mesh.material.uniforms.uSnow.value = this.S.snow; }
   /** A snowman or a hay bale has come to grief */
-  broke(i) { const o = this.scenery.smash(i); if (!o) return null; this.spray.burst({ x: o.x, y: o.y + .5, z: o.z, vx: 0, vz: 0, snow: this.core.snow(o.x, o.z) }, .6, this.now); if (this.core.snow(o.x, o.z) > .5) this.stir(o, GARY, 40); return o; }
+  broke(i) { const o = this.scenery.smash(i); if (!o) return null; this.spray.burst({ x: o.x, y: o.y + .5, z: o.z, vx: 0, vz: 0, snow: this.core.snow(o.x, o.z) }, .6, this.now); if (this.core.snow(o.x, o.z) > .5 && (this.close || this.quiet < HUSH[0] - NEWS)) { this.stir(o, GARY, 40); this.rest(); } return o; }
+  rest() { this.quiet = HUSH[0] + HUSH[1] * Math.random(); }
 
   // ---- People and passers-by
   tick(dt, now, S, { live, over, mode, rivals = [], view, tilt }) {
-    this.now = now; this.S = S; this.view = view; this.tilt = tilt; const foot = S.foot > .5, close = foot || S.parked > .5 || !!this.busy, sp = S.speed; this.scenery.mind(now, dt, S, close && !(this.busy?.kind === 'lift'));
+    this.now = now; this.S = S; this.view = view; this.tilt = tilt; const foot = S.foot > .5, close = this.close = foot || S.parked > .5 || !!this.busy, sp = S.speed; if (!close && sp > 3) this.talk.hush(); this.scenery.mind(now, dt, S, close && !(this.busy?.kind === 'lift'));
     const due = this.queue.filter(q => q[0] <= now); this.queue = this.queue.filter(q => q[0] > now); due.forEach(q => q[1]()); this.target = live && close && this.busy?.kind !== 'scope' ? this.find(S, over && !foot) : live && over && sp < 6 && !this.busy ? this.find(S, true) : null; this.flight(dt);
     if (this.busy?.kind === 'scope') { const b = this.busy; b.zoom += (1 - b.zoom) * (1 - Math.exp(-dt / .5)); this.sky.zoom = b.list[b.i].land ? 0 : clamp(b.zoom * 1.6 - .5); }
     if (!live) return; if (foot && sp > .4) { this.trod += sp * dt; const step = (.9 + .4 * Math.min(sp, 8)) / 2; if (this.trod > step) { this.trod -= step; this.sound.hit(16, clamp(sp / 7), S.snow); } }
-    if (close) this.murmur(dt, S); else if (sp > 3 && !(S.down > 0)) this.shout(dt, S); if (mode === 'race' && (this.jeer -= dt) < 0) { const r = rivals.filter(r => Math.hypot(r.x - S.x, r.z - S.z) < 13 && !(r.down > 0)); if (r.length) { const q = r[Math.random() * r.length | 0]; const words = this.talk.deck(RIVALS).draw(this.about()); this.talk.say(q.id, () => this.on.rival(q.id), words, { stay: 2.6 }); this.voice(q.id / 6, words, q.x, q.z); this.jeer = 11 + 8 * Math.random(); } else this.jeer = .6; }
+    if (close) this.murmur(dt, S); else if (sp > 3 && !(S.down > 0)) this.shout(dt, S); if (mode === 'race' && !close && (this.jeer -= dt) < 0) {
+      // Each of the others once at most
+      const q = rivals.find(r => !this.jeered.has(r.id) && Math.hypot(r.x - S.x, r.z - S.z) < 10 && !(r.down > 0)); if (!q) { this.jeer = .6; return; } this.jeered.add(q.id); const words = this.talk.deck(RIVALS).draw(this.about()); this.talk.say(q.id, () => this.on.rival(q.id), words, { stay: 2.4, aside: true }); this.voice(q.id / 6, words, q.x, q.z); this.jeer = 32 + 20 * Math.random(); this.rest(); }
   }
-  /** Stopped among people: they carry on talking */
+  /** Stopped among people: now and then someone says something unasked, once each */
   murmur(dt, S) {
-    if ((this.hum -= dt) > 0) return; const lift = this.busy?.kind === 'lift'; if (lift) { if (this.scenery.guest && !this.talk.speaking(this.scenery.guest)) this.chat(this.scenery.guest); this.hum = 7 + 3 * Math.random(); return; }
-    const near = (this.scenery.near ?? []).map(q => q[0]).filter(f => { const l = Math.hypot(f.x - S.x, f.z - S.z); return l > 1.5 && l < 15 && !this.talk.speaking(f); }); if (near.length && !this.talk.now.length && this.busy?.kind !== 'scope') { const f = near[Math.random() * near.length | 0]; this.speak(f, this.talk.who(f.v).lines); } this.hum = 6 + 6 * Math.random();
+    if (this.talk.now.length) { this.hum = Math.max(this.hum, 14); return; } if ((this.hum -= dt) > 0 || this.busy?.kind === 'scope') return; this.hum = STILL[0] + STILL[1] * Math.random();
+    if (this.busy?.kind === 'lift') { const g = this.scenery.guest; if (g && (g.told?.length || 0) < LINES) { this.chat(g); this.hum = 14; } return; }
+    const near = (this.scenery.near ?? []).map(q => q[0]).filter(f => { const l = Math.hypot(f.x - S.x, f.z - S.z); return l > 1.5 && l < 11 && !f.told?.length; }); if (near.length) { const f = near[Math.random() * near.length | 0], eyes = this.eyes; this.chat(f); this.eyes = eyes; }
   }
-  /** Going past: a word from someone ahead, in time to be read, and hands held out to be slapped */
+  /** Going past: hands held out to be slapped, and once in a while a remark, sooner if there is something to remark on */
   shout(dt, S) {
-    this.wait -= dt; const down = -S.vz, sp = S.speed; if (down < 2) return; const news = this.trick && this.now - this.trick[1] < 2.2 || this.crash && this.now - this.crash < 3, from = Math.max(13, sp * 1.25), to = Math.max(38, sp * 2.9), ahead = [];
+    this.quiet -= dt; const down = -S.vz, sp = S.speed; if (down < 2) return; const news = this.trick && this.now - this.trick[1] < 1.6 || this.crash && this.now - this.crash < 2.5; let who = null;
     for (const [f] of this.scenery.near ?? []) {
       const a = S.z - f.z, off = Math.abs(f.x - S.x - S.vx * a / down); if (!f.sit && f.v * 13 % 1 > .52 && !f.fived) { if (a > 0 && a < sp * 1.6 + 6 && off < 3.6) { if (!f.act) { f.act = 2; f.till = this.now + 3; } } }
-      if (a < .9 && a > -1.6 && !f.passed) { const l = Math.hypot(f.x - S.x, f.z - S.z); if (f.act === 2 && l < 2.5 && !S.air) { f.fived = f.passed = true; this.sound.hit(11, this.side(f.x, f.z)); this.core.treat(.07); this.on.call('High five', '+7% boost', true); this.on.jolt(.15); f.act = 0; if (Math.random() < .55) this.speak(f, FIVE, { stay: 1.3 }); } else if (l < 2 && sp > 15) { f.passed = true; if (Math.random() < .5) this.speak(f, NEAR, { stay: 1.3 }); } }
+      if (a > 0 && a < 26 && off < 14) who ??= f; if (a < .9 && a > -1.6 && !f.passed) { const l = Math.hypot(f.x - S.x, f.z - S.z); if (f.act === 2 && l < 2.5 && !S.air) { f.fived = f.passed = true; this.sound.hit(11, this.side(f.x, f.z)); this.core.treat(.07); this.on.call('High five', '+7% boost', true); this.on.jolt(.15); f.act = 0; } else if (l < 2 && sp > 15) f.passed = true; }
     }
-    if (this.wait > (news ? 3 : 0)) return; for (const f of this.scenery.folks) { const a = S.z - f.z; if (a < from) continue; if (a > to) break; if (Math.abs(f.x - S.x - S.vx * a / down) < 17 && !f.said) ahead.push(f); }
-    if (!ahead.length) return; const f = ahead[Math.random() * ahead.length | 0]; f.said = true; this.later(14, () => { f.said = false; }); this.speak(f, SHOUTS, { loud: true, stay: (S.z - f.z) / down + 1.2 }); this.wait = 5.5 + 5 * Math.random();
+    if (!who || S.air || this.quiet > (news ? HUSH[0] - NEWS : 0)) return; this.speak(who, SHOUTS, { aside: true, stay: 2.4 }); this.rest();
   }
 }
