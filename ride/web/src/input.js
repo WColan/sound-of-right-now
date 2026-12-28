@@ -25,17 +25,28 @@ export class Input {
       if (!e.repeat) { if (e.code === 'KeyR') this.on.again?.(); if (e.code === 'KeyV') this.on.view?.(); if (e.code === 'KeyN') this.on.next?.(); if (e.code === 'Escape' || e.code === 'KeyP') this.on.pause?.(); if (!this.playing && (e.code === 'Space' || e.code === 'Enter') && !e.target.closest?.('button')) { this.last = 'Keyboard'; this.on.any?.(); e.preventDefault(); } }
       if (!this.playing && /^Arrow/.test(e.code)) { this.on.nav?.((k === 'r') - (k === 'l'), (k === 'd') - (k === 'u')); e.preventDefault(); }
     });
-    addEventListener('keyup', e => this.keys.delete(KEYS[e.code])); addEventListener('blur', () => this.clear());
+    addEventListener('keyup', e => this.keys.delete(KEYS[e.code])); for (const n of ['blur', 'orientationchange']) addEventListener(n, () => this.clear());
+    const grip = e => { this.stick = { id: e.pointerId, x: e.clientX, y: e.clientY, cx: e.clientX, cy: e.clientY, at: e.clientX, q: 0 }; };
+    // Where a drag looks around instead of steering: the top of the screen. Held sideways that is where a left thumb rests, so less of it there.
+    const above = e => e.clientY < (innerWidth > innerHeight && e.clientX < innerWidth * .4 ? Math.min(60, innerHeight * .3) : innerHeight * .3);
     const down = e => { const mouse = e.pointerType === 'mouse'; if (mouse && (e.button || !this.playing)) return; e.preventDefault(); if (!mouse) this.last = 'Touch';
-      if (mouse || (e.clientY < innerHeight * .3 && !this.drag) || (this.walk && e.clientX >= innerWidth / 2 && !this.drag)) { this.drag = { id: e.pointerId, x: e.clientX, y: e.clientY, far: 0, mouse }; return; }
-      if (e.clientX < innerWidth / 2 && !this.stick) this.stick = { id: e.pointerId, x: e.clientX, y: e.clientY, cx: e.clientX, cy: e.clientY, at: e.clientX, q: 0 }; else this.right.set(e.pointerId, { x: e.clientX, y: e.clientY, grab: 0 }); };
+      if (mouse || (above(e) && !this.drag) || (this.walk && e.clientX >= innerWidth / 2 && !this.drag)) { this.drag = { id: e.pointerId, x: e.clientX, y: e.clientY, cx: e.clientX, cy: e.clientY, far: 0, mouse }; return; }
+      // The newest touch on the left always steers
+      if (e.clientX < innerWidth / 2) grip(e); else this.right.set(e.pointerId, { x: e.clientX, y: e.clientY, cx: e.clientX, cy: e.clientY, grab: 0 }); };
     const move = e => {
-      const g = this.drag; if (g?.id === e.pointerId) { const x = e.clientX - g.x, y = e.clientY - g.y; g.far += Math.hypot(x, y); this.swing(-x, y); g.x = e.clientX; g.y = e.clientY; return; }
-      const s = this.stick, f = this.right.get(e.pointerId); if (f) { const x = e.clientX - f.x, y = e.clientY - f.y; if (Math.hypot(x, y) > 28) f.grab = this.kept = Math.abs(x) > Math.abs(y) ? (x > 0 ? 1 : 2) : y < 0 ? (x > 12 ? 5 : 3) : 4; } if (s?.id !== e.pointerId) return;
-s.cx = e.clientX; s.cy = e.clientY;
+      const g = this.drag; if (g?.id === e.pointerId) { const x = e.clientX - g.x, y = e.clientY - g.y; g.far += Math.hypot(x, y); this.swing(-x, y); g.x = g.cx = e.clientX; g.y = g.cy = e.clientY; return; }
+      const s = this.stick, f = this.right.get(e.pointerId); if (f) { const x = e.clientX - f.x, y = e.clientY - f.y; f.cx = e.clientX; f.cy = e.clientY; if (Math.hypot(x, y) > 28) f.grab = this.kept = Math.abs(x) > Math.abs(y) ? (x > 0 ? 1 : 2) : y < 0 ? (x > 12 ? 5 : 3) : 4; } if (s?.id === e.pointerId) { s.cx = e.clientX; s.cy = e.clientY; return; }
+      // A thumb that was already down when its hold was lost takes the steering up again
+      if (!s && !f && e.pointerType === 'touch' && e.target === el && this.playing && e.clientX < innerWidth / 2 && !above(e)) grip(e);
     };
     const up = e => { const g = this.drag; if (g?.id === e.pointerId) { this.drag = null; if (g.mouse && g.far < 5 && this.walk) this.on.toss?.(); } if (this.stick?.id === e.pointerId) this.stick = null; this.right.delete(e.pointerId); if (this.thumb === e.pointerId) { this.thumb = false; boost.classList.remove('held'); } };
     el.addEventListener('pointerdown', down); boost.addEventListener('pointerdown', e => { e.preventDefault(); this.last = 'Touch'; this.thumb = e.pointerId; boost.classList.add('held'); }); addEventListener('pointermove', move); addEventListener('pointerup', up); addEventListener('pointercancel', up);
+    // A lift can go unreported. Touch events list every finger still down, so forget any that are not there.
+    const count = e => {
+      const down = [...e.touches], there = o => { let k = -1, least = 70; down.forEach((t, i) => { const l = Math.hypot(t.clientX - o.cx, t.clientY - o.cy); if (l < least) { least = l; k = i; } }); if (k >= 0) down.splice(k, 1); return k >= 0; };
+      if (this.stick && !there(this.stick)) this.stick = null; for (const [id, o] of this.right) if (!there(o)) this.right.delete(id); if (this.drag && !this.drag.mouse && !there(this.drag)) this.drag = null; if (this.thumb !== false && !e.touches.length) { this.thumb = false; boost.classList.remove('held'); }
+    };
+    for (const n of ['touchstart', 'touchend', 'touchcancel']) addEventListener(n, count, { passive: true });
     // Two fingers on a trackpad, without a click
     el.addEventListener('wheel', e => { e.preventDefault(); if (!this.playing || e.ctrlKey) return; const k = e.deltaMode ? 16 : 1; this.swing(e.deltaX * k * .8, -e.deltaY * k * .8); this.held = .7; }, { passive: false });
     for (const x of [el, boost]) for (const n of ['touchstart', 'touchmove']) x.addEventListener(n, e => e.preventDefault(), { passive: false });
