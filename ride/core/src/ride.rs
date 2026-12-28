@@ -306,6 +306,53 @@ pub fn follow(m: &Mountain, r: &Rider, s: &Style) -> Input {
     }
     i
 }
+/// Someone on their best day: takes the ramps wound up, starts only what there is room to finish, comes down straight, rides the rails and picks up the lights.
+#[derive(Clone, Debug, Default)]
+pub struct Ace { seed: u32, pick: u32, /// Half turns, somersaults and a grab, for the jump about to happen or happening
+    plan: Option<(f32, f32, u8)>, last: (f32, f32), jumps: u32, side: f32 }
+impl Ace {
+    /// `seed` decides which ways down, and which tricks
+    pub fn new(m: &Mountain, seed: u32) -> Ace {
+        let n = m.lanes.len(); let mut pick = 0; let mut had: Vec<(f32, f32)> = vec![];
+        for k in 0..n { let i = (k + seed as usize) % n; if i == 0 { if cell(seed as i32, 3, 51) < 0.35 { break; } continue; } let l = &m.lanes[i]; if had.iter().all(|h| l.d1 + 60.0 < h.0 || l.d0 - 60.0 > h.1) { had.push((l.d0, l.d1)); pick |= 1 << i; } }
+        Ace { seed, pick, ..Default::default() }
+    }
+    pub fn picked(&self) -> u32 { self.pick }
+    fn dice(&self, k: i32) -> f32 { cell(self.jumps as i32 * 7 + k, 13, self.seed) }
+    /// How long a jump from this ramp will last
+    fn flight(&self, m: &Mountain, r: &Rider, k: &Kicker) -> f32 {
+        let go = v3(k.dx, 0.0, k.dz); let at = |s: f32| { let p = v3(k.x, 0.0, k.z) + go * s; p + UP * m.floor_height(p + UP * 40.0) }; let (a, b) = (at(k.len - 1.2), at(k.len - 0.1)); let way = (b - a).unit(); let mut q = r.clone(); q.p = b; q.v = way * r.v.len() + UP * 4.6; q.flight(m)
+    }
+    fn choose(&mut self, secs: f32) -> (f32, f32, u8) {
+        let room = secs - 0.42; let need = |s: f32, f: f32| (s.abs() * PI / 8.6).max(f.abs() * TAU / 7.6) + if s != 0.0 && f != 0.0 { 0.12 } else { 0.0 };
+        let all = [(0.0, 0.0), (1.0, 0.0), (2.0, 0.0), (3.0, 0.0), (4.0, 0.0), (6.0, 0.0), (0.0, 1.0), (0.0, -1.0), (1.0, 1.0), (2.0, 1.0), (2.0, -1.0), (0.0, 2.0), (4.0, 1.0)]; let can: Vec<(f32, f32)> = all.into_iter().filter(|&(s, f)| need(s, f) <= room && need(s, f) >= room * 0.42 && (s, f) != self.last).collect();
+        let t = if can.is_empty() { (0.0, 0.0) } else { can[(self.dice(1) * can.len() as f32) as usize % can.len()] }; self.last = t; let way = if self.dice(2) < 0.5 { 1.0 } else { -1.0 }; let grab = if room > need(t.0, t.1) * 0.8 && room > 0.25 && self.dice(3) < 0.8 { 1 + (self.dice(4) * 6.0) as u8 % 6 } else { 0 }; (t.0 * way, t.1, grab)
+    }
+    /// `light`: the next one there is to pick up
+    pub fn ride(&mut self, m: &Mountain, r: &Rider, light: Option<V3>) -> Input {
+        let s = Style { pick: self.pick, ..Style::plain() }; let d = r.d(); let v = r.v.len(); let mut i = follow(m, r, &s); if r.down > 0.0 { self.plan = None; return i; }
+        if r.air {
+            // Whatever was planned, for as long as there is time to come down straight. Off a drop with no ramp, a grab at most.
+            i = Input::default(); let long = r.eta + r.air_time; if self.plan.is_none() { self.jumps += 1; self.plan = Some((0.0, 0.0, if long > 1.0 { 1 + (self.dice(4) * 6.0) as u8 % 6 } else { 0 })); }
+            let (s, f, g) = self.plan.unwrap(); if s != 0.0 && r.turned.abs() < s.abs() * PI - 0.9 && r.eta > 0.28 { i.steer = s.signum(); } if f != 0.0 && r.flip.abs() < f.abs() * TAU - 0.9 && r.eta > 0.30 { i.pitch = f.signum(); } if g > 0 && r.air_time > 0.12 && r.eta > 0.34 { i.grab = g; } return i;
+        }
+        if r.rail >= 0 {
+            // Across it for a while, then off the end with half a turn
+            let q = &m.rails[r.rail as usize]; let end = if r.rail_way > 0.0 { q.b } else { q.a }; let left = (end - r.p).len(); i = Input::default(); if self.plan.map_or(true, |p| p.2 != 99) { self.jumps += 1; self.side = if self.dice(5) < 0.5 { 1.0 } else { -1.0 }; self.plan = Some((if self.dice(6) < 0.6 { 1.0 } else { 2.0 } * self.side, 0.0, 99)); }
+            if left > v * 0.42 { if r.rail_time > 0.12 { i.steer = self.side; } } else if left > v * 0.045 { i.jump = 1.0; i.steer = self.side; } else { let (s, _, _) = self.plan.unwrap(); self.plan = Some((s, 0.0, 0)); } return i;
+        }
+        // A ramp it is lined up with
+        let ramp = m.kickers.iter().filter_map(|k| { let q = v3(r.p.x - k.x, 0.0, r.p.z - k.z); let go = v3(k.dx, 0.0, k.dz); let s = q.dot(go); if s < -v * 0.85 - 2.0 || s > k.len { return None; } let h = r.heading(); let ahead = h.dot(go); let side = v3(-k.dz, 0.0, k.dx); let lip = q.dot(side) + (k.len - s) * h.dot(side) / ahead.max(0.3); if ahead > 0.90 && lip.abs() < k.w * 0.8 + if k.rail >= 0 { 0.8 } else { 0.0 } { Some((s, k)) } else { None } }).min_by(|a, b| (a.1.len - a.0).total_cmp(&(b.1.len - b.0)));
+        if let Some((s, k)) = ramp { if v > 6.0 {
+            if r.crouch < 0.02 || self.plan.is_none() { self.jumps += 1; let secs = self.flight(m, r, k); self.plan = Some(if k.rail >= 0 { (0.0, 0.0, 0) } else { self.choose(secs) }); }
+            i.boost = 0.0; i.pitch = 0.0; if s < k.len - v * 0.022 { i.jump = 1.0; } if s > k.len - v * 0.32 { let (a, b, _) = self.plan.unwrap(); i.steer = a.signum() * (a != 0.0) as u8 as f32; i.pitch = b.signum() * (b != 0.0) as u8 as f32; } return i;
+        } }
+        if r.t - r.air_time > 0.0 { self.plan = None; }
+        // Between them: toward the lights, and quicker where it is straight
+        if let Some(q) = light { let on = m.chosen(-q.z, self.pick); let off = q.x - m.path(-q.z, on); if off.abs() < 8.0 && !m.near_feature(r.p.x, d, 40.0) { let look = 9.0 + v * 0.72; let on = m.chosen(d + look, self.pick); let want = (m.path(d + look, on) + off - r.p.x).atan2(look); i.steer = (wrap(want - r.yaw, TAU) * 2.4).clamp(-1.0, 1.0); i.pitch = -0.45 * (1.0 - i.steer.abs()); } }
+        if (r.meter > 0.45 || r.boosting && r.meter > 0.08) && i.steer.abs() < 0.30 && v < 25.0 && !m.near_feature(r.p.x, d, 45.0 + v * 1.5) && d < m.len - 60.0 { i.boost = 1.0; } i
+    }
+}
 impl Mountain { pub fn near_feature(&self, x: f32, d: f32, ahead: f32) -> bool { self.kickers.iter().any(|k| { let a = -k.z - d; a > -k.len && a < ahead && (k.x - x).abs() < 30.0 }) } }
 
 #[cfg(test)]

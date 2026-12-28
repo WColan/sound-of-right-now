@@ -20,6 +20,10 @@ button:focus-visible,input:focus-visible{outline:2px solid;outline-offset:5px;bo
 .pick button{font-size:clamp(17px,1.7vw,20px);border-bottom:1.5px solid transparent;opacity:.72}
 .pick button[aria-pressed=true]{opacity:1;border-color:#fff}
 body:not(.door) #door{opacity:0;visibility:hidden}
+/* Left alone: nothing but the riding */
+body.door:not(.watch) #door{transition:opacity .8s}
+body.watch #door{opacity:0;visibility:hidden;transition:opacity 1.5s,visibility 0s 1.5s}
+#watch{display:none;position:fixed;inset:0;cursor:none}body.watch #watch{display:block}#watch span{position:absolute;left:0;right:0;bottom:calc(30px + env(safe-area-inset-bottom));text-align:center;font-size:17px;text-shadow:0 0 18px #0b1020a6,0 1px 3px #0b1020a6;opacity:0;transition:opacity 1.2s}#watch.mute span{opacity:.85}
 #hud{position:fixed;inset:0;opacity:0;transition:opacity .4s;pointer-events:none;font-variant-numeric:tabular-nums}
 body.on #hud{opacity:1}body.on.still #hud{opacity:0}body.free #tally{display:none}body.calm :is(#speed,#fork,#tally){opacity:0}#speed,#tally{transition:opacity .4s}
 #hud b{font-weight:300;line-height:1;letter-spacing:-.03em}#hud span{margin-left:.35em}

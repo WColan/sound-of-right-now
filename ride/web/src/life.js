@@ -139,7 +139,7 @@ export class Life {
   }
   draw() { this.balls.forEach((b, i) => { b.live > 0 ? this.m.makeTranslation(b.p.x, b.p.y, b.p.z) : this.m.makeScale(0, 0, 0); this.mesh.setMatrixAt(i, this.m); }); this.mesh.instanceMatrix.needsUpdate = true; if (this.S) this.mesh.material.uniforms.uSnow.value = this.S.snow; }
   /** A snowman or a hay bale has come to grief */
-  broke(i) { const o = this.scenery.smash(i); if (!o) return null; this.spray.burst({ x: o.x, y: o.y + .5, z: o.z, vx: 0, vz: 0, snow: this.core.snow(o.x, o.z) }, .6, this.now); if (this.core.snow(o.x, o.z) > .5 && (this.close || this.quiet < HUSH[0] - NEWS)) { this.stir(o, GARY, 40); this.rest(); } return o; }
+  broke(i, mute) { const o = this.scenery.smash(i); if (!o) return null; this.spray.burst({ x: o.x, y: o.y + .5, z: o.z, vx: 0, vz: 0, snow: this.core.snow(o.x, o.z) }, .6, this.now); if (!mute && this.core.snow(o.x, o.z) > .5 && (this.close || this.quiet < HUSH[0] - NEWS)) { this.stir(o, GARY, 40); this.rest(); } return o; }
   rest() { this.quiet = HUSH[0] + HUSH[1] * Math.random(); }
 
   // ---- People and passers-by

@@ -25,6 +25,14 @@ The title shows a mountain with a rider on it, its name, time and weather, and t
 
 Snow, wind and weather can be heard on the title. Music fades in over about seven seconds when a ride starts. Browsers that hold sound back until a page is touched, as on iPhone, start at the first touch.
 
+### Watching
+
+After 15 seconds untouched, the title clears, the music comes in, and a computer rider takes the mountain from the top: every jump, rail and trick, and most of the lights. The view changes every few seconds. At the finish it moves on to the next location.
+
+A tap, key or controller button brings the title back. Where the browser is still holding sound back, the first tap turns it on instead. The screen is kept awake for the first half hour.
+
+The same steering always gives the same run, so up to twelve runs are tried out unseen before each one, and the one with no falls and the most lights is shown. Over 432 runs that left four falls.
+
 ## Modes
 
 | | |
@@ -196,7 +204,7 @@ Small hooks were added to `now/core` for this: separate levels for each instrume
 |---|---|
 | `core/src/mountain.rs` | The twelve locations and their trails: height, ground, trees and sunlight at any point |
 | `core/src/course.rs` | The day's jumps, rails, notes and scenery |
-| `core/src/ride.rs` | Riding, air, rails, crashes, scoring and the computer riders, 120 steps a second |
+| `core/src/ride.rs` | Riding, air, rails, crashes, scoring, the computer riders and the one to watch, 120 steps a second |
 | `core/src/drive.rs` | Music layers and riding sounds |
 | `core/src/ffi.rs` | C interface; also exports Sound of Now's |
 | `core/src/bin/mix.rs` | Writes recordings of the mix at each level, with loudness |
@@ -209,6 +217,7 @@ Small hooks were added to `now/core` for this: separate levels for each instrume
 | `web/src/save.js` | The save: device, database, copies, and putting them together |
 | `web/src/animals.js` | Hare, fox and deer |
 | `web/src/effects.js` | Tracks, spray, falling weather, notes |
+| `web/src/film.js` | Where to watch from, and when to look from somewhere else |
 | `web/src/game.js` `input.js` `sound.js` `store.js` `here.js` | Modes, camera and display, controls, audio thread, bests and ghosts, place and readings |
 | `web/public/worklet.js` | Audio thread |
 | `artifact/build.sh` | Offline version for a Claude artifact |
@@ -217,4 +226,4 @@ Downhill faces the equator, as the listener does in Sound of Now, so the Sun, th
 
 ## Tests
 
-`npm test` plays back orders of touches, cancels and lost fingers that have gone wrong on a phone, puts saves together from two devices with a database that is slow, stale or away, and checks Moments against known dates and positions. `cd core && cargo test --release`. These ride every location and every trail to the finish at a set of places, run whole races, and check turns, spins, flips, falls, that rails keep speed, and that every rail ramp leads onto its rail. `PLACES=30` sets how many places, and `WHY=1` prints why a course was laid out again.
+`npm test` plays back orders of touches, cancels and lost fingers that have gone wrong on a phone, puts saves together from two devices with a database that is slow, stale or away, checks Moments against known dates and positions, and makes sure no view is held long or cuts away in mid-air. `cd core && cargo test --release`. These ride every location and every trail to the finish at a set of places, run whole races, and check turns, spins, flips, falls, that rails keep speed, and that every rail ramp leads onto its rail. `PLACES=30` sets how many places, and `WHY=1` prints why a course was laid out again.
