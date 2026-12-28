@@ -21,15 +21,15 @@ const plain = (body, extra = {}) => new ShaderMaterial({ uniforms: { ...U, ...ex
 const metal = () => plain(`vec3 r=reflect(e,n);c=skyBase(vec3(r.x,abs(r.y),r.z))*.55+uKey*pow(max(dot(r,uSun),0.),60.)*2.+vec3(.12)*(uKey*max(dot(n,uSun),0.)+uAmb)+lamp(vP,n)*.4;`);
 const bark = () => plain(`float g=vn(vec2(atan(vL.x,vL.z)*9.,vL.y*22.));vec3 a=mix(vec3(.10,.065,.04),vec3(.30,.21,.13),g);c=a*(uKey*max(dot(n,uSun),0.)+uAmb*(.6+.4*n.y)+lamp(vP,n));`);
 const pole = () => plain(`float t=vL.y+.5;vec3 a=mix(vec3(.05),uTint,smoothstep(.62,.63,t));c=a*(uKey*(.35+.65*max(dot(n,uSun),0.))+uAmb+lamp(vP,n))+uTint*smoothstep(.93,.94,t)*(.25+uAir.z*1.1+uBeat*(.5+uAir.z));`);
-const cloth = () => plain(`float s=step(.5,fract(vL.x*.5+vL.y*1.));vec3 a=mix(vec3(.88),uTint,s);c=a*(uKey*(.3+.7*abs(dot(n,uSun)))+uAmb)+uTint*s*(uAir.z*.8+uBeat*.35)+a*lamp(vP,n);`);
+const inflated = () => new ShaderMaterial({ side: 2, uniforms: { ...U }, vertexShader: `attribute vec2 aQ;varying vec3 vP,vN;varying vec2 vQ;void main(){vP=position;vN=normal;vQ=aQ;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}`, fragmentShader: `precision highp float;varying vec3 vP,vN;varying vec2 vQ;uniform vec3 uTint;uniform float uBeat;${GLSL}${SURFACE}void main(){vec3 v=vP-cameraPosition,n=normalize(vN);float d=length(v);vec3 e=v/d;float k=vQ.x/1.5,seam=smoothstep(.10,.0,abs(fract(k)-.5)*-1.+.5),s=step(.5,fract(k*.5));n=normalize(n+vec3(0.,(vn(vQ*vec2(3.,2.))-.5)*.25,0.));vec3 a=mix(vec3(.90,.90,.88),mix(uTint,vec3(.5),.12),s)*(1.-.42*seam);float nl=max((dot(n,uSun)+.25)/1.25,0.),sp=pow(max(dot(reflect(e,n),uSun),0.),24.);vec3 c=a*(uKey*nl+uAmb*(.68+.32*n.y)+lamp(vP,n))+uKey*sp*.22+mix(vec3(.9,.8,.6),uTint,s)*uAir.z*(.10+.14*uBeat)*a;c+=skyBase(reflect(e,n)*vec3(1.,sign(reflect(e,n).y),1.))*pow(1.-max(dot(n,-e),0.),4.)*.35;gl_FragColor=vec4(show(air(c,v,d*.8)),1.);}` });
 const bar = (a, b, r, m, sides = 10) => { const d = new Vector3().subVectors(b, a), l = d.length(), x = new Mesh(new CylinderGeometry(r, r, l, sides, 1), m); x.position.copy(a).addScaledVector(d, .5); x.quaternion.setFromUnitVectors(Y, d.divideScalar(l)); return x; };
 
 export class Built extends Group {
-  constructor(core) { super(); this.core = core; this.ramp = new ShaderMaterial({ vertexShader: RAMP.v, fragmentShader: RAMP.f, uniforms: { ...U }, side: 2 }); this.m = { metal: metal(), bark: bark(), pole: pole(), cloth: cloth() }; this.m.cloth.side = 2; }
+  constructor(core) { super(); this.core = core; this.ramp = new ShaderMaterial({ vertexShader: RAMP.v, fragmentShader: RAMP.f, uniforms: { ...U }, side: 2 }); this.m = { metal: metal(), bark: bark(), pole: pole(), air: inflated() }; }
   clear() { for (const c of [...this.children]) { this.remove(c); c.geometry?.dispose(); c.dispose?.(); } }
   /** One ramp: the riding surface, then its walls */
   jump(k, snowy) {
-    const S = 14, W = 12, p = [], r = [], ix = [], push = (s, l, y, wall) => { const x = k.x + k.dx * s - k.dz * l, z = k.z + k.dz * s + k.dx * l; p.push(x, y ?? this.core.height(x, z) + .015, z); r.push(k.len - s, l / k.w, wall ? 1 : 0, snowy ? 1 : 0); return p.length / 3 - 1; };
+    const S = 24, W = 18, p = [], r = [], ix = [], push = (s, l, y, wall) => { const x = k.x + k.dx * s - k.dz * l, z = k.z + k.dz * s + k.dx * l; p.push(x, y ?? this.core.height(x, z) + .015, z); r.push(k.len - s, l / k.w, wall ? 1 : 0, snowy ? 1 : 0); return p.length / 3 - 1; };
     const half = k.w + .8, top = []; for (let j = 0; j <= S; j++) for (let i = 0; i <= W; i++) top.push(push(Math.min(j / S * k.len, k.len - .004), (i / W * 2 - 1) * half)); const w = W + 1;
     for (let j = 0; j < S; j++) for (let i = 0; i < W; i++) { const a = j * w + i; ix.push(a, a + 1, a + w, a + 1, a + w + 1, a + w); }
     const wall = []; for (let i = 0; i <= W; i++) { const l = (i / W * 2 - 1) * half, q = top[S * w + i], x = k.x + k.dx * (k.len + .12) - k.dz * l, z = k.z + k.dz * (k.len + .12) + k.dx * l; wall.push([push(k.len - .004, l, p[q * 3 + 1], true), push(k.len + .12, l, this.core.height(x, z) - .5, true)]); }
@@ -49,11 +49,11 @@ export class Built extends Group {
     this.arch(6, 7.5); this.arch(info.len, 13);
     const m = new InstancedMesh(new CylinderGeometry(.028, .034, 1, 7), this.m.pole, poles.length); poles.forEach(([x, y, z, h], i) => m.setMatrixAt(i, M.compose(new Vector3(x, y + h / 2 - .15, z), q, new Vector3(1.3, h, 1.3)))); m.frustumCulled = false; this.add(m); this.count = poles.length;
   }
-  /** Two posts and a banner across the way */
+  /** An inflated arch across the way */
   arch(d, half) {
-    const x = this.core.route(d), z = -d, y = [-half, half].map(s => this.core.height(x + s, z)), top = Math.max(...y) + 5.2, W = 24, p = [], ix = [];
-    for (const [i, s] of [-half, half].entries()) this.add(bar(new Vector3(x + s, y[i] - .5, z), new Vector3(x + s, top + .1, z), .11, this.m.metal));
-    for (let i = 0; i <= W; i++) for (const k of [0, 1]) { const u = i / W * 2 - 1; p.push(u * half, k - .15 * (1 - u * u), 0); if (i < W && !k) { const a = i * 2; ix.push(a, a + 2, a + 1, a + 2, a + 3, a + 1); } }
-    const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array(p), 3)); g.setIndex(ix); g.computeVertexNormals(); const b = new Mesh(g, this.m.cloth); b.position.set(x, top - 1.05, z); this.add(b);
+    const x = this.core.route(d), z = -d, L = this.core.height(x - half, z), R = this.core.height(x + half, z), N = 56, S = 18, rise = 6.4, thick = .52, P = t => { const a = t * Math.PI, c = Math.cos(a), k = Math.sin(a), u = -Math.sign(c) * Math.abs(c) ** .55, h = Math.abs(k) ** .55; return new Vector3(x + u * half, L + (R - L) * (u + 1) / 2 - .25 + h * rise, z); }, p = [], n = [], q = [], ix = []; let far = 0;
+    for (let i = 0; i <= N; i++) { const t = i / N, c = P(t), f = P(Math.min(1, t + .004)).sub(P(Math.max(0, t - .004))).normalize(), out = new Vector3(-f.y, f.x, 0); if (i) far += c.distanceTo(P((i - 1) / N)); for (let j = 0; j <= S; j++) { const b = j / S * 6.2832, o = out.clone().multiplyScalar(Math.cos(b)); o.z = Math.sin(b); p.push(c.x + o.x * thick, c.y + o.y * thick, c.z + o.z * thick); n.push(o.x, o.y, o.z); q.push(far, b); } }
+    for (let i = 0; i < N; i++) for (let j = 0; j < S; j++) { const k = i * (S + 1) + j; ix.push(k, k + S + 1, k + 1, k + 1, k + S + 1, k + S + 2); }
+    const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array(p), 3)); g.setAttribute('normal', new BufferAttribute(new Float32Array(n), 3)); g.setAttribute('aQ', new BufferAttribute(new Float32Array(q), 2)); g.setIndex(ix); this.add(new Mesh(g, this.m.air));
   }
 }

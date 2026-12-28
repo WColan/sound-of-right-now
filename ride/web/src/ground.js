@@ -12,21 +12,25 @@ export const SURFACE = `uniform vec4 uRider,uOthers[5],uEarth,uShadeAt,uSpot;uni
 float shade(vec3 at){if(uSun.y<.02)return 1.;float s=1.;vec3 a=uRider.xyz-at;if(dot(a,a)<900.)for(int i=0;i<4;i++){vec3 q=a+uRiderUp*(.08+.5*float(i));float t=max(dot(q,uSun),0.);vec3 r=q-uSun*t;if(i==0)r*=.62;s*=smoothstep(.12,.34+t*.045,length(r));}
  for(int i=0;i<5;i++){vec3 q=uOthers[i].xyz-at+vec3(0.,.8,0.);if(dot(q,q)>400.)continue;float t=max(dot(q,uSun),0.);vec3 r=q-uSun*t;r.y*=.45;s*=smoothstep(.10,.55+t*.05,length(r));}
  vec2 q=(at.xz-uShadeAt.xy)/uShadeAt.z+.5;vec2 b=min(q,1.-q);float k=smoothstep(0.,.08,min(b.x,b.y));return s*(1.-k*texture2D(uShade,q).r*uShadeAt.w);}
+float fbr(vec2 p){float a=.5,s=0.;for(int i=0;i<4;i++){s+=a*vn(p);p=mat2(1.62,1.18,-1.18,1.62)*p+17.3;a*=.5;}return s;}
 // n: rough normal, k: light from the terrain, how groomed, how snowy, how much ice
 vec3 surface(vec3 P,vec3 n0,vec4 k,float dist,vec3 e){vec2 p=P.xz;float near=exp(-dist/42.),mid=exp(-dist/260.);
  float w=smoothstep(.34,.66,k.z+(vn(p*.42)-.5)*.62*step(.001,k.z)*step(k.z,.999)+(vn(p*2.3)-.5)*.34*step(.001,k.z)*step(k.z,.999));
  vec2 lump=vec2(vn(p*.9+7.)-vn(p*.9+vec2(7.35,7.)),vn(p*.9+7.)-vn(p*.9+vec2(7.,7.35)));
- vec2 g=lump*.80*mid+vec2(vn(p*4.3)-vn(p*4.3+vec2(.4,0.)),vn(p*4.3)-vn(p*4.3+vec2(0.,.4)))*.34*near*(1.-.6*k.y);
- float cord=p.x*26.,cw=fwidth(cord);g.x+=cos(cord)*.20*k.y*smoothstep(2.4,.5,cw)*near*w;
+ vec2 g=lump*.80*mid+vec2(vn(p*.21+3.)-vn(p*.21+vec2(3.3,3.)),vn(p*.21+3.)-vn(p*.21+vec2(3.,3.3)))*.55*(1.-.7*k.y)*exp(-dist/700.)+vec2(vn(p*4.3)-vn(p*4.3+vec2(.4,0.)),vn(p*4.3)-vn(p*4.3+vec2(0.,.4)))*.34*near*(1.-.6*k.y);
+ float cord=p.x*26.,cw=fwidth(cord);g.x+=cos(cord)*.20*k.y*smoothstep(1.7,.4,cw)*near*w;
  // Where others have been: one winding line to each strip of slope, fading in and out
  float past=0.;if(dist<150.){float c=floor(p.x/8.),r=hash(vec2(c,3.)),q=(fract(p.x/8.)-.5)*8.-sin(p.y*(.055+.07*r)+r*40.)*(1.1+1.4*r)-sin(p.y*.021+r*9.)*1.2,fw=fwidth(q);past=smoothstep(.17+fw,.07,abs(q))*smoothstep(.42,.60,vn(vec2(c*7.3,p.y*.011)))*(.35+.65*k.y)*min(1.,.12/max(fw,.02))*exp(-dist/70.)*(1.-k.w);g.x+=past*clamp(q*9.,-1.,1.)*.55;}
  // Bare ground: wind ripples on sand, grit on ash, tufts of grass
  if(w<.999){float rp=p.y*7.+vn(p*.55)*9.+p.x*1.3,rw=fwidth(rp);vec2 bare=uEarth.x*vec2(.12,1.)*cos(rp)*.30*smoothstep(2.4,.4,rw)*(.4+.6*vn(p*.2))+(1.-uEarth.x)*(vec2(vn(p*9.)-vn(p*9.+vec2(.5,0.)),vn(p*9.)-vn(p*9.+vec2(0.,.5)))*1.25*near+lump*.4*mid);
  g+=bare*(1.-w);}
+ float far=smoothstep(60.,260.,dist),crag=0.;
+ // Ribs, gullies and ledges too fine for the terrain's own shape
+ if(far>0.){vec2 q=p*.021;float c0=fbr(q),c1=fbr(q+vec2(.12,0.)),c2=fbr(q+vec2(0.,.12));crag=c0-.47;g+=vec2(c0-c1,c0-c2)*far*(1.-k.y)*mix(1.1,4.6,smoothstep(.97,.72,n0.y));}
  vec3 n=normalize(n0+vec3(g.x,0.,g.y));
- float steep=smoothstep(.80,.66,n0.y+(vn(p*.11)-.5)*.16+(vn(p*.6)-.5)*.10);if(uEarth.x>.5)steep*=smoothstep(.60,.44,n0.y+(vn(p*.05)-.5)*.2);
- float a=vn(p*1.7),b=vn(p*6.),f=vn(p*.07);float ndl=dot(n,uSun),sh=k.x*shade(P),lit=max(ndl,0.)*sh;vec3 lp=lamp(P,n);
- vec3 rock=mix(vec3(.10,.10,.115),vec3(.27,.25,.24),a*.6+b*.4)*uRock;rock=mix(rock,mix(vec3(.36,.17,.09),vec3(.66,.42,.25),smoothstep(.2,.8,vn(vec2(P.y*.55+f*3.,3.))*.7+b*.3)),uEarth.x);rock=mix(rock,vec3(.045,.043,.048)*(.7+.9*a),uEarth.y);
+ float ledge=mix((vn(p*.11)-.5)*.16+(vn(p*.6)-.5)*.10,crag*.62+(vn(p*.16+P.y*.05)-.5)*.10,far);float steep=smoothstep(.80,.67,n0.y+ledge);if(uEarth.x>.5)steep*=smoothstep(.60,.44,n0.y+(vn(p*.05)-.5)*.2);
+ float a=mix(mix(.5,vn(p*.13+P.y*.09),.8),vn(p*1.7),exp(-dist/220.)),b=mix(.5,vn(p*6.),exp(-dist/70.)),f=vn(p*.07);float ndl=dot(n,uSun),sh=k.x*shade(P),lit=max(ndl,0.)*sh;vec3 lp=lamp(P,n);
+ vec3 rock=mix(vec3(.10,.10,.115),vec3(.29,.27,.26),a*.6+b*.4)*(.86+.30*vn(vec2(P.y*.31+f*4.,f*9.)))*uRock;rock=mix(rock,mix(vec3(.36,.17,.09),vec3(.66,.42,.25),smoothstep(.2,.8,vn(vec2(P.y*.55+f*3.,3.))*.7+b*.3)),uEarth.x);rock=mix(rock,vec3(.045,.043,.048)*(.7+.9*a),uEarth.y);
  if(uSpot.x>0.){float y=P.y+f*2.2+vn(p*.011)*9.;vec3 bed=mix(vec3(.30,.115,.060),vec3(.60,.34,.19),smoothstep(.25,.75,vn(vec2(y*.42,1.))));bed=mix(bed,vec3(.72,.56,.42),smoothstep(.62,.80,vn(vec2(y*1.1,7.)))*.7);bed*=.72+.5*vn(vec2(y*3.1,p.x*.05+p.y*.05))*(.6+.8*b);rock=mix(rock,bed,uSpot.x*(1.-.7*uEarth.y));}
  if(uSpot.z>0.){vec3 cut=mix(vec3(.34,.335,.32),vec3(.60,.585,.55),a*.4+vn(vec2(p.x*.7+p.y*.7,P.y*.25))*.6)*(1.-.35*smoothstep(.46,.5,abs(fract((p.x+p.y)*.42)-.5))*near);rock=mix(rock,cut,uSpot.z*(1.-.6*uEarth.y));}
  vec3 deep=mix(vec3(.10,.30,.42),vec3(.50,.72,.80),smoothstep(.15,.85,vn(vec2(p.x*.35+p.y*.35,P.y*.55))*.6+b*.3));rock=mix(rock,deep,uSpot.y);

@@ -46,6 +46,7 @@ const signed = t => `${t < -.5 ? '−' : ''}${Math.abs(Math.round(t))} °C`;
 function line() {
   const w = here.world, tz = here.place?.tz, s = state, live = isFinite(w.temp), a = []; let time = '', month = ''; try { time = new Date().toLocaleTimeString([], { timeZone: tz, hour: 'numeric', minute: '2-digit' }); month = new Date().toLocaleDateString([], { timeZone: tz, month: 'long' }); } catch {}
   if (tz && time) a.push(time); if (live) { a.push(signed(w.temp)); if (s) a.push(s.snow > .1 ? 'Snow' : s.rain > .1 ? 'Rain' : s.haze > .6 ? 'Fog' : s.cloud > .7 ? 'Cloudy' : s.cloud > .3 ? 'Partly cloudy' : 'Clear'); } else if (isFinite(w.temp_month)) a.push(`${month} average ${signed(w.temp_month)}`);
+  try { const [h, m] = new Date().toLocaleTimeString('en-GB', { timeZone: tz, hour: '2-digit', minute: '2-digit' }).split(':').map(Number); if (scenery) scenery.time.value = { x: (h % 12 + m / 60) / 12 * 6.2832, y: m / 60 * 6.2832 }; } catch {}
   $('line').textContent = $('s-place').textContent = named() || ' '; $('more').textContent = $('s-now').textContent = a.join(', ') || ' ';
 }
 setInterval(() => here.place && line(), 2e4);
@@ -258,4 +259,4 @@ window.ride = { get scenery() { return scenery; }, get lanes() { return lanes; }
 (async () => {
   G = await core(); ground = new Ground(G); trees = new Trees(G); built = new Built(G); scenery = new Scenery(G); life = new Life({ core: G, scenery, talk, sound, spray: spray = new Spray(), me: me = new Rider(0), sky, scene, on: act }); me.land = (x, z) => G.height(x, z); notes = new Notes(); track = new Track(G); falling = new Falling(); ghost = new Rider(5); ghost.visible = false; scene.add(ground, trees, built, scenery, track, notes, me, ghost, sky, spray, falling); field(0); picks(); requestAnimationFrame(frame);
   const at = params.get('at')?.split(',').map(Number); if (params.has('mode')) mode = params.get('mode'); if (params.has('face')) face = +params.get('face'); if (!(face >= 0 && face < COUNT)) face = 0; if (params.has('auto')) mode = 'free'; await settle(at?.length === 2 && at.every(isFinite) ? { lat: at[0], lon: at[1], name: params.get('name') } : await first());
-})().catch(e => { console.error(e); $('line').textContent = `Failed to start (${e.message})`; });
+})().catch(e => { console.error(e); $('more').textContent = `Failed to start (${e.message})`; });

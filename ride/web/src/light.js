@@ -21,20 +21,24 @@ const D = Math.PI / 180;
 /** Engine azimuths run leftward from straight ahead, which is downhill here. */
 export const toward = (az, alt, v = new Vector3()) => v.set(-Math.sin(az) * Math.cos(alt), Math.sin(alt), -Math.cos(az) * Math.cos(alt));
 
-let pal = null; const tmp = new Vector3();
+let pal = null; const tmp = new Vector3(), still = new Color();
+/** Light from the aurora, falling on everything */
+export const glow = (k, warm) => U.uAmb.value.copy(still).add(tmp2.setRGB(.030 + .07 * warm, .115, .060 + .05 * warm).multiplyScalar(k)); const tmp2 = new Color();
 /** Move the light toward how things are now. `k` 1 jumps. */
 export function feel(s, k = 1) {
   // Dark colours this strong would dye the whole mountain, so hold them back at night
-  const to = palette(s).map(([L, a, b]) => { const c = Math.hypot(a, b), k = Math.min(1, (.010 + .15 * L) / Math.max(c, 1e-4)), n = s.night; return [L, a * (1 - n + n * k), b * (1 - n + n * k)]; }); pal = pal && k < 1 ? pal.map((x, i) => mix(x, to[i], k)) : to;
+  const to = palette(s).map(([L, a, b]) => { const c = Math.hypot(a, b), k = Math.min(1, (.010 + .15 * L) / Math.max(c, 1e-4)), n = s.night; const q = .62 * n; return [L, a * (1 - n + n * k) * (1 - q) - .012 * q * (L + .15), (b * (1 - n + n * k)) * (1 - q) - (.03 + .06 * (1 - L)) * q * Math.min(1, L * 3)]; }); pal = pal && k < 1 ? pal.map((x, i) => mix(x, to[i], k)) : to;
   ['uA', 'uB', 'uC', 'uD'].forEach((n, i) => U[n].value.setRGB(...rgb(pal[i])));
   const day = Math.min(1, Math.max(0, (s.alt + 1.5) / 7)), moon = day > 0 ? 0 : Math.max(0, Math.min(1, s.moonalt / 8)) * s.lit;
   if (day > 0) toward(s.sunaz, Math.max(s.alt, 1.2) * D, tmp); else if (moon > 0) toward(s.moonaz, Math.max(s.moonalt, 6) * D, tmp); else tmp.set(-.35, .85, -.4).normalize();
   if (k >= 1 || U.uSun.value.dot(tmp) < .9) U.uSun.value.copy(tmp); else U.uSun.value.lerp(tmp, k).normalize();
   U.uKey.value.copy(U.uD.value).multiplyScalar((day * 1.05 + moon * .20 + (day + moon ? 0 : .05)) * (1 - .66 * s.cloud));
+  { const K = U.uKey.value, l = K.g; K.lerp(new Color(l * .74, l * .93, l * 1.34), .8 * (1 - day)); } // moonlight
   const a = U.uAmb.value.copy(U.uA.value).lerp(U.uB.value, .45), D0 = U.uD.value, night = .055 + .05 * (1 - day);
   a.multiplyScalar(.62 + .5 * s.cloud * day).add(new Color(D0.r * night, D0.g * night, D0.b * night));
   const lum = a.r * .25 + a.g * .6 + a.b * .15; a.lerp(new Color(lum * .82, lum * .98, lum * 1.42), .55 * s.night);
   const bright = U.uKey.value.g * .9 + a.g * .92; if (bright > .90) { const x = .90 / bright; U.uKey.value.multiplyScalar(x); a.multiplyScalar(x); }
+  still.copy(a);
   U.uTint.value.setHSL((s.key * 7 % 12) / 12, .95, s.mode === undefined ? .5 : .52);
   U.uAir.value.set((1 + 5 * s.snow + 2.2 * s.rain) / (7500 - 5200 * s.haze - 900 * s.cloud), s.haze, s.night, s.cloud);
 }
