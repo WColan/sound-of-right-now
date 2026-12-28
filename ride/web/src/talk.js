@@ -12,6 +12,7 @@ export const FOLK = [
     'New ramps every morning. I’ve never once seen who builds them. I’ve stopped asking.',
     [c => c.wind > 25, '{wind} km/h of wind. The chairs swing. That’s them being happy.'],
     [weekday, 'It’s {day}. You’d be amazed how many people are ill today and also up here.'],
+    'I still use a plumb line on the towers. It doesn’t mind who’s holding it.',
     'If the rail’s cold, don’t lick it. Ask me how I know. Actually, don’t.',
     'Down is a two-minute decision. Up is where you get to think about it.'] },
   { name: 'Otto', lines: [ // measures things
@@ -21,6 +22,7 @@ export const FOLK = [
     [c => c.wind > 0, 'Wind’s {wind} km/h. I wrote it down. Then it changed. That’s my whole job.'],
     [c => c.top > 60, 'You touched {top} km/h earlier. I touched six. We both had a nice time.'],
     'A snowflake can take an hour to grow. You just ran over a few million hours.',
+    'I split the day in three. Work, sleep, and being some use to somebody. The last one overruns.',
     'I counted the notes on this run. {notes}. I didn’t have to. Nobody has to do anything.',
     [cold, 'Sound’s slower in the cold. That’s why my jokes land late.']] },
   { name: 'Pip', lines: [ // eight years old
@@ -28,6 +30,7 @@ export const FOLK = [
     'I named all the snowmen. They’re all called Gary. It’s easier.',
     'I’ve had three hot chocolates and I can hear colours.',
     'When I grow up I’m going to be this tall.',
+    'My dad fixed a stranger’s car and told me not to tell anyone. So.',
     'If you fall over and nobody sees, do you still have to be brave?',
     [c => c.falls > 1, 'You’ve fallen over {falls} times. I counted. I wasn’t being mean, I was being accurate.'],
     [c => c.moonUp, 'The Moon’s been following me all day.'],
@@ -37,6 +40,7 @@ export const FOLK = [
     'You either stopped because you fell or because you wanted to. From up here it looks the same.',
     'The mountain has done nothing all day. Look how many people came.',
     'I used to be fast. Then I used to be early. Now I’m here, which is better than both.',
+    'You get your corners knocked off eventually. That’s what other people are for.',
     'My knees forecast better than the satellite. The satellite has no knees.',
     [c => c.temp !== null, 'They say {temp}. My feet have asked for a second opinion.'],
     [c => c.temp < 0, 'Ice is only slippery because its surface never quite makes up its mind to freeze. I find that comforting.'],
@@ -52,6 +56,7 @@ export const FOLK = [
     'The best bit of a jump is the gap. Ask any drummer.'] },
   { name: 'Carol', lines: [ // came for something else
     'I was told there’d be a gift shop.',
+    'Nobody invited me. I just asked, and they let me in. Apparently that’s how it works.',
     'It’s called {hill}. I asked why. Nobody knows. Nobody’s even embarrassed about it.',
     'I’ve taken four hundred photos today. One’s of my thumb. It’s the best one.',
     'Is this the queue for the toilet? I’ve been in it since nine.',
@@ -69,6 +74,7 @@ export const FOLK = [
     [c => c.night && !c.clear, 'It’s all still up there behind the cloud. Clouds are just the sky’s curtains.'],
     [c => !c.night, 'The stars are out right now, you know. You just can’t see them for the one.'],
     [c => !c.night, 'Sunlight’s eight minutes old when it gets here. Everything you’re looking at is slightly late.'],
+    [c => c.night, 'First time I came up here it was pitch dark. All I asked for was a bit more light.'],
     'We only ever get one side of the Moon. I think that’s a healthy boundary.',
     'There’s a telescope at the top and one at the bottom. The sky’s about the same from both. The company isn’t.'] },
   { name: 'Juno', lines: [ // has opinions on surfaces
@@ -80,6 +86,7 @@ export const FOLK = [
     [c => c.green, 'Wheels on grass. Somewhere a groundskeeper just sat up in bed.'],
     [c => c.kit === 0, 'Boards go sideways to go straight. I respect that in a person, too.'],
     [c => c.kit === 1, 'Two skis is just a board with trust issues.'],
+    'I wax this board every night. It’s never finished. It’s only smoother than it was.',
     'I’ve owned nine helmets and one head. I look after the head.',
     'Don’t fight the turn. The turn was there first.'] },
   { name: 'Bo', lines: [ // slow, on purpose
@@ -87,6 +94,7 @@ export const FOLK = [
     'Slow is also a speed. It’s one of the main ones.',
     'You’re missing the good bit. It’s all good bit. That’s the problem with fast.',
     'I left the top this morning. I’m expecting me around four.',
+    'I like to leave things square with people before I set off. Then there’s no rush.',
     'I once overtook someone. They were having lunch. I still tell people.',
     [c => c.stopped, 'You stopped! On purpose! Do you know how rare that is?'],
     'An echo’s just the mountain agreeing with you.',
@@ -115,8 +123,8 @@ export const SHOUTS = [
 ];
 export const RIVALS = ['On your left.', 'You again.', 'See you at the bottom.', 'That’s my line. You can borrow it.', 'I’m not racing. I’m winning.', 'Don’t mind me.', 'I had soup before this. Pray for us both.', 'After you. No, after me.', 'Is that your top speed or your polite one?', 'Tell my mum I was in front.'];
 export const HIT = ['Hey! …Good arm.', 'I’ve got no gloves and a long memory.', 'You’ll never prove it was you. I will.', 'Right in the biscuit.', 'That’s how friendships start.', 'Do it again and I’m telling the mountain.', 'You were aiming at the tree. We’ll say you were aiming at the tree.'];
-export const SELLER = ['On the house. The house is a tent.', 'It’s mostly sugar. So’s courage.', 'That’s the last one. I say that every time.', 'Careful, it’s hotter than you are fast.', 'Drink it here. The view’s included.', 'No charge. You looked like you were about to do something silly.'];
-export const DOORS = ['We’re not a shop. People keep asking.', 'Is it about the music? It’s not us.', 'Nobody’s home!', 'Come back when you’ve got biscuits.', 'If you’re the wind again, very funny.', 'You’ve got the wrong house. They’re all the wrong house.', 'One minute! …No, I’ve decided against it.', 'Did you walk here? Uphill? Voluntarily?'];
+export const SELLER = ['On the house. The house is a tent.', 'It’s mostly sugar. So’s courage.', 'Somebody’s already paid for yours. No, I’m not going to say who.', 'That’s the last one. I say that every time.', 'Careful, it’s hotter than you are fast.', 'Drink it here. The view’s included.', 'No charge. You looked like you were about to do something silly.'];
+export const DOORS = ['Three knocks. Now that’s how you do a door. Still no.', 'Somebody has to stay by the door. Today it’s me.', 'We’re not a shop. People keep asking.', 'Is it about the music? It’s not us.', 'Nobody’s home!', 'Come back when you’ve got biscuits.', 'If you’re the wind again, very funny.', 'You’ve got the wrong house. They’re all the wrong house.', 'One minute! …No, I’ve decided against it.', 'Did you walk here? Uphill? Voluntarily?'];
 export const TENT = ['You can’t knock on a tent.', 'I heard “knock knock”. Out loud. You said it out loud.', 'I’m asleep. This is me talking in my sleep.'];
 export const GARY = ['GARY! NO!', 'He had a family!', 'That took all morning!', 'Gary would’ve wanted this.'];
 export const BELL = ['Every time. Every single time.', 'Is it lunch? It had better be lunch.', 'That’s in tune with everything else. Did you notice?', 'Do it again. The birds had only just settled.', 'Somebody’s getting married. Or there’s soup.'];
@@ -148,7 +156,10 @@ export class Talk {
   /** `aside`: a line of small text at the edge of the sky, for when the slope has to stay in sight. Only ever one thing at a time. */
   say(id, at, words, { name = '', stay = 0, aside = false } = {}) {
     if (!words) return; for (const b of [...this.now]) this.drop(b);
-    const e = document.createElement('div'); e.className = 'say' + (aside ? ' aside' : ''); if (name) { const n = document.createElement('small'); n.textContent = name; e.append(n); } e.append(words); this.box.append(e); const b = { id, at, e, aside, left: stay || 1.6 + words.length * .052, x: 0, y: 0, seen: false }; this.now.push(b); return b;
+    const e = document.createElement('div'); e.className = 'say' + (aside ? ' aside' : ''); if (name) { const n = document.createElement('small'); n.textContent = name; e.append(n); } e.append(words); this.box.append(e);
+    // Balanced lines are shorter than the box they were given
+    const r = document.createRange(); r.selectNodeContents(e); const k = r.getBoundingClientRect().width / (e.getBoundingClientRect().width || 1); if (k > 0) { const w = Math.ceil(k * e.offsetWidth) + 1; e.style.boxSizing = 'content-box'; e.style.width = w + 'px'; }
+    const b = { id, at, e, aside, left: stay || 1.6 + words.length * .052, x: 0, y: 0, seen: false }; this.now.push(b); return b;
   }
   drop(b) { this.now = this.now.filter(x => x !== b); b.e.classList.add('gone'); setTimeout(() => b.e.remove(), 260); }
   /** Riding off: nothing stays over the slope */

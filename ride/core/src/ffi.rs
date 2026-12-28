@@ -33,7 +33,7 @@ pub unsafe extern "C" fn ride_new(world: *const f64, unix: f64, day: i32, face: 
 #[no_mangle]
 pub unsafe extern "C" fn ride_restart(g: *mut Game, kit: i32, rivals: i32, open: i32) {
     let g = &mut *g; let m = &g.c.m; g.seat = None; g.kit = kit as u8; let n = rivals.clamp(0, 5); g.r = Rider::start(m, 0.0, g.kit); g.r.open = open != 0; g.was = g.r.clone(); g.left = 0.0; g.taken.fill(0); g.next = 0; g.streak = 0; g.got = 0; g.whole = 0; g.ev.clear(); g.out.clear(); g.going = false; g.splits = 0;
-    g.rivals = (0..n).map(|k| { let side = if k % 2 == 0 { 1.0 } else { -1.0 } * (2.4 + 2.4 * (k / 2) as f32); let r = Rider::start(m, side, (k % 3 == 1) as u8); let s = Style { lane: side * 0.8, push: [0.30, 0.95, 0.62, 0.10, 0.78][k as usize], flair: [0.7, 0.15, 0.5, 0.6, 0.3][k as usize], seed: 31 + k as u32 * 7, pick: [0, 2 | 16, 4 | 8, 8 | 32, 2 | 4][k as usize] }; Rival { was: r.clone(), r, s } }).collect();
+    g.rivals = (0..n).map(|k| { let side = if k % 2 == 0 { 1.0 } else { -1.0 } * (2.4 + 2.4 * (k / 2) as f32); let r = Rider::start(m, side, (k % 3 == 1) as u8); let s = Style { lane: side * 0.8, push: [0.05, 0.70, 0.37, -0.15, 0.53][k as usize], flair: [0.7, 0.15, 0.5, 0.6, 0.3][k as usize], seed: 31 + k as u32 * 7, pick: [0, 2 | 16, 4 | 8, 8 | 32, 2 | 4][k as usize] }; Rival { was: r.clone(), r, s } }).collect();
 }
 /// Let everyone go
 #[no_mangle] pub unsafe extern "C" fn ride_go(g: *mut Game) { (*g).going = true; }
@@ -84,8 +84,8 @@ impl Game {
         let mut quiet = vec![];
         for k in 0..rivals.len() {
             let ahead: Vec<V3> = rivals.iter().map(|q| q.r.p).collect(); let q = &mut rivals[k]; q.was = q.r.clone(); let mut i = follow(m, &q.r, &q.s); let lead = q.r.d() - me.d();
-            // A race is better close: those behind try harder, those far ahead ease off
-            let want = q.s.push + (-lead / 160.0).clamp(-0.6, 0.6); if q.r.finished { i.brake = 0.5; } else if want > 0.75 { i.boost = 1.0; q.r.meter = q.r.meter.max(0.2); } else if want < 0.05 && lead > 45.0 && !q.r.air { i.brake = 0.22; }
+            // A race is better close. Those behind push; those ahead of you stand up out of their crouch, then slow. How soon depends on who it is, so the last of them stay near someone slow while the first ride away.
+            let want = q.s.push + (-lead / 160.0).clamp(-0.6, 0.6); if q.r.finished { i.brake = 0.5; } else if want > 0.75 { i.boost = 1.0; q.r.meter = q.r.meter.max(0.2); } else if !q.r.air { if want < 0.30 { i.pitch = 0.0; } i.brake = (0.15 - want).clamp(0.0, 0.38); }
             for p in &ahead { let g = v3(p.x - q.r.p.x, 0.0, p.z - q.r.p.z); let l = g.len(); if l > 0.01 && l < 5.0 && g.z < 0.0 && !q.r.air { i.steer = (i.steer - g.x.signum() * 0.35 * (1.0 - l / 5.0)).clamp(-1.0, 1.0); } }
             q.r.step(m, i, &mut quiet); quiet.clear();
             // Shoulders
@@ -168,6 +168,16 @@ mod tests {
         let w = world(); for face in 0..12 { let g = ride_new(w.as_ptr(), 1798380000.0, 20814, face); ride_restart(g, 0, 5, 0); ride_go(g); let mut places = vec![]; let mut notes = 0;
         for k in 0..60 * 220 { let gm = &mut *g; let mut i = follow(&gm.c.m, &gm.r, &Style { flair: 0.6, pick: 6, ..Style::plain() }); i.boost = 1.0; ride_input(g, i.steer, i.pitch, i.jump, i.brake, i.boost, i.grab as i32, 9.0, 0.0); ride_step(g, 1.0 / 60.0); let n = ride_events(g); for e in 0..n as usize { if (&(*g).out)[e * 9] == Kind::Note as u8 as f32 { notes += 1; } } if k % 1500 == 0 { places.push((*g).st[43]); } if (*g).r.finished { break; } }
         let gm = &*g; assert!(gm.r.finished); let ends: Vec<f32> = gm.rivals.iter().map(|q| q.r.d() - gm.r.d()).collect(); println!("face {face}: {:.0} s, {} notes of {}, {} whole, score {:.0}, falls {}, places {places:?}, rivals at the line {ends:.0?}", gm.r.t, notes, gm.c.notes.len(), gm.whole, gm.r.score, gm.r.falls); assert!(notes * 4 > gm.c.count); ride_free(g); }
+    } }
+    /// Someone who rides cleanly ends up among the others, boost earned on the way gets them near the front, and a slow first try is still a race
+    #[test]
+    fn a_race_suits_who_is_in_it() { unsafe {
+        let w = world(); let mut mean = [0.0f32; 3]; for (who, sum) in mean.iter_mut().enumerate() { let mut all = vec![]; for face in 0..12 { let g = ride_new(w.as_ptr(), 1798380000.0, 20815, face); ride_restart(g, 0, 5, 0); ride_go(g);
+            for f in 0..60 * 400 { let gm = &mut *g; let t = f as f32 / 60.0; let r = &gm.r; let mut i = follow(&gm.c.m, r, &Style::plain());
+                if who == 0 { i.pitch = 0.0; i.steer = (i.steer + 0.45 * (t * 1.7).sin()).clamp(-1.0, 1.0); if (t * 0.5).sin() > 0.55 && r.v.len() > 11.0 && !r.air { i.brake = 0.6; } } if who == 2 && (r.meter > 0.35 || r.boosting && r.meter > 0.02) { i.boost = 1.0; }
+                ride_input(g, i.steer, i.pitch, i.jump, i.brake, i.boost, 0, 9.0, 0.0); ride_step(g, 1.0 / 60.0); ride_events(g); if (*g).r.finished { break; } }
+            assert!((*g).r.finished); all.push((*g).st[43] as i32); ride_free(g); } *sum = all.iter().sum::<i32>() as f32 / 12.0; println!("{}: {all:?}, {sum:.1}", ["slow and wobbling", "clean, no boost", "clean, with boost"][who]); }
+        assert!(mean[0] > 4.0 && mean[0] < 5.6 && mean[1] > 2.8 && mean[1] < 4.2 && mean[2] < 2.9, "{mean:?}");
     } }
     /// The place given at the end is the order over the line, whoever wins, and it does not change afterwards
     #[test]

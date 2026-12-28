@@ -151,16 +151,17 @@ const eye = new Vector3(), aim = new Vector3(), v = new Vector3(), t = new Vecto
 const calm = () => phase === 'ride' && (S.foot > .5 || S.parked > .5 || !!life.busy);
 function look(dt, jump) {
   v.set(S.vx, S.vy, S.vz); const sp = v.length(), free = calm(), flat = Math.hypot(S.vx, S.vz), scope = life.busy?.kind === 'scope' ? life.busy : null; input.gaze(dt); near += ((free ? 1 : 0) - near) * (jump ? 1 : ease(dt, .45)); me.visible = !scope;
-  if (jump) way = flat > 1 ? Math.atan2(S.vx, -S.vz) : Math.atan2(S.fx, -S.fz); else if (!free && flat > 2 && !(S.down > 0)) way += wrap(Math.atan2(S.vx, -S.vz) - way) * ease(dt, .20);
+  if (jump && life.busy?.kind !== 'lift') way = flat > 1 ? Math.atan2(S.vx, -S.vz) : Math.atan2(S.fx, -S.fz); else if (!free && flat > 2 && !(S.down > 0)) way += wrap(Math.atan2(S.vx, -S.vz) - way) * ease(dt, .20);
   if (free) { // turning the view turns which way is forward, and walking slowly brings it round behind
     way = wrap(way + input.turn); input.turn = 0; const still = performance.now() - input.looked, f = life.eyes; if (f && (!talk.speaking(f) || Math.hypot(f.x - S.x, f.z - S.z) > 6)) life.eyes = null; if (life.eyes && still > 900 && sp < .5 && !scope) { const a = wrap(Math.atan2(f.x - S.x, -(f.z - S.z)) - way); way += wrap(a + (a > 0 ? -.62 : .62)) * ease(dt, .55); } else if (S.foot > .5 && sp > .6 && still > 900) { const d = wrap(Math.atan2(S.vx, -S.vz) - way); way += d * ease(dt, 1.5) * Math.max(0, Math.cos(d * .5) - .25); } else if (life.busy?.kind === 'still') { if (still > 9000 && !sky.gentle) way += wrap(life.busy.yaw + .34 * Math.sin(life.busy.ran * .042) - way) * ease(dt, 7); } else if (!scope && life.busy?.kind !== 'lift' && sp < .3 && still > 7000 && idle > 7) way += dt * .045; }
   idle = free && sp < .3 ? idle + dt : 0; const wide = canvas.clientWidth / canvas.clientHeight, cine = phase === 'door' || phase === 'done', land = (a, b) => G.height(a, b);
   if (scope) {
     const b = scope; w.set(b.at.x, b.at.y, b.at.z).addScaledVector(b.dir, .75); eye.lerp(w, jump ? 1 : ease(dt, .08)); w.copy(eye).addScaledVector(b.dir, 60);
   } else if (free) {
+    const pair = life.busy?.kind === 'lift' && scenery.guest, px = pair ? (S.x + pair.x) / 2 : S.x, pz = pair ? (S.z + pair.z) / 2 : S.z;
     // Round whoever has stopped, near or low enough to look up past them at the sky
-    const k = input.tilt, f = .20 + (k > 0 ? k * 1.0 : k * 1.15), sat = life.busy?.kind === 'still' ? life.busy : null, R = life.busy?.kind === 'lift' ? 5 : sat ? 4.4 + 1.1 * life.deep : 4.3, c = Math.cos(f), side = .55; to.set(Math.sin(way), 0, -Math.cos(way)); const cx = S.x - to.z * side, cz = S.z + to.x * side, cy = S.y + (life.busy?.kind === 'sit' ? 1.05 : sat ? .72 : 1.45); w.set(cx - to.x * c * R, cy + Math.sin(f) * R, cz - to.z * c * R);
-    const low = Math.max(land(w.x, w.z), land((w.x + cx) / 2, (w.z + cz) / 2) - .2) + .42; w.y = Math.max(w.y, low); if (!jump) eye.addScaledVector(v, dt); eye.lerp(w, jump ? 1 : ease(dt, .05 + .22 * (1 - near))); eye.y = Math.max(eye.y, land(eye.x, eye.z) + .35); w.set(eye.x + to.x * c * R, eye.y - Math.sin(f) * R, eye.z + to.z * c * R);
+    const k = input.tilt, f = .20 + (k > 0 ? k * 1.0 : k * 1.15), sat = life.busy?.kind === 'still' ? life.busy : null, R = pair ? wide > 1 ? 3.9 : 5 : sat ? 4.4 + 1.1 * life.deep : 4.3, c = Math.cos(f), side = !pair ? .55 : wide > 1 ? .7 : 0; to.set(Math.sin(way), 0, -Math.cos(way)); const cx = px - to.z * side, cz = pz + to.x * side, cy = S.y + (life.busy?.kind === 'sit' ? 1.05 : sat ? .72 : 1.45); w.set(cx - to.x * c * R, cy + Math.sin(f) * R, cz - to.z * c * R);
+    const low = Math.max(land(w.x, w.z), land((w.x + cx) / 2, (w.z + cz) / 2) - .2) + .42; w.y = Math.max(w.y, low); if (!jump) eye.addScaledVector(v, dt); eye.lerp(w, jump || pair ? 1 : ease(dt, .05 + .22 * (1 - near))); eye.y = Math.max(eye.y, land(eye.x, eye.z) + .35); w.set(eye.x + to.x * c * R, eye.y - Math.sin(f) * R, eye.z + to.z * c * R);
   } else if (cine) {
     orbit += dt * .10; const a = phase === 'door' ? 2.5 + Math.sin(orbit * .9) * .55 : orbit * 2 + 2.6, r = (phase === 'door' ? 5.2 : 7) * (wide > 1 ? 1 : 1.15); w.set(S.x + Math.sin(a) * r, 0, S.z + Math.cos(a) * r); w.y = Math.max(land(w.x, w.z) + .75, S.y - .6);
     if (!jump) eye.addScaledVector(v, dt); eye.lerp(w, jump ? 1 : ease(dt, .5)); eye.y = Math.max(eye.y, land(eye.x, eye.z) + .7);
@@ -205,7 +206,7 @@ function hands(i, dt) {
 /** Buttons for what can be done right here */
 function chips() {
   const box = $('chips'), on = phase === 'ride' && !paused, c = on ? life.chips(S, run.over) : []; if (on && run.over && !life.busy && S.speed < 8) { if (!scenery.lift) c.push({ key: 'R', pad: '⧉', label: 'Back to top', act: () => fade(begin) }); c.push({ key: 'N', pad: 'LB', label: 'Next location', act: next }); }
-  const how = input.last, sign = how + c.map(x => x.key + x.label).join(); if (chips.sign === sign) return; chips.sign = sign; body.classList.toggle('choice', c.length > 0); box.replaceChildren(...c.map(x => { const b = document.createElement('button'); if (how !== 'Touch') { const k = document.createElement('kbd'); k.textContent = how === 'Controller' ? x.pad : x.key; b.append(k); } b.append(x.label); b.onpointerdown = e => e.stopPropagation(); b.onclick = () => { b.blur(); x.act(); }; return b; }));
+  const how = input.last, sign = how + c.map(x => x.key + x.label).join(); if (chips.sign === sign) return; chips.sign = sign; body.classList.toggle('choice', c.length > 0); box.classList.toggle('aloft', life.busy?.kind === 'lift'); box.replaceChildren(...c.map(x => { const b = document.createElement('button'); if (how !== 'Touch') { const k = document.createElement('kbd'); k.textContent = how === 'Controller' ? x.pad : x.key; b.append(k); } b.append(x.label); b.onpointerdown = e => e.stopPropagation(); b.onclick = () => { b.blur(); x.act(); }; return b; }));
 }
 const next = () => fade(() => { face = (face + 1) % COUNT; save(); load(); begin(); });
 let fading = false, off = false; function fade(f) { if (fading) return; fading = true; $('veil').classList.add('on'); setTimeout(() => { try { f(); } finally { $('veil').classList.remove('on'); fading = false; } }, params.has('still') ? 0 : 420); }
@@ -213,6 +214,8 @@ const act = {
   env: () => ({ s: state, w: here.world, info, S, hill: hill(), tz: here.place?.tz, sky: skyNow, kit, aurora, face }), call, fade, jolt: k => { jolt = Math.max(jolt, k); }, kit: swap, ride: () => { fake = { with: { jump: 1 }, left: .15 }; }, off: () => { fake = { with: { pitch: 1 }, left: 1.3 }; }, rival: id => { const r = field.at?.[id - 1] ?? S; return { x: r.x, y: r.y + 2.15, z: r.z }; },
   /** Off the lift: at the top, on foot, with a new run ready */
   top() { begin(); const x = G.route(-5) + 3.5, z = 5; G.sit(x, G.height(x, z), z, 0); G.step(0); G.stand(x, z); S = G.step(0); way = 0; look(1, true); ground.fill(cam.position, U.uSun.value); },
+  /** On the lift, partway up, seen from in front with the valley behind */
+  aloft() { S = G.step(.02); way = wrap(life.busy.yaw + Math.PI - .42); input.tilt = 0; input.looked = -1e9; life.eyes = null; look(1, true); ground.fill(cam.position, U.uSun.value); },
   /** What animals have to walk round, and what kind of country it is */
   around: () => ({ trees: trees.list.slice(0, (trees.count || 0) * 4), folks: scenery.folks, earth: info.earth, high: face === 4 || face === 1 }), settled() { way = life.busy.yaw; input.tilt = -.02; input.looked = performance.now(); lock(); },
   shown(o) { const box = $('sight'); box.hidden = !o; if (o) { box.querySelector('b').textContent = o.name; list(box.querySelector('dl'), o.rows); } },

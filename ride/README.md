@@ -31,7 +31,7 @@ Snow, wind and weather can be heard on the title. Music fades in over about seve
 |---|---|
 | Free ride | No clock. Music stays near Sound of Now's own level |
 | Time trial | Splits, medals, and the ghost of the best run on this device |
-| Race | Five computer riders |
+| Race | Five computer riders. Riding cleanly without boost comes about 3rd or 4th. How far each will get ahead of a slower rider differs, so the last of them stay near |
 | Tricks | Score, with medals set by what a simulated rider scores on the course |
 
 ## Locations
@@ -85,7 +85,7 @@ Stop, then keep holding down to get off. Walk anywhere, uphill too, and ride aga
 | People | Talk. Some lines are about the place as it is now: its weather, hour, Moon, air, the tune's key |
 | Fire, table | Sit |
 | Stall | Drink |
-| Lift | Up to the top, with company. Skip goes straight there |
+| Lift | Up to the top in 50 seconds, with someone to talk to. Skip goes straight there |
 | Telescope | Moon and planets that are up now, and the start or finish |
 | Rack | Swap skis and snowboard |
 | Flat stone | Meditate |
@@ -93,7 +93,9 @@ Stop, then keep holding down to get off. Walk anywhere, uphill too, and ride aga
 | Bell, machine | Ring, horn |
 | Anywhere | Throw a snowball |
 
-Each person has two things to say, then repeats the second. Doors, stalls and bells get two answers. People nearby speak up unasked once each, about every 40 seconds.
+On the lift the conversation goes both ways: two replies to each thing said, and what comes next depends on the one chosen. Each person has two conversations. Not answering is fine: the words fade, and Talk brings them back.
+
+Anywhere else each person has two things to say, then repeats the second. Doors, stalls and bells get two answers. People nearby speak up unasked once each, about every 40 seconds.
 
 Riders hear a remark about once a minute, sooner after a trick or a fall. It appears as small text under Menu, one at a time, so nothing covers the slope. Computer riders speak once each at most. Riding close to someone standing is a high five and adds boost.
 
@@ -171,7 +173,7 @@ Small hooks were added to `now/core` for this: separate levels for each instrume
 | `web/src/scenery.js` | Buildings, people, signs, lifts, tunnels, water |
 | `web/src/figure.js` `rider.js` | The rider's body, movement and gear |
 | `web/src/names.js` | What each mountain is called |
-| `web/src/life.js` `talk.js` | People, things to do, snowballs, the lift; what everyone says |
+| `web/src/life.js` `talk.js` `tales.js` | People, things to do, snowballs, the lift; what everyone says; conversations on the lift |
 | `web/src/animals.js` | Hare, fox and deer |
 | `web/src/effects.js` | Tracks, spray, falling weather, notes |
 | `web/src/game.js` `input.js` `sound.js` `store.js` `here.js` | Modes, camera and display, controls, audio thread, bests and ghosts, place and readings |
