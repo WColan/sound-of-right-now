@@ -7,35 +7,48 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Ride">
+<meta name="apple-mobile-web-app-title" content="SNOW">
 <link rel="apple-touch-icon" href="./icon-180.png">
 <link rel="manifest" href="./app.webmanifest">
-<meta name="description" content="Snowboard and ski game. Twelve locations, with courses, sky and music from local data.">
-<title>Ride</title>
-<meta name="claude:search" content="A 3D snowboard and ski game in the browser. Free ride, time trial with a ghost, races against five computer riders, and a trick mode with spins, flips, grabs and rails. Twelve locations for every place in the world: summit, ridge, chute, cliffs, glacier, forest, canyon, quarry, park, village, lake and bay, with trails that split, houses, people, tunnels, halfpipes and rest stops, on snow, grass, sand or volcanic ash. New jumps and rails each day, light from the real Sun and Moon there now, and generative music that builds as you ride. Touch, keyboard or game controller.">
+<meta name="description" content="Snowboard and ski game with courses, sky and music from local data.">
+<title>SNOW</title>
+<meta name="claude:search" content="SNOW: a 3D snowboard and ski game in the browser, driven by Sound of Now. Free ride, time trial with a ghost, races against five computer riders, and a trick mode with spins, flips, grabs and rails, wound up before the jump. Stop anywhere, get off and walk: talk to people, sit by a fire, ride the chairlift, throw snowballs, ring bells, knock on doors, and look at the Moon and planets through a telescope. Twelve locations for every place in the world, on snow, grass, sand or volcanic ash. New jumps and rails each day, stars, planets and light where they really are now, aurora on some nights, and generative music that builds as you ride. Touch, keyboard and trackpad, or game controller.">
 <link rel="stylesheet" href="./src/style.css">
 </head>
 <body class="door">
 <canvas id="view"></canvas>
 <main id="door">
-  <h1>Ride</h1>
+  <button id="d-menu">Menu</button>
+  <h1 aria-label="SNOW"><span>S</span>NOW</h1>
   <p id="line">&nbsp;</p>
-  <div class="pick" id="modes" role="group" aria-label="Mode"></div>
-  <div class="pick" id="faces" role="group" aria-label="Location"></div>
-  <div class="pick" id="kits" role="group" aria-label="Equipment"></div>
-  <div class="row"><button id="go" class="big">Start</button><button id="d-find" class="big quiet">Find a place</button></div>
+  <p id="more">&nbsp;</p>
+  <div class="row"><button id="go" class="big">Ride</button><button id="d-else" class="big quiet">Somewhere else</button></div>
 </main>
+<div id="talk" aria-live="polite"></div>
 <div id="hud" aria-hidden="true">
   <div id="speed"><b>0</b><span>km/h</span><div id="boost"><p>Boost <b id="b-pct">0%</b><em id="b-gain"></em></p><div><i id="b-was"></i><i id="b-new"></i><i id="b-now"></i></div></div></div>
   <div id="fork"><span></span><span></span></div>
   <div id="tally"><b></b><span></span><small></small></div>
   <div id="calls"></div><div id="count"></div><dl id="tips"></dl>
 </div>
-<button id="b-stop">Pause</button><button id="b-view">View</button><button id="t-boost" aria-label="Boost"><span>Boost</span><span id="t-pct">0%</span></button>
-<section id="stop" class="panel" aria-label="Paused" hidden><h2>Paused</h2><button id="b-on" class="big">Resume</button><button id="b-again" class="big">Restart</button><button id="b-menu" class="big">Menu</button><button id="b-find" class="big">Find a place</button><button id="b-data" class="big" aria-controls="data">Details</button><dl id="keys"></dl></section>
-<section id="done" class="panel" aria-label="Results" hidden><h2></h2><dl></dl><div class="row"><button id="e-again" class="big">Again</button><button id="e-next" class="big">Next location</button><button id="e-menu" class="big">Menu</button></div></section>
+<div id="sight" hidden><div><b></b><dl></dl></div></div>
+<div id="chips"></div>
+<button id="b-stop">Menu</button><button id="b-view">View</button><button id="t-boost" aria-label="Boost"><span>Boost</span><span id="t-pct">0%</span></button>
+<section id="stop" class="panel" aria-label="Menu" hidden>
+  <h2 id="s-place">&nbsp;</h2><p id="s-now">&nbsp;</p>
+  <div class="row"><button id="b-on" class="big">Resume</button><button id="b-again" class="big">Restart</button></div>
+  <div class="set"><span>Mode</span><div class="pick" id="modes" role="group" aria-label="Mode"></div></div>
+  <div class="set"><span>Location</span><div class="step"><button id="f-prev" aria-label="Previous location">‹</button><div><b id="f-name"></b><small id="f-more"></small></div><button id="f-next" aria-label="Next location">›</button></div></div>
+  <div class="set"><span>Equipment</span><div class="pick" id="kits" role="group" aria-label="Equipment"></div></div>
+  <div class="set"><span>View</span><div class="pick" id="views" role="group" aria-label="View"></div></div>
+  <div class="set"><span>Place</span><div class="pick"><button id="b-find">Find</button><button id="b-here">Here</button><button id="b-else">Somewhere else</button></div></div>
+  <details><summary>Controls</summary><dl id="keys"></dl></details>
+  <div class="row"><button id="b-data" aria-controls="data">Details</button><button id="b-menu" hidden>Title</button><button id="b-close">Close</button></div>
+</section>
+<section id="done" class="panel" aria-label="Results" hidden><h2></h2><dl></dl><div class="row"><button id="e-again" class="big">Again</button><button id="e-next" class="big">Next location</button><button id="e-menu" class="big">Title</button></div></section>
 <aside id="data" aria-label="Details" hidden><dl></dl></aside>
 <dialog id="find"><form method="dialog"><label for="q">Find a place</label><input id="q" type="search" autocomplete="off" enterkeyhint="search" placeholder="Town or coordinates"><div id="hits"></div><small>Place names: <a href="https://www.geonames.org">GeoNames</a>, CC BY 4.0</small></form></dialog>
+<div id="veil"></div>
 <script type="module" src="./src/game.js"></script>
 </body>
 </html>

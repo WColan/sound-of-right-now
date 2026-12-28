@@ -29,7 +29,8 @@ const VOLCANIC: [(f64, f64, f64); 26] = [(64.9, -18.5, 4.0), (19.8, -155.6, 1.6)
     (-8.2, 115.4, 0.5), (36.4, 25.4, 0.3), (-21.2, 55.7, 0.4), (-39.2, 175.7, 0.7), (-3.07, 37.35, 0.4), (35.36, 138.73, 0.4), (12.5, -86.7, 0.4), (-19.5, 169.4, 0.6), (-37.1, -12.3, 0.6), (71.0, -8.3, 0.7), (19.0, -98.6, 0.3), (-0.68, -78.4, 0.3), (-1.5, 29.3, 0.4), (13.6, 40.7, 0.8), (14.9, -24.4, 0.7), (46.2, -122.2, 0.3)];
 
 #[derive(Clone, Copy, Debug)]
-pub struct Kicker { pub x: f32, pub z: f32, pub dx: f32, pub dz: f32, pub len: f32, pub h: f32, pub w: f32 }
+pub struct Kicker { pub x: f32, pub z: f32, pub dx: f32, pub dz: f32, pub len: f32, pub h: f32, pub w: f32, /// The rail it leads onto, or -1
+    pub rail: i16 }
 #[derive(Clone, Copy, Debug)]
 pub struct Rail { pub a: V3, pub b: V3, pub log: bool }
 
@@ -41,7 +42,7 @@ pub struct Gap { pub d: f32, pub half: f32, pub deep: f32, pub skew: f32, pub x:
 pub struct Thing { pub kind: Kit, pub x: f32, pub y: f32, pub z: f32, pub dx: f32, pub dz: f32, pub w: f32, pub l: f32, pub h: f32, pub tilt: f32, pub v: f32, pub top: bool }
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 #[repr(u8)]
-pub enum Kit { House, Cabin, Logs, Person, Sitter, Fire, Table, Lamp, Flag, Dummy, Machine, Tent, Crate, Fence, Arch, Boat, Tower, Stall, Rack, Lights, Block, Hut }
+pub enum Kit { House, Cabin, Logs, Person, Sitter, Fire, Table, Lamp, Flag, Dummy, Machine, Tent, Crate, Fence, Arch, Boat, Tower, Stall, Rack, Lights, Block, Hut, Scope }
 impl Kit { pub fn solid(self) -> bool { use Kit::*; matches!(self, House | Cabin | Logs | Machine | Tent | Crate | Boat | Tower | Stall | Block | Hut) } }
 
 /// One way down, or part of one, every two metres: middle, half width, height, and how high its sides stand
@@ -268,6 +269,8 @@ impl Mountain {
             let l = (-px * k.dz + pz * k.dx).abs(); let side = 1.0 - smooth(k.w, k.w + 0.8, l); let q = s / k.len; let h = k.h * q * q * side; if h > out.0 { let g = 2.0 * k.h * q / k.len * side; out = (h, g * k.dx, g * k.dz); } }
         out
     }
+    /// The ramp under a point
+    pub fn ramp(&self, x: f32, z: f32) -> Option<usize> { self.close(z).iter().filter(|q| q.0 == 0).map(|q| q.1 as usize).find(|&i| { let k = &self.kickers[i]; let (px, pz) = (x - k.x, z - k.z); let s = px * k.dx + pz * k.dz; s > 0.0 && s < k.len + 0.6 && (-px * k.dz + pz * k.dx).abs() < k.w + 0.8 }) }
     /// Height and the direction straight out of the ground
     pub fn ground(&self, x: f32, z: f32) -> (f32, V3) {
         let r = 0.45; let (h, gx, gz) = self.bump(x, z); let (a, b, c) = (self.row(z), self.row(z - r), self.row(z + r));

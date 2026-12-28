@@ -68,7 +68,7 @@ export class Trees extends Group {
   reset(slope) { this.at.set(1e9, 0, 0); this.slope = slope; }
   update(gl, p, reach = 520) {
     if (this.at.distanceTo(p) < 24) return; this.at.copy(p); const t = this.core.trees(p.x, p.z - reach * .35, reach), m = new Matrix4(), q = new Quaternion(), s = new Vector3(), o = new Vector3(), up = new Vector3(0, 1, 0), n = [0, 0, 0, 0, 0, 0, 0, 0], cx = p.x, cz = p.z - 70; let c = 0;
-    for (let i = 0; i < t.length; i += 6) {
+    for (let i = 0; i < t.length; i += 7) {
       const h = t[i + 3], r = t[i + 4], k = t[i + 5], wide = k >= 2 ? h * (1 + r * .5) * (k === 3 ? .8 : 1) : h * (.85 + r * .4); m.compose(o.set(t[i], t[i + 1], t[i + 2]), q.setFromAxisAngle(up, r * 6.28), s.set(wide, k === 2 ? h * (.8 + r * .5) : h, wide));
       const far = Math.hypot(t[i] - p.x, t[i + 2] - p.z) < 105 && n[k * 2] < NEAR ? 0 : 1, j = k * 2 + far; if (n[j] < (far ? FAR : NEAR)) this.sets[k][far].setMatrixAt(n[j]++, m);
       if (c < 1400 && Math.abs(t[i] - cx) < 175 && Math.abs(t[i + 2] - cz) < 175) this.list.set([t[i], t[i + 2], h, k], c++ * 4);

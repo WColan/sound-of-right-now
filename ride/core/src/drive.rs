@@ -20,6 +20,8 @@ struct Soon { wait: usize, ev: Ev }
 pub struct Drive {
     sr: f32, pub want: Ride, is: Ride, band: f32, step: i64, soon: Vec<Soon>, r: Rng, hp: [Svf; 2], lp: [Svf; 2], cut: f32, close: f32,
     nz: [Noise; 3], wind: [Svf; 2], edge: [Svf; 2], ring: Svf, thump: (f32, f32), hiss: OnePole, enc: [[f32; CH]; 4], tone: f32,
+    /// A short burst of noise: how long ago, how loud, where, how quickly it dies
+    tap: (f32, f32, f32, f32), tapped: Svf,
 }
 
 fn ev(role: Role, inst: Inst, midi: f32, vel: f32, dur: f32, az: f32, el: f32, gain: f32, verb: f32) -> Ev { Ev { t: 0.0, role, inst, midi, vel, dur, atk: 0.02, rel: 0.25, bright: 0.6, glide: 0.0, az, el, size: 0.15, gain, verb, echo: 0.0, players: 1 } }
@@ -27,13 +29,14 @@ fn ev(role: Role, inst: Inst, midi: f32, vel: f32, dur: f32, az: f32, el: f32, g
 impl Drive {
     pub fn new(sr: f32) -> Drive {
         Drive { sr, want: Ride::default(), is: Ride::default(), band: 0.0, step: i64::MIN, soon: vec![], r: Rng::new(11), hp: [Svf::default(); 2], lp: [Svf::default(); 2], cut: 14.0, close: 19000.0, nz: [Noise::new(77), Noise::new(1234567), Noise::new(991)],
-            wind: [Svf::default(); 2], edge: [Svf::default(); 2], ring: Svf::default(), thump: (0.0, 0.0), hiss: OnePole::default(), enc: [encode_wide(1.1, 0.1, 0.4), encode_wide(-1.1, 0.1, 0.4), encode_wide(0.0, -0.5, 0.3), encode_wide(0.0, -0.3, 0.6)], tone: 0.0 }
+            wind: [Svf::default(); 2], edge: [Svf::default(); 2], ring: Svf::default(), thump: (0.0, 0.0), hiss: OnePole::default(), enc: [encode_wide(1.1, 0.1, 0.4), encode_wide(-1.1, 0.1, 0.4), encode_wide(0.0, -0.5, 0.3), encode_wide(0.0, -0.3, 0.6)], tone: 0.0, tap: (0.0, 0.0, 900.0, 30.0), tapped: Svf::default() }
     }
     fn later(&mut self, secs: f32, ev: Ev) { if self.soon.len() < 96 { self.soon.push(Soon { wait: (secs.max(0.0) * self.sr) as usize, ev }); } }
     /// Seconds from now to the next sixteenth, or none if one has only just gone by
     fn snap(&self, e: &Engine) -> f32 { let c = &e.comp.ch; let st = c.beat / c.sub as f64; let into = e.now - c.idx as f64 * CHAPTER; let f = (into / st).fract(); if f < 0.3 { 0.0 } else { ((1.0 - f) * st) as f32 } }
 
     /// Something happened. 0 note (which, streak, side) 1 jump 2 landing (how hard, clean, on the beat) 3 trick (points, chain, on the beat) 4 crash 5 rail 6 near miss 7 finish 8 count 9 whole phrase 10 boost
+    /// 11 hands meeting 12 tower bell 13 horn 14 knocking 15 snow falling or bursting (how much) 16 a footstep (how hard, how snowy) 17 something warm to drink 18 someone speaking (whose voice, how many words, side)
     pub fn event(&mut self, e: &Engine, kind: i32, a: f32, b: f32, c: f32) {
         let ch = &e.comp.ch; let (now, _, _) = e.harmony(); let beat = ch.beat as f32; let voice = ch.parts[Role::Lead as usize].as_ref().map_or(Inst::Glass, |p| p.inst);
         let bell = match voice { Inst::Felt | Inst::Steel | Inst::Harp => Inst::Vibes, Inst::Vibes | Inst::Glass | Inst::Bowl => Inst::Harp, _ => Inst::Kalimba };
@@ -62,6 +65,15 @@ impl Drive {
             8 => { let m = now.root_in(if a > 0.5 { 84 } else { 72 }) as f32; let w = self.snap(e); self.later(w, ev(Role::Beat, Inst::Tine, m, 0.8, 0.5, 0.0, 0.1, 0.7, 0.3)); self.later(w, ev(Role::Beat, Inst::Kick, 30.0, 0.7, 0.4, 0.0, 0.0, 0.7, 0.1)); }
             9 => { let up = now.ladder(72, 100); let w = self.snap(e); for (k, m) in up.iter().take(5).enumerate() { self.later(w + k as f32 * beat / 8.0, ev(Role::Sky, Inst::Glass, *m as f32, 0.55, 2.0, 1.2 - 0.6 * k as f32, 0.7, 0.42, 0.7)); } }
             10 => { let m = now.root_in(36) as f32; self.later(0.0, ev(Role::Bass, Inst::Sub, m, 0.8, 1.2, 0.0, -0.2, 0.6, 0.1)); }
+            11 => { self.tap = (0.0, 0.9, 1500.0, 48.0); self.later(0.0, ev(Role::Beat, Inst::Wood, 79.0, 0.8, 0.2, a * 0.8, 0.1, 0.5, 0.4)); self.later(0.02, ev(Role::Lead, bell, now.root_in(84) as f32, 0.6, 1.0, a * 0.8, 0.3, 0.4, 0.5)); }
+            12 => { let m = now.root_in(41) as f32; for k in 0..3 { let w = k as f32 * beat * 1.5; for (d, v, g) in [(0.0, 0.9, 0.9), (12.0, 0.7, 0.5), (19.0, 0.5, 0.3), (28.0, 0.4, 0.2)] { let mut n = ev(Role::Bed, Inst::Bowl, m + d, v * (1.0 - 0.12 * k as f32), 5.0, a, 0.5, g, 0.8); n.atk = 0.002; n.echo = 0.2; self.later(w, n); } self.later(w, ev(Role::Beat, Inst::Tine, m + 24.0, 0.7, 0.8, a, 0.5, 0.4, 0.7)); } }
+            13 => { let m = now.root_in(50) as f32; for (w, d) in [(0.0, 0.22), (0.30, 0.55)] { for (up, g) in [(0.0, 0.55), (7.0, 0.42), (12.0, 0.25)] { let mut n = ev(Role::Lead, Inst::Reed, m + up, 0.85, d, a, 0.0, g, 0.45); n.rel = 0.06; n.echo = 0.25; self.later(w, n); } } }
+            14 => { for (k, w) in [0.0, 0.16, 0.32].into_iter().enumerate() { self.later(w, ev(Role::Beat, Inst::Wood, 55.0 + k as f32, 0.8, 0.2, a, 0.0, 0.75, 0.2)); } }
+            15 => { self.tap = (0.0, 0.25 + 0.5 * a, 620.0, 9.0 - 3.0 * a); }
+            16 => { self.tap = (0.0, (0.10 + 0.16 * a) * (0.6 + 0.4 * b), if b > 0.5 { 2100.0 } else { 850.0 }, if b > 0.5 { 21.0 } else { 38.0 }); }
+            17 => { for (k, m) in now.ladder(64, 92).iter().take(4).enumerate() { let mut n = ev(Role::Lead, Inst::Kalimba, *m as f32, 0.6, 1.2, 0.3 - 0.2 * k as f32, 0.2, 0.5, 0.4); n.echo = 0.2; self.later(k as f32 * beat / 8.0, n); } }
+            // Nobody speaks aloud: a few low notes from the chord, in time with the words
+            18 => { let low = 50 + (a * 22.0) as i32; let l = now.ladder(low, low + 15); if l.is_empty() { return; } let inst = [Inst::Marimba, Inst::Reed, Inst::Kalimba, Inst::Upright, Inst::Tine][(a * 4.99) as usize % 5]; let mut at = self.r.f() * l.len() as f32; let mut w = 0.0; for _ in 0..(b as usize).clamp(2, 9) { at = (at + (self.r.f() - 0.5) * 3.4).clamp(0.0, l.len() as f32 - 1.0); let mut n = ev(Role::Answer, inst, l[at as usize] as f32, 0.40 + 0.2 * self.r.f(), 0.10, c, 0.1, 0.30, 0.22); n.rel = 0.05; self.later(w, n); w += 0.085 + 0.05 * self.r.f(); } }
             _ => {}
         }
     }
@@ -117,13 +129,14 @@ impl Drive {
         let aim = hz(chord.root_in(if grit > 0.5 { 72 } else { 84 }) as f32 + 7.0); self.tone = if self.tone < 1.0 { aim } else { ease(self.tone, aim, 0.2, BLOCK as f32 / sr) };
         for (i, w) in self.wind.iter_mut().enumerate() { w.set(260.0 + 1150.0 * v + 90.0 * i as f32 + 160.0 * s.air, 0.75, sr); }
         self.edge[0].set((2300.0 + 2100.0 * s.slip) * (1.0 - 0.6 * grit), 0.7, sr); self.edge[1].set(700.0 - 250.0 * grit, 0.6, sr); self.ring.set(self.tone, 7.0, sr); self.hiss.set(3800.0, sr);
-        let touch = (1.0 - s.air).max(0.0) * (1.0 - s.rail); let glide = 0.020 * v * touch; let cut = 0.20 * s.slip * (0.25 + 0.75 * v) * touch; let scrape = 0.10 * s.rail * (0.4 + 0.6 * v); let (mut t, a) = self.thump; let body = 0.10 * s.down;
+        let touch = (1.0 - s.air).max(0.0) * (1.0 - s.rail); let glide = 0.020 * v * touch; let cut = 0.20 * s.slip * (0.25 + 0.75 * v) * touch; let scrape = 0.10 * s.rail * (0.4 + 0.6 * v); let (mut t, a) = self.thump; let body = 0.10 * s.down; let (mut u, loud, at, dies) = self.tap; self.tapped.set(at, 0.8, sr);
         for k in 0..BLOCK {
             let (n0, n1, n2) = (self.nz[0].next(), self.nz[1].next(), self.nz[2].next()); let (a0, a1) = (self.wind[0].tick(n0).1 * wind, self.wind[1].tick(n1).1 * wind);
             let hi = self.edge[0].tick(n2).1; let lo = self.edge[1].tick(n2).1; let ring = self.ring.tick(n2).1; let mut x = hi * (cut + glide * 0.6) + lo * (glide + cut * 0.45 + body) + ring * (cut * 0.30 + scrape);
             if a > 0.0 { let env = (-t * 17.0).exp(); x += a * 0.34 * (env * (std::f32::consts::TAU * (62.0 * t + 0.9 * (1.0 - (-t * 30.0).exp()))).sin() + (-t * 26.0).exp() * self.hiss.lp(n1) * 0.55); t += 1.0 / sr; }
+            if loud > 0.0 { let env = (-u * dies).exp() * (u * 400.0).min(1.0); x += self.tapped.tick(n0 * (0.55 + 0.45 * n1.abs() * 2.0)).1 * loud * env * 0.6; u += 1.0 / sr; }
             for c in 0..CH { e.bus[c][k] += a0 * self.enc[0][c] + a1 * self.enc[1][c] + x * self.enc[if s.rail > 0.5 { 2 } else { 3 }][c]; }
         }
-        self.thump = if t > 0.6 { (0.0, 0.0) } else { (t, a) };
+        self.thump = if t > 0.6 { (0.0, 0.0) } else { (t, a) }; self.tap = if u > 0.9 { (0.0, 0.0, at, dies) } else { (u, loud, at, dies) };
     }
 }

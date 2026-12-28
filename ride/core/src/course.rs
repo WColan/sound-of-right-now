@@ -27,7 +27,7 @@ fn build(m: &mut Mountain, r: &mut Rng, human: f32) {
     m.clear(); let bend = match m.face { Summit | Lake | Bay => 0.42, Cliffs | Forest => 0.40, Glacier => 0.34, _ => 0.28 };
     m.set_bends(bend * r.range(0.85, 1.15), r.range(68.0, 92.0), r.range(0.0, 6.28), r.range(38.0, 52.0), r.range(0.0, 6.28));
     let metal = matches!(m.face, Park | Quarry | Village | Bay) && human > 0.12;
-    for g in m.gaps.clone() { let d = g.d - g.half - 10.5; let go = m.toward(d, 0); let x = m.path(d, 0); m.add_kicker(Kicker { x, z: -d, dx: go.x, dz: go.z, len: 8.0, h: 1.15, w: 5.5 }); }
+    for g in m.gaps.clone() { let d = g.d - g.half - 10.5; let go = m.toward(d, 0); let x = m.path(d, 0); m.add_kicker(Kicker { x, z: -d, dx: go.x, dz: go.z, len: 8.0, h: 1.15, w: 5.5, rail: -1 }); }
     for lane in 0..m.lanes.len() {
         let l = m.lanes[lane].clone(); let (gap, share, size) = mix(m, lane); let (from, to) = if lane == 0 { (r.range(150.0, 210.0), m.len - 200.0) } else { (l.d0 + 60.0, l.d1 - 90.0) }; let mut d = from; let mut last = 1;
         while d < to {
@@ -39,11 +39,11 @@ fn build(m: &mut Mountain, r: &mut Rng, human: f32) {
             if bad { d += 14.0; continue; }
             let rail = last != 0 && r.f() < share; last = rail as i32 ^ 1; if share > 0.6 { last = 1; } let room = l_width(m, lane, at);
             if rail {
-                let mut len = match l.way { Way::Rails => r.range(20.0, 40.0), _ if m.face == Quarry => r.range(20.0, 38.0), _ => r.range(13.0, 28.0) }; let lead = 3.0; let a = v3(x + go.x * lead, 0.0, -at + go.z * lead); let base = |p: V3| m.height(p.x, p.z); let ya = base(a); let (mut b, mut yb, mut lift);
+                let mut len = match l.way { Way::Rails => r.range(20.0, 40.0), _ if m.face == Quarry => r.range(20.0, 38.0), _ => r.range(13.0, 28.0) }; let lead = 6.0; let a = v3(x + go.x * lead, 0.0, -at + go.z * lead); let base = |p: V3| m.height(p.x, p.z); let ya = base(a); let (mut b, mut yb, mut lift);
                 loop { b = a + go * len; yb = base(b); lift = 0.55; for k in 1..10 { let t = k as f32 / 10.0; let p = a.lerp(b, t); lift = f32::max(lift, base(p) - (ya + (yb - ya) * t) + 0.3); } if lift < 1.25 || len < 11.0 { break; } len *= 0.8; }
-                m.add_kicker(Kicker { x, z: -at, dx: go.x, dz: go.z, len: lead, h: lift + 0.12, w: 0.9 }); m.add_rail(Rail { a: v3(a.x, ya + lift, a.z), b: v3(b.x, yb + lift, b.z), log: !metal });
+                m.add_kicker(Kicker { x, z: -at, dx: go.x, dz: go.z, len: lead, h: lift + 0.06, w: 1.5, rail: m.rails.len() as i16 }); m.add_rail(Rail { a: v3(a.x, ya + lift, a.z), b: v3(b.x, yb + lift, b.z), log: !metal });
             } else {
-                let size = size.0 + (size.1 - size.0) * r.f(); m.add_kicker(Kicker { x, z: -at, dx: go.x, dz: go.z, len: 8.0 + 6.5 * size, h: 1.2 + 2.1 * size, w: (2.9 + 1.5 * size).min(room * 0.42) });
+                let size = size.0 + (size.1 - size.0) * r.f(); m.add_kicker(Kicker { x, z: -at, dx: go.x, dz: go.z, len: 8.0 + 6.5 * size, h: 1.2 + 2.1 * size, w: (2.9 + 1.5 * size).min(room * 0.42), rail: -1 });
             }
             d = at + r.range(gap.0, gap.1);
         }
@@ -74,13 +74,15 @@ impl Hand<'_> {
     /// Trees or boulders to go either side of
     fn isle(&mut self, lane: usize, d: f32, s: f32) { let w = l_width(self.m, lane, d); let r = self.r.range(0.34, 0.60) * w; let x = self.m.path(d, lane) + s * (r + 4.0 + self.r.range(0.0, 4.0)); if self.m.things.iter().any(|t| (t.x - x).powi(2) + (t.z + d).powi(2) < (r + 6.0).powi(2)) { return; } self.m.add_isle(x, d, r); }
     fn crowd(&mut self, lane: usize, d: f32, u: f32, n: usize) { let face = if u > 0.0 { std::f32::consts::FRAC_PI_2 } else { -std::f32::consts::FRAC_PI_2 }; for _ in 0..n { let (a, b, c) = (self.r.range(-3.6, 3.6), self.r.range(-1.6, 1.6), self.r.range(-0.6, 0.6)); self.put(lane, d + a, u + b, Kit::Person, 0.3, 0.3, 1.75, face + c); } }
+    /// People sitting around a fire, with a place left free
+    fn ring(&mut self, lane: usize, d: f32, u: f32) { if !self.put(lane, d, u, Kit::Fire, 0.8, 0.8, 0.6, 0.0) { return; } for k in 0..5 { let a = k as f32 * 1.05 + 0.5; let kind = if k == 2 { Kit::Person } else { Kit::Sitter }; self.put(lane, d + a.sin() * 2.5, u + a.cos() * 2.5, kind, 0.3, 0.3, 1.75, a - std::f32::consts::FRAC_PI_2); } }
     /// A lodge, a fire, somewhere to sit, lights overhead
     fn camp(&mut self, lane: usize) {
         let l = self.m.lanes[lane].clone(); let d = l.mark; let w = l_width(self.m, lane, d); let s = l.side; let inward = s * std::f32::consts::FRAC_PI_2; let off = self.m.path(d, lane) - self.m.lane_at(lane, d)[0]; let fire = if off * s > 0.0 { off - s * 9.5 } else { off + s * 9.5 }; let cold = matches!(self.m.face, Glacier | Canyon | Ridge);
         if cold { for k in 0..5 { self.put(lane, d - 26.0 + 12.0 * k as f32, s * (w + 4.5), Kit::Tent, 1.9, 2.4, 2.1, inward); } self.put(lane, d + 6.0, s * (w + 12.0), Kit::Cabin, 3.2, 4.0, 3.0, inward); } else { self.put(lane, d - 4.0, s * (w + 9.0), Kit::House, 8.5, 6.0, 6.2, inward); self.put(lane, d + 24.0, s * (w + 7.5), Kit::Cabin, 3.4, 4.2, 3.2, inward); self.put(lane, d - 32.0, s * (w + 7.0), Kit::Stall, 2.0, 1.3, 2.6, inward); self.put(lane, d + 40.0, s * (w + 5.0), Kit::Stall, 2.0, 1.3, 2.6, inward); }
         self.put(lane, d, fire, Kit::Fire, 0.8, 0.8, 0.6, 0.0); for k in 0..8 { let a = k as f32 * 0.785 + 0.2; if self.r.f() < 0.22 { continue; } let kind = if k % 4 == 3 { Kit::Person } else { Kit::Sitter }; self.put(lane, d + a.sin() * 2.5, fire + a.cos() * 2.5, kind, 0.3, 0.3, 1.75, a - std::f32::consts::FRAC_PI_2); }
         for k in 0..5 { let dd = d - 20.0 + 9.0 * k as f32; self.put(lane, dd, s * (w * 0.72), Kit::Table, 0.9, 0.8, 0.8, 0.3 * k as f32); if k % 2 == 0 { self.put(lane, dd + 0.2, s * (w * 0.72) + 0.95, Kit::Sitter, 0.3, 0.3, 1.75, std::f32::consts::FRAC_PI_2); self.put(lane, dd - 0.2, s * (w * 0.72) - 0.95, Kit::Sitter, 0.3, 0.3, 1.75, -std::f32::consts::FRAC_PI_2); } }
-        for k in [-1.0, 0.0, 1.0] { self.put(lane, d + 21.0 * k, 0.0, Kit::Lights, w * 0.9, 0.2, 5.4, 0.0); } self.put(lane, d + 13.0, s * (w - 2.0), Kit::Rack, 1.6, 0.3, 1.5, inward); self.put(lane, d - 14.0, s * (w - 1.0), Kit::Rack, 1.6, 0.3, 1.5, inward); self.crowd(lane, d + 17.0, s * (w - 4.0), 5); self.crowd(lane, d - 24.0, s * (w - 1.0), 4); self.crowd(lane, d + 8.0, -s * (w - 1.0), 3);
+        self.put(lane, d - 9.0, -s * (w - 2.5), Kit::Scope, 0.4, 0.4, 1.5, -inward); for k in [-1.0, 0.0, 1.0] { self.put(lane, d + 21.0 * k, 0.0, Kit::Lights, w * 0.9, 0.2, 5.4, 0.0); } self.put(lane, d + 13.0, s * (w - 2.0), Kit::Rack, 1.6, 0.3, 1.5, inward); self.put(lane, d - 14.0, s * (w - 1.0), Kit::Rack, 1.6, 0.3, 1.5, inward); self.crowd(lane, d + 17.0, s * (w - 4.0), 5); self.crowd(lane, d - 24.0, s * (w - 1.0), 4); self.crowd(lane, d + 8.0, -s * (w - 1.0), 3);
     }
 }
 
@@ -90,6 +92,8 @@ fn dress(m: &mut Mountain, r: &mut Rng, human: f32) {
     // The top and the finish
     for s in [-1.0, 1.0] { h.crowd(0, -5.0, s * 7.5, 4); h.crowd(0, 5.0, s * 8.5, 2); h.put(0, 2.0, s * 6.2, Kit::Flag, 0.1, 0.1, 4.2, 0.0); for k in 0..3 { h.crowd(0, len + 5.0 + 9.0 * k as f32, s * 15.5, 5); h.put(0, len - 8.0 + 14.0 * k as f32, s * 13.4, Kit::Flag, 0.1, 0.1, 4.2, 0.0); } for k in 0..9 { h.put(0, len - 6.0 + 4.0 * k as f32, s * 13.0, Kit::Fence, 0.1, 2.0, 1.1, 0.0); } }
     h.put(0, len + 46.0, 24.0, Kit::Tent, 2.6, 3.2, 3.0, quarter); h.put(0, len + 30.0, -25.0, Kit::House, 7.0, 5.5, 5.4, -quarter); h.put(0, len + 58.0, -4.0, Kit::Lights, 14.0, 0.2, 6.0, 0.0); if matches!(face, Summit | Park | Forest | Lake | Cliffs) { h.put(0, -26.0, -13.0, Kit::House, 5.0, 4.0, 4.4, 0.0); } else { h.put(0, -22.0, 14.0, Kit::Cabin, 3.0, 3.6, 2.9, 0.0); }
+    // Somewhere to stand about: a fire, a drink, spare boards and a telescope, at both ends
+    h.put(0, -13.0, 8.5, Kit::Scope, 0.4, 0.4, 1.5, 0.0); h.put(0, -11.0, -8.5, Kit::Rack, 1.6, 0.3, 1.5, -quarter); h.ring(0, -17.0, 1.5); h.put(0, len + 52.0, 9.0, Kit::Scope, 0.4, 0.4, 1.5, 0.0); h.put(0, len + 36.0, 17.5, Kit::Stall, 2.0, 1.3, 2.6, quarter); h.put(0, len + 45.0, -15.0, Kit::Rack, 1.6, 0.3, 1.5, -quarter); h.ring(0, len + 41.0, -8.0); for k in 0..2 { h.put(0, len + 30.0 + 7.0 * k as f32, 11.0, Kit::Table, 0.9, 0.8, 0.8, 0.3 * k as f32); }
     for lane in 0..n {
         let l = h.m.lanes[lane].clone(); if l.way == Way::Rest { h.camp(lane); } if l.way == Way::Roofs { let mut d = l.d0 + 95.0; while d < l.d1 - 90.0 { if alone(h.m, lane, d, 19.0) { h.roof(lane, d, 0.0, 5.2, 8.0); } d += h.r.range(33.0, 44.0); } }
         // Watching the cliff, and at each fork
