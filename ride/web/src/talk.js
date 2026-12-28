@@ -158,7 +158,7 @@ export class Talk {
     if (!words) return; for (const b of [...this.now]) this.drop(b);
     const e = document.createElement('div'); e.className = 'say' + (aside ? ' aside' : ''); if (name) { const n = document.createElement('small'); n.textContent = name; e.append(n); } e.append(words); this.box.append(e);
     // Balanced lines are shorter than the box they were given
-    const r = document.createRange(); r.selectNodeContents(e); const k = r.getBoundingClientRect().width / (e.getBoundingClientRect().width || 1); if (k > 0) { const w = Math.ceil(k * e.offsetWidth) + 1; e.style.boxSizing = 'content-box'; e.style.width = w + 'px'; }
+    const r = document.createRange(), wide = n => { r.selectNodeContents(n); return r.getBoundingClientRect().width; }, k = Math.max(wide(e.lastChild), name ? wide(e.firstChild.firstChild) : 0) / (e.getBoundingClientRect().width || 1); if (k > 0) { const w = Math.ceil(k * e.offsetWidth) + 1; e.style.boxSizing = 'content-box'; e.style.width = w + 'px'; }
     const b = { id, at, e, aside, left: stay || 1.6 + words.length * .052, x: 0, y: 0, seen: false }; this.now.push(b); return b;
   }
   drop(b) { this.now = this.now.filter(x => x !== b); b.e.classList.add('gone'); setTimeout(() => b.e.remove(), 260); }
