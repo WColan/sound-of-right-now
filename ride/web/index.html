@@ -12,7 +12,7 @@
 <link rel="manifest" href="./app.webmanifest">
 <meta name="description" content="Snowboard and ski game with courses, sky and music from local data.">
 <title>SNOW</title>
-<meta name="claude:search" content="SNOW: a 3D snowboard and ski game driven by Sound of Now. Free ride, time trial with a ghost, races, tricks. Get off and walk: talk, ride the lift, throw snowballs, use a telescope, meditate while animals come close. Every place on Earth is a different mountain under its own time, weather, sky and generative music. Saves by itself and follows you between devices. Moments keeps pictures of what you were there for: first light, a full Moon, planets close together, a deer. Touch, keyboard or game controller.">
+<meta name="claude:search" content="SNOW: a 3D snowboard and ski game driven by Sound of Now. Free ride, time trial with a ghost, races, tricks. Get off and walk: talk, ride the lift, use a telescope, meditate while animals come close. Ten people each invite you to try something and come along. Left alone, the title plays a run to watch. Every place on Earth is a different mountain under its own time, weather, sky and generative music. Saves by itself and follows you between devices. Moments keeps pictures of what you were there for: first light, a full Moon, planets close together, a deer. Touch, keyboard or game controller.">
 <link rel="stylesheet" href="./src/style.css">
 </head>
 <body class="door">
@@ -37,7 +37,7 @@
 <div id="chips"></div>
 <button id="b-stop">Menu</button><button id="b-view">View</button><button id="t-boost" aria-label="Boost"><span>Boost</span><span id="t-pct">0%</span></button>
 <section id="stop" class="panel" aria-label="Menu" hidden>
-  <h2 id="s-place">&nbsp;</h2><p id="s-now">&nbsp;</p>
+  <h2 id="s-place">&nbsp;</h2><p id="s-now">&nbsp;</p><p id="s-with" hidden><span></span><button id="b-alone">Go on alone</button></p>
   <div class="row"><button id="b-on" class="big">Resume</button><button id="b-again" class="big">Restart</button></div>
   <div class="set"><span>Mode</span><div class="pick" id="modes" role="group" aria-label="Mode"></div></div>
   <div class="set"><span>Location</span><div class="step"><button id="f-prev" aria-label="Previous location">‹</button><div><b id="f-name"></b><small id="f-more"></small></div><button id="f-next" aria-label="Next location">›</button></div></div>

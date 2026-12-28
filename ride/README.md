@@ -107,6 +107,29 @@ Anywhere else each person has two things to say, then repeats the second. Doors,
 
 Riders hear a remark about once a minute, sooner after a trick or a fall. It appears as small text under Menu, one at a time, so nothing covers the slope. Computer riders speak once each at most. Riding close to someone standing is a high five and adds boost.
 
+## Invitations
+
+Each of the ten people has one thing they would like to do. In a free ride they ask on the second Talk, or on the lift once a conversation is over. Say yes and they come too.
+
+| Who | What | When it counts |
+|---|---|---|
+| Bo | Ride slowly to the finish | 500 m or more under 40 km/h, over the line together |
+| Wren | Meditate until an animal comes | Or three minutes |
+| Dev | Ride without music | 800 m, or the finish. The music comes back by itself |
+| Ines | Walk uphill | 40 m of climb |
+| Anselm | Find a planet | Four seconds in view or in a telescope. Asked on clear nights with one up |
+| Marguerite | Stop just before the finish | Eight seconds, within 250 m of the line |
+| Juno | Ride without braking | 700 m. Starts over after a brake or a fall |
+| Otto | Watch the Sun | Two minutes standing still, not all at once. Asked when it is out |
+| Carol | Stay where you fall or go off the trail | Twenty seconds |
+| Pip | Do a flip later | Any flip landed 20 seconds or more after being asked |
+
+They ride a little ahead and to one side, wait when you stop, walk when you walk, and sit when you sit, at a fire, on the lift or meditating. They stay with you from run to run in the same location, before and after, until you say goodbye: Talk, then "I'll go on alone", or "Go on alone" on the menu. Changing location or mode also parts you.
+
+Nothing shows progress, nothing can be failed, and there is no list. The menu says who is with you and what was agreed. When it happens they say something about it and it is kept in Moments. Someone who has had their run asks again another day. Someone who is told no asks again the next time the game is opened.
+
+A companion takes no part in anything: a run comes out the same to the last figure with one and without.
+
 ## Meditation
 
 Each location has one or two groups sitting in a curve with a place left free, and up to three single stones off the trails, each beside a pile of stones. They sit where the ground is level and the view is widest, so they stay put from day to day. Nothing on screen points to them.
@@ -205,6 +228,7 @@ Small hooks were added to `now/core` for this: separate levels for each instrume
 | `core/src/mountain.rs` | The twelve locations and their trails: height, ground, trees and sunlight at any point |
 | `core/src/course.rs` | The day's jumps, rails, notes and scenery |
 | `core/src/ride.rs` | Riding, air, rails, crashes, scoring, the computer riders and the one to watch, 120 steps a second |
+| `core/src/mate.rs` | How someone who comes along rides, waits and walks |
 | `core/src/drive.rs` | Music layers and riding sounds |
 | `core/src/ffi.rs` | C interface; also exports Sound of Now's |
 | `core/src/bin/mix.rs` | Writes recordings of the mix at each level, with loudness |
@@ -213,6 +237,7 @@ Small hooks were added to `now/core` for this: separate levels for each instrume
 | `web/src/figure.js` `rider.js` | The rider's body, movement and gear |
 | `web/src/names.js` | What each mountain is called |
 | `web/src/life.js` `talk.js` `tales.js` | People, things to do, snowballs, the lift; what everyone says; conversations on the lift |
+| `web/src/invite.js` `company.js` | What each person would like to do and when it has happened; whoever has come along |
 | `web/src/moments.js` `album.js` | What there is to meet and when it counts; the page of Moments |
 | `web/src/save.js` | The save: device, database, copies, and putting them together |
 | `web/src/animals.js` | Hare, fox and deer |
@@ -226,4 +251,4 @@ Downhill faces the equator, as the listener does in Sound of Now, so the Sun, th
 
 ## Tests
 
-`npm test` plays back orders of touches, cancels and lost fingers that have gone wrong on a phone, puts saves together from two devices with a database that is slow, stale or away, checks Moments against known dates and positions, and makes sure no view is held long or cuts away in mid-air. `cd core && cargo test --release`. These ride every location and every trail to the finish at a set of places, run whole races, and check turns, spins, flips, falls, that rails keep speed, and that every rail ramp leads onto its rail. `PLACES=30` sets how many places, and `WHY=1` prints why a course was laid out again.
+`npm test` plays back orders of touches, cancels and lost fingers that have gone wrong on a phone, puts saves together from two devices with a database that is slow, stale or away, checks Moments against known dates and positions, runs each invitation both ways, and makes sure no view is held long or cuts away in mid-air. `cd core && cargo test --release`. These ride every location and every trail to the finish at a set of places, run whole races, and check turns, spins, flips, falls, that rails keep speed, that every rail ramp leads onto its rail, and that a companion stays close without changing the run. `PLACES=30` sets how many places, and `WHY=1` prints why a course was laid out again.

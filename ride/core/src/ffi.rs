@@ -57,6 +57,7 @@ pub unsafe extern "C" fn ride_restart(g: *mut Game, kit: i32, rivals: i32, open:
 #[no_mangle] pub unsafe extern "C" fn ride_stand(g: *mut Game, x: f32, z: f32) { let g = &mut *g; if g.seat.take().is_none() { return; } let r = &mut g.r; r.p = v3(x, g.c.m.height(x, z), z); r.v = V3::default(); r.foot = true; r.parked = false; r.air = false; g.was = r.clone(); }
 /// Someone to come along, from a point, on foot or not. `pace`: the fastest they will go in metres a second, 0 for as fast as the player.
 #[no_mangle] pub unsafe extern "C" fn ride_mate(g: *mut Game, x: f32, z: f32, yaw: f32, kit: i32, foot: i32, pace: f32) { let g = &mut *g; g.mate = Some(Mate::new(&g.c.m, kit as u8, x, z, yaw, foot != 0, pace, &g.r)); }
+#[no_mangle] pub unsafe extern "C" fn ride_mate_away(g: *mut Game) { if let Some(q) = &mut (*g).mate { q.seat = None; q.away = true; } }
 #[no_mangle] pub unsafe extern "C" fn ride_mate_off(g: *mut Game) { (*g).mate = None; }
 #[no_mangle] pub unsafe extern "C" fn ride_mate_sit(g: *mut Game, x: f32, y: f32, z: f32, yaw: f32) { if let Some(q) = &mut (*g).mate { q.seat = Some((v3(x, y, z), yaw)); } }
 #[no_mangle] pub unsafe extern "C" fn ride_mate_stand(g: *mut Game, x: f32, z: f32) { let g = &mut *g; if let Some(q) = &mut g.mate { if q.seat.take().is_some() { q.r.p = v3(x, g.c.m.height(x, z), z); q.r.v = V3::default(); q.r.foot = true; q.r.parked = false; q.was = q.r.clone(); } } }
@@ -208,6 +209,13 @@ mod tests {
                 if gm.r.finished && mine == 0 { mine = gm.st[43] as i32; let most = gm.rivals.iter().filter(|q| q.r.finished).count() as i32; assert!(mine > over && mine <= 1 + most, "face {face} pace {pace}: given {mine}, shown {before} on the way, {over} already over the line"); seen[mine as usize] += 1; } over = gm.rivals.iter().filter(|q| q.r.finished).count() as i32; if mine > 0 { assert_eq!(gm.st[43] as i32, mine, "changed after the finish"); if over == 5 { break; } } }
             let gm = &*g; println!("face {face} pace {pace}: {mine} of 6 in {:.0} s, others {:.0?}", gm.r.ended, gm.rivals.iter().map(|q| q.r.ended).collect::<Vec<_>>()); assert!(mine > 0); ride_free(g); } }
         println!("places {seen:?}"); assert!(seen[1] > 0 && seen[6] > 0);
+    } }
+    /// Company never counts: the same run, with and without them, comes out the same, and so does the race
+    #[test]
+    fn company_changes_nothing() { unsafe {
+        let g = ride_new(world().as_ptr(), 1798380000.0, 20814, 8); let mut ends = vec![]; for with in [false, true] { ride_restart(g, 0, 5, 0); if with { ride_mate(g, 3.0, 1.0, 0.0, 1, 0, 0.0); } ride_go(g); ride_auto(g); let mut place = 0.0; for _ in 0..60 * 240 { place = *ride_step(g, 1.0 / 60.0).add(43); if (*g).r.finished { break; } } assert_eq!(ride_mate_state(g).is_null(), !with); ends.push(((*g).r.t, (*g).r.score, place)); } assert_eq!(ends[0], ends[1]);
+        // Sitting beside you, then back on their feet
+        ride_restart(g, 0, 0, 1); ride_mate(g, 3.0, 1.0, 0.0, 0, 1, 0.0); ride_go(g); ride_sit(g, 0.0, 5.0, 0.0, 0.0); ride_mate_sit(g, 2.0, 5.0, 0.0, 0.5); for _ in 0..60 { ride_step(g, 1.0 / 60.0); } let q = ride_mate_state(g); assert!(*q == 2.0 && *q.add(1) == 5.0); ride_mate_stand(g, 2.0, 1.0); ride_step(g, 0.1); assert!((*g).mate.as_ref().unwrap().r.foot); ride_mate_off(g); assert!(ride_mate_state(g).is_null()); ride_free(g);
     } }
     /// Watched from the title: every trick landed, most of the lights, and never the same run twice in a row
     #[test]

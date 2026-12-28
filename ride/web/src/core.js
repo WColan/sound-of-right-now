@@ -15,6 +15,8 @@ export async function core() {
     survey(world, k) { new Float64Array(x.memory.buffer, x.now_world(n), pack(world).length).set(pack(world)); return named(['len', 'drop', 'earth', 'line'], f(x.ride_survey(x.now_world(n), Date.now() / 1000, k), 4)); },
     open(world, day, face) { if (g) x.ride_free(g); g = make(world, day, face); return info(g); },
     restart: (kit, rivals, open) => x.ride_restart(g, kit, rivals, +!!open), go: () => x.ride_go(g), input: i => x.ride_input(g, i.steer, i.pitch, i.jump, i.brake, i.boost, i.grab, i.beat, i.view || 0), auto: () => x.ride_auto(g), /** On their best day, from the top. Gives back how often they will fall. */ ace: seed => x.ride_ace(g, seed), recover: () => x.ride_recover(g),
+    /** Someone alongside: where they start, sat down somewhere, up again, off by themself, and gone */
+    mate: (a, b, yaw, kit, foot, pace) => x.ride_mate(g, a, b, yaw, kit, foot, pace), mateSit: (a, b, c, yaw) => x.ride_mate_sit(g, a, b, c, yaw), mateStand: (a, b) => x.ride_mate_stand(g, a, b), mateAway: () => x.ride_mate_away(g), mateOff: () => x.ride_mate_off(g), mateState() { const p = x.ride_mate_state(g); return p ? named(STATE, f(p, STATE.length)) : null; },
     /** Carried on something, set down on foot, and boost given */
     sit: (a, b, c, yaw) => x.ride_sit(g, a, b, c, yaw), stand: (a, b) => x.ride_stand(g, a, b), treat: k => x.ride_treat(g, k), kit: k => x.ride_kit(g, k),
     step: s => named(STATE, f(x.ride_step(g, s), STATE.length)), rival: k => named(STATE, f(x.ride_rival(g, k), STATE.length)),

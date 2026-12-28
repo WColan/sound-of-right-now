@@ -84,3 +84,4 @@ body.touch #chips{justify-content:flex-end;flex-direction:column-reverse;align-i
 @media (max-width:560px){#door h1{font-size:clamp(76px,29vw,150px)}#boost{width:min(52vw,210px)}#fork{padding:0 20px;top:17%}#hud:has(#tips:not(.gone)) #fork{top:46%}#calls{top:26%}#tips{width:calc(100vw - 40px);font-size:14px;bottom:auto;top:calc(112px + env(safe-area-inset-top))}#hud:has(#tips:not(.gone)) #calls{top:34%}#tips dt{width:8.2em}.panel{justify-content:flex-start}}
 @media (max-height:480px){#speed b{font-size:36px}#boost{margin-top:4px}#fork{top:30%}#door h1{font-size:min(38vh,20vw)}#calls{top:6px}#tips{bottom:96px;font-size:13px}.panel{justify-content:flex-start}}
 @media (prefers-reduced-motion:reduce){#calls div,#boost div,#t-boost,.say,#chips button{animation:none!important}}
+#s-with{display:flex;flex-wrap:wrap;align-items:center;column-gap:22px}#s-with[hidden]{display:none}
