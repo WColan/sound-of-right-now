@@ -88,6 +88,7 @@ Stop, then keep holding down to get off. Walk anywhere, uphill too, and ride aga
 | Lift | Up to the top, with company. Skip goes straight there |
 | Telescope | Moon and planets that are up now, and the start or finish |
 | Rack | Swap skis and snowboard |
+| Flat stone | Meditate |
 | House, cabin, tent | Knock |
 | Bell, machine | Ring, horn |
 | Anywhere | Throw a snowball |
@@ -95,6 +96,21 @@ Stop, then keep holding down to get off. Walk anywhere, uphill too, and ride aga
 Each person has two things to say, then repeats the second. Doors, stalls and bells get two answers. People nearby speak up unasked once each, about every 40 seconds.
 
 Riders hear a remark about once a minute, sooner after a trick or a fall. It appears as small text under Menu, one at a time, so nothing covers the slope. Computer riders speak once each at most. Riding close to someone standing is a high five and adds boost.
+
+## Meditation
+
+Each location has one or two groups sitting in a curve with a place left free, and up to three single stones off the trails, each beside a pile of stones. They sit where the ground is level and the view is widest, so they stay put from day to day. Nothing on screen points to them.
+
+Sitting down offers 3, 10 or 20 minutes, or no set length. A bowl is struck once at the start and three times at the end. The time shows left to run, or gone by when there is no set length. It stops while the game is paused.
+
+| While sitting | |
+|---|---|
+| Display | All but the time fades after 4 seconds, and comes back at a touch, key or stick |
+| Music | Down to about a twentieth over half a minute. Wind and weather come up |
+| Sky | Fainter stars show over about four minutes, and the headlamp dims |
+| Animals | A hare, a deer and a fox, one at a time from about 1, 3½ and 7 minutes. High, icy and volcanic places have no deer |
+
+Getting up is always possible, and nothing is counted or kept. The animals look, then go. After the last bell the music returns.
 
 ## Night
 
@@ -126,7 +142,8 @@ Each star belongs to one of the twelve notes and flares when it plays. Aurora gr
 | Talk, use | E, F | Buttons | A / ✕, B / ○ |
 | Throw a snowball | J | Button | X / □ |
 | Look around | Click and drag, or two fingers | Drag, right side | Right stick |
-| Ride | Space | Button | Y / △ |
+| Ride, stand up | Space | Button | Y / △ |
+| Length of a meditation | 1, 2, 3, 4 | Buttons | A, X, B, RB / ✕, □, ○, R1 |
 
 A small thumb movement is a slight lean. A still or shaky thumb is smoothed, a quick one is not, and coming back from a lean takes less travel than going into it. Turns are sharp when slow and longer at speed, for every kind of control.
 
@@ -138,7 +155,7 @@ The menus work with arrow keys and with a controller. The controls are listed on
 
 `drive.rs` adds drums, bass and a brighter pattern to Sound of Now's engine, along with ground, wind and rail sound. How much is heard follows speed, combos, boost and streaks of notes. The low end drops out in the air and returns on landing. Everything is synthesised.
 
-Two small hooks were added to `now/core` for this: separate levels for each instrument, and a last step split from rendering. Sound of Now's own output is unchanged, byte for byte.
+Small hooks were added to `now/core` for this: separate levels for each instrument and for the weather, and a last step split from rendering. Sound of Now's own output is unchanged, byte for byte.
 
 ## Parts
 
@@ -155,6 +172,7 @@ Two small hooks were added to `now/core` for this: separate levels for each inst
 | `web/src/figure.js` `rider.js` | The rider's body, movement and gear |
 | `web/src/names.js` | What each mountain is called |
 | `web/src/life.js` `talk.js` | People, things to do, snowballs, the lift; what everyone says |
+| `web/src/animals.js` | Hare, fox and deer |
 | `web/src/effects.js` | Tracks, spray, falling weather, notes |
 | `web/src/game.js` `input.js` `sound.js` `store.js` `here.js` | Modes, camera and display, controls, audio thread, bests and ghosts, place and readings |
 | `web/public/worklet.js` | Audio thread |

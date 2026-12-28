@@ -6,9 +6,9 @@ const arm = s => [[[s * .185, 1.405, .01], [s * .39, 1.215, .01], .075], [[s * .
 export const BONES = [[[0, .90, 0], [0, 1.14, 0], .15], [[0, 1.14, 0], [0, 1.47, .01], .16], [[0, 1.50, .01], [0, 1.80, .01], .13], ...arm(-1), ...arm(1), ...leg(-1), ...leg(1)];
 const KIN = [[1, 9, 12], [0, 2, 3, 6], [1], [1, 4], [3, 5], [4], [1, 7], [6, 8], [7], [0, 10], [9, 11], [10], [0, 13], [12, 14], [13]];
 /** Distance to a line that swells from one end to the other */
-function cone(x, y, z, a, b, r0, r1) { const bx = b[0] - a[0], by = b[1] - a[1], bz = b[2] - a[2], px = x - a[0], py = y - a[1], pz = z - a[2], t = clamp((px * bx + py * by + pz * bz) / (bx * bx + by * by + bz * bz)); return hypot(px - bx * t, py - by * t, pz - bz * t) - r0 - (r1 - r0) * t; }
-const egg = (x, y, z, cx, cy, cz, a, b, c) => { const X = (x - cx) / a, Y = (y - cy) / b, Z = (z - cz) / c, k = hypot(X, Y, Z); return (k - 1) * min(a, b, c); };
-const join = (a, b, k) => { const h = max(k - abs(a - b), 0) / k; return min(a, b) - h * h * k * .25; };
+export function cone(x, y, z, a, b, r0, r1) { const bx = b[0] - a[0], by = b[1] - a[1], bz = b[2] - a[2], px = x - a[0], py = y - a[1], pz = z - a[2], t = clamp((px * bx + py * by + pz * bz) / (bx * bx + by * by + bz * bz)); return hypot(px - bx * t, py - by * t, pz - bz * t) - r0 - (r1 - r0) * t; }
+export const egg = (x, y, z, cx, cy, cz, a, b, c) => { const X = (x - cx) / a, Y = (y - cy) / b, Z = (z - cz) / c, k = hypot(X, Y, Z); return (k - 1) * min(a, b, c); };
+export const join = (a, b, k) => { const h = max(k - abs(a - b), 0) / k; return min(a, b) - h * h * k * .25; };
 let folk = false;
 function body(X, y, z) {
   const x = abs(X), W = z * 1.22; // the trunk is wider than it is deep
@@ -23,7 +23,7 @@ function body(X, y, z) {
   return join(t, h, .02);
 }
 /** Surface nets: walk a grid, put one point in each cell the surface passes through, and join neighbours */
-function nets(f, lo, hi, h) {
+export function nets(f, lo, hi, h) {
   const n = lo.map((a, i) => Math.ceil((hi[i] - a) / h) + 1), [X, Y, Z] = n, S = [1, X, X * Y], v = new Float32Array(X * Y * Z).fill(1), id = new Int32Array(X * Y * Z).fill(-1), P = [], I = [], B = 4;
   for (let z = 0; z < Z; z += B) for (let y = 0; y < Y; y += B) for (let x = 0; x < X; x += B) { const d = f(lo[0] + (x + 1.5) * h, lo[1] + (y + 1.5) * h, lo[2] + (z + 1.5) * h), far = abs(d) > h * 5.5; for (let c = z; c < min(z + B, Z); c++) for (let b = y; b < min(y + B, Y); b++) for (let a = x; a < min(x + B, X); a++) v[a + b * X + c * S[2]] = far ? d : f(lo[0] + a * h, lo[1] + b * h, lo[2] + c * h); }
   const C = [...Array(8)].map((_, i) => (i & 1) + (i >> 1 & 1) * X + (i >> 2) * S[2]), E = []; for (let i = 0; i < 8; i++) for (const b of [1, 2, 4]) if (!(i & b)) E.push([i, i | b]);

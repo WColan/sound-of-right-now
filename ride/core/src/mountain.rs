@@ -42,7 +42,9 @@ pub struct Gap { pub d: f32, pub half: f32, pub deep: f32, pub skew: f32, pub x:
 pub struct Thing { pub kind: Kit, pub x: f32, pub y: f32, pub z: f32, pub dx: f32, pub dz: f32, pub w: f32, pub l: f32, pub h: f32, pub tilt: f32, pub v: f32, pub top: bool }
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 #[repr(u8)]
-pub enum Kit { House, Cabin, Logs, Person, Sitter, Fire, Table, Lamp, Flag, Dummy, Machine, Tent, Crate, Fence, Arch, Boat, Tower, Stall, Rack, Lights, Block, Hut, Scope }
+pub enum Kit { House, Cabin, Logs, Person, Sitter, Fire, Table, Lamp, Flag, Dummy, Machine, Tent, Crate, Fence, Arch, Boat, Tower, Stall, Rack, Lights, Block, Hut, Scope,
+    /// Someone sitting still, a flat stone to sit on (`h` 1 among others, 0 alone), and stones piled beside it
+    Calm, Seat, Cairn }
 impl Kit { pub fn solid(self) -> bool { use Kit::*; matches!(self, House | Cabin | Logs | Machine | Tent | Crate | Boat | Tower | Stall | Block | Hut) } }
 
 /// One way down, or part of one, every two metres: middle, half width, height, and how high its sides stand

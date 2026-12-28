@@ -139,7 +139,7 @@ pub unsafe extern "C" fn ride_trees(g: *mut Game, x: f32, z: f32, r: f32) -> i32
 
 /// The riding half of the sound, for the audio thread
 #[no_mangle] pub extern "C" fn drive_new(sr: f32) -> *mut Drive { Box::into_raw(Box::new(Drive::new(sr))) }
-/// Eleven numbers, in the order of `Ride`
+/// Twelve numbers, in the order of `Ride`
 #[no_mangle] pub unsafe extern "C" fn drive_want(d: *mut Drive) -> *mut f32 { &mut (*d).want as *mut Ride as *mut f32 }
 #[no_mangle] pub unsafe extern "C" fn drive_event(d: *mut Drive, n: *mut now::Now, kind: i32, a: f32, b: f32, c: f32) { if let Some(e) = &(*n).e { (*d).event(e, kind, a, b, c); } }
 /// In place of `now_render`
@@ -155,6 +155,14 @@ mod tests {
     fn lights_come_to_you_but_not_from_across_the_slope() {
         let v = v3(0.0, 0.0, -22.0); assert!(caught(v3(1.0, 0.5, -1.0), v) && caught(v3(4.0, 0.5, -0.5), v)); assert!(!caught(v3(4.0, 0.5, -8.0), v), "still ahead"); assert!(!caught(v3(5.0, 0.0, 0.0), v), "too far"); assert!(!caught(v3(2.5, 4.0, 0.0), v), "jumped over"); assert!(!caught(v3(2.5, 0.0, 0.0), V3::default()), "standing still");
     }
+    /// From the trail to every place to sit, on foot, walking straight at it
+    #[test]
+    fn places_to_sit_can_be_walked_to() { unsafe {
+        let w = world(); let (mut all, mut got) = (0, 0); for face in 0..12 { let g = ride_new(w.as_ptr(), 1798380000.0, 20814, face); ride_restart(g, 0, 0, 0); ride_go(g); let seats: Vec<(f32, f32)> = (*g).c.m.things.iter().filter(|t| t.kind == Kit::Seat).map(|t| (t.x, t.z)).collect();
+            for (x, z) in seats { let m = &(*g).c.m; let (lane, _) = m.nearest(x, -z); let l = m.lane_at(lane, -z); let s = (x - l[0]).signum(); let from = l[0] + s * (l[1] - 1.0); ride_sit(g, from, m.height(from, z), z, 0.0); ride_stand(g, from, z); all += 1; let mut near = 1e9f32; for _ in 0..60 * 60 { let p = (*g).r.p; let (dx, dz) = (x - p.x, z - p.z); near = near.min(dx.hypot(dz)); if near < 1.2 { break; } ride_input(g, 0.0, -1.0, 0.0, 0.0, 0.0, 0, 9.0, dx.atan2(-dz)); ride_step(g, 1.0 / 60.0); ride_events(g); } if near < 1.2 { got += 1; } else { println!("location {face}: {near:.1} m short, {:.0} m out", m.nearest(x, -z).1); } }
+            ride_free(g); }
+        println!("reached {got} of {all}"); assert!(got as f32 > 0.93 * all as f32);
+    } }
     #[test]
     fn a_whole_race_runs() { unsafe {
         let w = world(); for face in 0..12 { let g = ride_new(w.as_ptr(), 1798380000.0, 20814, face); ride_restart(g, 0, 5, 0); ride_go(g); let mut places = vec![]; let mut notes = 0;

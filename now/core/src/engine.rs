@@ -29,7 +29,7 @@ pub struct Engine {
     pub bus: Box<[[f32; BLOCK]; CH]>,
     verb_in: Box<[[f32; BLOCK]; 4]>,
     rev: Reverb, early: Early, echo: Echo, echo_enc: [[f32; CH]; 2],
-    air: Atmos, master: Master,
+    pub air: Atmos, master: Master,
     rng: Rng,
     dec: [[f32; CH]; 2],
     fade: f32, pub fade_to: f32,

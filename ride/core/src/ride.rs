@@ -218,7 +218,7 @@ impl Rider {
         let (_, n) = m.floor(self.p); let grade = -(n.x * dir.x + n.z * dir.z) / n.y; let top = if i.boost > 0.5 { 7.0 } else { 3.6 } * if grade > 1.25 { 0.0 } else if grade > 0.0 { 1.0 / (1.0 + 1.1 * grade) } else { 1.0 }; let v = dir * (top * push);
         let k = 1.0 - (-dt / if self.air { 0.6 } else { 0.11f32 }).exp(); let vy = self.v.y; self.v.y = 0.0; self.v = self.v.lerp(v, k); let was = self.p; let mut p = self.p + self.v * dt;
         for (gap, to) in [m.obstacle(p).map(|o| (o.0, o.1)), m.wall(p)].into_iter().flatten() { if gap < 0.32 { p = p - to * (0.32 - gap).min(0.12); } }
-        for (_, t) in m.things_near(p.z) { if matches!(t.kind, Kit::Person | Kit::Sitter | Kit::Fire | Kit::Table | Kit::Dummy | Kit::Scope | Kit::Rack) { let r = match t.kind { Kit::Fire => 1.0, Kit::Table => 0.95, _ => 0.62 }; let q = v3(p.x - t.x, 0.0, p.z - t.z); let l = q.len(); if l < r && l > 0.01 { p += q * ((r - l) / l); } } }
+        for (_, t) in m.things_near(p.z) { if matches!(t.kind, Kit::Person | Kit::Sitter | Kit::Fire | Kit::Table | Kit::Dummy | Kit::Scope | Kit::Rack | Kit::Calm | Kit::Cairn) { let r = match t.kind { Kit::Fire => 1.0, Kit::Table => 0.95, _ => 0.62 }; let q = v3(p.x - t.x, 0.0, p.z - t.z); let l = q.len(); if l < r && l > 0.01 { p += q * ((r - l) / l); } } }
         let d = -p.z; let bad = |p: V3| m.nearest(p.x, -p.z).1 > 150.0 || m.wet(p.x, p.z) > 0.6 && m.snow(p.x, p.z) < 0.5 || m.gaping(p.x, -p.z); if bad(p) && !bad(was) || d < -48.0 || d > m.len + 76.0 { p = v3(was.x, p.y, was.z); self.v = V3::default(); }
         let h = m.floor_height(p); if p.y > h + 0.45 || self.air { let vy = (if self.air { vy } else { 0.0 }) - GA * dt; p.y += vy * dt; self.v.y = vy; self.air = p.y > h; if !self.air { self.landed = (-vy / 11.0).clamp(0.0, 1.0); p.y = h; self.v.y = 0.0; } } else { p.y = h; self.v.y = 0.0; }
         self.air_time = if self.air { self.air_time + dt } else { 0.0 }; let go = v3(p.x - was.x, 0.0, p.z - was.z).len(); self.gait += go; self.p = p; let sp = v3(self.v.x, 0.0, self.v.z).len(); if sp > 0.3 { let to = self.v.x.atan2(-self.v.z); self.yaw += wrap(to - self.yaw, TAU) * (1.0 - (-dt / 0.10f32).exp()); } self.fwd = self.heading(); self.up = self.up.lerp(UP, 0.10).unit();
@@ -254,7 +254,11 @@ let k = self.crouch; let w = self.wind; let ski = self.kit == 1; if released { s
         }
     }
     fn bump_into(&mut self, m: &Mountain, ev: &mut Vec<Event>) {
-        if self.safe > 0.0 || self.rail >= 0 { return; }
+        if self.rail >= 0 { return; }
+        // People with their eyes shut can't step aside, so the way goes round them
+        for (_, t) in m.things_near(self.p.z) { if !matches!(t.kind, Kit::Calm | Kit::Seat | Kit::Cairn) || (self.p.y - t.y).abs() > 1.3 { continue; } let q = v3(self.p.x - t.x, 0.0, self.p.z - t.z); let l = q.len(); if l > 1.15 || l < 0.01 { continue; }
+            let n = q * (1.0 / l); self.p += n * (1.15 - l).min(0.3); let into = self.v.x * n.x + self.v.z * n.z; if into >= 0.0 { continue; } let was = self.v.x.atan2(-self.v.z); let side = v3(-n.z, 0.0, n.x); let along = self.v.x * side.x + self.v.z * side.z; self.v = self.v - n * into + side * (-into * 0.8 * if along < 0.0 { -1.0 } else { 1.0 }); self.yaw += wrap(self.v.x.atan2(-self.v.z) - was, TAU); }
+        if self.safe > 0.0 { return; }
         for (k, t) in m.things_near(self.p.z) { if t.kind == Kit::Dummy && !self.smashed.contains(&(k as u16)) && (t.x - self.p.x).powi(2) + (t.z - self.p.z).powi(2) < 1.1 && (self.p.y - t.y).abs() < 1.8 { self.smashed.push(k as u16); self.meter = (self.meter + 0.05).min(1.0); self.score += 100.0; ev.push((Kind::Smash, [k as f32, 100.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0])); } }
         if let Some((gap, to)) = m.wall(self.p) { let into = self.v.dot(to); if gap < 0.35 && into > 0.0 { self.p = self.p - to * (0.35 - gap).min(0.6); if into > 6.5 { self.v = self.v - to * (into * 1.25); return self.fall_over(0.0, ev); } self.v = self.v - to * into; } }
         let Some((gap, to, t)) = m.obstacle(self.p) else { return }; let base = m.height(t.x, t.z); let tall = if t.kind >= 2 { t.h * 0.8 } else { t.h * 0.55 }; if self.p.y > base + tall { return; }
@@ -346,6 +350,12 @@ mod tests {
     }
     #[test]
     fn a_lean_rolls_in_and_out() { let (mut worst, mut last) = (0f32, None); let (_, _) = ride(0.0, 3.0, |r| { if let Some(l) = last { worst = worst.max((r.lean - l as f32).abs() / DT); } last = Some(r.lean); Input { steer: if r.t % 1.0 < 0.5 { 1.0 } else { -1.0 }, ..Default::default() } }); println!("fastest lean {worst:.1} a second"); assert!(worst < 12.0); }
+    #[test]
+    fn riding_at_people_sitting_goes_round_them() {
+        let (mut runs, mut falls, mut least) = (0, 0, 9.0f32); for face in [Face::Summit, Face::Forest, Face::Lake, Face::Park] { let c = crate::course::Course::new(&facts(40.8, -74.2), face, 20814, &crate::course::tests::tune()); let m = &c.m;
+            for t in m.things.iter().filter(|t| t.kind == Kit::Calm) { let mut r = Rider::start(m, 0.0, 0); r.p = v3(t.x, 0.0, t.z + 9.0); r.p.y = m.floor_height(r.p); r.v = v3(0.0, 0.0, -12.0); r.yaw = 0.0; r.t = 5.0; let mut ev = vec![]; let mut near = 9.0f32; for _ in 0..200 { r.step(m, Input::default(), &mut ev); if (r.p.y - t.y).abs() < 1.2 { near = near.min((r.p.x - t.x).hypot(r.p.z - t.z)); } assert!(r.p.x.is_finite() && r.v.len() < 60.0); } runs += 1; falls += r.falls; least = least.min(near); } }
+        println!("{runs} rides at someone, {falls} falls, nearest {least:.2} m"); assert!(runs > 8 && least > 0.75 && falls * 6 <= runs, "{runs} {falls} {least}");
+    }
     #[test]
     fn hitting_a_tree_hurts() { let m = Mountain::at(&facts(40.8, -74.2), Face::Forest); let mut hit = 0; for k in 0..20 { let mut r = Rider::start(&m, 0.0, 0); let mut ev = vec![]; while r.t < 40.0 { let mut i = follow(&m, &r, &Style::plain()); if r.t > 14.0 { i.steer = if (r.t * 0.4 + k as f32) % 2.0 < 1.0 { 0.35 } else { -0.35 }; } r.step(&m, i, &mut ev); } hit += r.falls; } println!("{hit} falls in 20 careless runs"); assert!(hit > 5); }
     #[test]

@@ -48,7 +48,7 @@ fn build(m: &mut Mountain, r: &mut Rng, human: f32) {
             d = at + r.range(gap.0, gap.1);
         }
     }
-    dress(m, r, human);
+    dress(m, r, human); quiet(m);
 }
 fn l_width(m: &Mountain, lane: usize, d: f32) -> f32 { m.lane_at(lane, d)[1] }
 
@@ -83,6 +83,31 @@ impl Hand<'_> {
         self.put(lane, d, fire, Kit::Fire, 0.8, 0.8, 0.6, 0.0); for k in 0..8 { let a = k as f32 * 0.785 + 0.2; if self.r.f() < 0.22 { continue; } let kind = if k % 4 == 3 { Kit::Person } else { Kit::Sitter }; self.put(lane, d + a.sin() * 2.5, fire + a.cos() * 2.5, kind, 0.3, 0.3, 1.75, a - std::f32::consts::FRAC_PI_2); }
         for k in 0..5 { let dd = d - 20.0 + 9.0 * k as f32; self.put(lane, dd, s * (w * 0.72), Kit::Table, 0.9, 0.8, 0.8, 0.3 * k as f32); if k % 2 == 0 { self.put(lane, dd + 0.2, s * (w * 0.72) + 0.95, Kit::Sitter, 0.3, 0.3, 1.75, std::f32::consts::FRAC_PI_2); self.put(lane, dd - 0.2, s * (w * 0.72) - 0.95, Kit::Sitter, 0.3, 0.3, 1.75, -std::f32::consts::FRAC_PI_2); } }
         self.put(lane, d - 9.0, -s * (w - 2.5), Kit::Scope, 0.4, 0.4, 1.5, -inward); for k in [-1.0, 0.0, 1.0] { self.put(lane, d + 21.0 * k, 0.0, Kit::Lights, w * 0.9, 0.2, 5.4, 0.0); } self.put(lane, d + 13.0, s * (w - 2.0), Kit::Rack, 1.6, 0.3, 1.5, inward); self.put(lane, d - 14.0, s * (w - 1.0), Kit::Rack, 1.6, 0.3, 1.5, inward); self.crowd(lane, d + 17.0, s * (w - 4.0), 5); self.crowd(lane, d - 24.0, s * (w - 1.0), 4); self.crowd(lane, d + 8.0, -s * (w - 1.0), 3);
+    }
+}
+
+/// Places to sit and be still, off the trails. They are where the land has a level spot with a wide view, so they stay put from day to day.
+fn quiet(m: &mut Mountain) {
+    let mut r = Rng::new(hash(&[m.seed as i64, m.face as i64, 7011])); let len = m.len; let mut had: Vec<(f32, f32)> = vec![];
+    // Between which distances down, how far from the nearest trail, and how many are there already
+    for (a, b, near, far, n) in [(-25.0, 90.0, 11.0, 40.0, 5), (0.34 * len, 0.52 * len, 7.0, 30.0, 4), (0.10 * len, 0.30 * len, 24.0, 80.0, 0), (0.52 * len, 0.70 * len, 24.0, 80.0, 0), (0.70 * len, 0.93 * len, 24.0, 80.0, 0)] {
+        let mut best: Option<(f32, V3, V3)> = None;
+        for k in 0..140 {
+            let (d, s, q) = (r.range(a, b), if r.f() < 0.5 { 1.0 } else { -1.0 }, r.f()); let ease = if k < 80 { 1.0 } else { 0.45 }; // closer in, if nowhere further out will do
+            let edge = (0..m.lanes.len()).filter(|&i| i == 0 || m.lanes[i].has(d)).map(|i| { let l = m.lane_at(i, d); s * l[0] + l[1] }).fold(-1e9, f32::max); let out = (near + (far - near) * q) * ease; let x = s * (edge + out); let h = |x: f32, d: f32| m.height(x, -d); let y = h(x, d);
+            let room = if n > 0 { 3.0 } else { 1.6 }; let grade = v3(h(x + room, d) - h(x - room, d), 0.0, h(x, d - room) - h(x, d + room)).len() / (2.0 * room); if grade > if n > 0 { 0.34 } else { 0.48 } || m.wet(x, -d) > 0.0 || m.gaping(x, d) { continue; }
+            if had.iter().any(|p| (p.0 - x).hypot(p.1 - d) < 90.0) || m.things.iter().any(|t| (t.x - x).hypot(t.z + d) < t.w.max(t.l) + 7.0) { continue; }
+            // On foot from the trail
+            let steps = (out / 1.5) as usize + 4; let walk = |i: usize| x - s * 1.5 * i as f32; if (0..steps).any(|i| (h(walk(i), d) - h(walk(i + 1), d)) / 1.5 > 0.85 || m.gaping(walk(i), d) || m.wet(walk(i), -d) > 0.3) { continue; }
+            // Facing wherever there is least in the way
+            for t in -4..=4 { let go = v3(0.0, 0.0, -1.0).turn(UP, t as f32 * 0.3); let rise = [9.0f32, 14.0, 22.0, 35.0, 55.0, 90.0, 140.0, 220.0, 340.0].iter().map(|f| (h(x + go.x * f, d - go.z * f) - y - 0.9) / f).fold(-1.0, f32::max); let score = -rise - 0.7 * grade - 0.02 * (t as f32).abs(); if best.map_or(true, |b| score > b.0) { best = Some((score, v3(x, y, -d), go)); } }
+        }
+        let Some((_, p, go)) = best else { continue }; had.push((p.x, -p.z)); let side = v3(-go.z, 0.0, go.x);
+        let mut put = |kind, at: V3, f: V3, w: f32, h: f32| { let y = m.height(at.x, at.z); let v = r.f(); m.add_thing(Thing { kind, x: at.x, y, z: at.z, dx: f.x, dz: f.z, w, l: w, h, tilt: 0.0, v, top: false }); };
+        put(Kit::Seat, p, go, 1.6, (n > 0) as u8 as f32);
+        if n == 0 { put(Kit::Cairn, p + side * 1.35 + go * 0.5, go, 0.3, 0.6); }
+        // The others in a shallow curve to either side, so the place left is the one in the middle
+        for k in 0..n { let u = (k / 2 + 1) as f32 * if k % 2 == 0 { 1.0 } else { -1.0 }; let a = u * 0.42; put(Kit::Calm, p + side * (3.9 * a.sin()) + go * (3.9 * (1.0 - a.cos())), go.turn(UP, 0.20 * u), 0.3, 1.0); }
     }
 }
 
@@ -159,7 +184,7 @@ impl Course {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*; use crate::mountain::tests::facts;
     pub fn tune() -> Vec<Tone> { (0..9).map(|k| Tone { at: k as f32 * 1.0 + (k / 3) as f32, len: 1.0, step: [0, 2, 4][k % 3] }).collect() }
     #[test]
@@ -175,6 +200,15 @@ mod tests {
             println!("{face:?}: {redo} rebuilt, most tries {worst}; {time:.0?} s; top {top:.0} m/s; points {pts:.0?}; in the air {airs:.2}; {} jumps {} rails {} things; down {drop:.0} m", jumps / many as usize, rails / many as usize, things / many as usize);
         }
         assert_eq!(bad, 0);
+    }
+    /// Every location has somewhere to sit, most have several, and they are in the same place tomorrow
+    #[test]
+    fn there_is_somewhere_to_be_still() {
+        let (mut none, mut kept, mut all) = (0, 0, 0);
+        for face in FACES { let (mut groups, mut lone, mut out) = (0, 0, 0.0f32); for k in 0..12 { let f = facts(-70.0 + (k as f64 * 29.3) % 140.0, (k as f64 * 77.7) % 360.0 - 180.0); let mut seats = |day| { let c = Course::new(&f, face, day, &tune()); let v: Vec<Thing> = c.m.things.iter().filter(|t| t.kind == Kit::Seat).cloned().collect(); for t in &v { out += c.m.nearest(t.x, -t.z).1; assert!(c.m.nearest(t.x, -t.z).1 > 2.0 && c.m.nearest(t.x, -t.z).1 < 140.0); } v };
+                let (a, b) = (seats(20000), seats(20001)); groups += a.iter().filter(|t| t.h > 0.5).count(); lone += a.iter().filter(|t| t.h < 0.5).count(); none += a.is_empty() as u32; all += a.len(); kept += a.iter().filter(|t| b.iter().any(|u| (u.x - t.x).hypot(u.z - t.z) < 0.5)).count(); }
+            println!("{face:?}: groups {:.1}, alone {:.1}, {:.0} m out", groups as f32 / 12.0, lone as f32 / 12.0, out / (2 * (groups + lone)).max(1) as f32); }
+        println!("nowhere: {none} of 144; same tomorrow: {kept} of {all}"); assert!(none == 0);
     }
     #[test]
     fn a_day_changes_the_course_but_not_the_mountain() {

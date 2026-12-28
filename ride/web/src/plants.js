@@ -89,6 +89,6 @@ export class Trees extends Group {
       if (c < 1400 && Math.abs(t[i] - cx) < 175 && Math.abs(t[i + 2] - cz) < 175) this.list.set([t[i], t[i + 2], h, k], c++ * 4);
     }
     for (const o of this.also) if (c < 1400 && Math.abs(o[0] - cx) < 175 && Math.abs(o[1] - cz) < 175) this.list.set(o, c++ * 4);
-    this.sets.flat().forEach((x, i) => { x.count = n[i]; x.visible = n[i] > 0; x.instanceMatrix.needsUpdate = x.geometry.attributes.aW.needsUpdate = true; }); this.shade.draw(gl, this.list, c, cx, cz, this.slope || .35);
+    this.sets.flat().forEach((x, i) => { x.count = n[i]; x.visible = n[i] > 0; x.instanceMatrix.needsUpdate = x.geometry.attributes.aW.needsUpdate = true; }); this.count = c; this.shade.draw(gl, this.list, c, cx, cz, this.slope || .35);
   }
 }

@@ -15,7 +15,8 @@ pub struct Ride { /// 0 still, 1 very fast
     pub speed: f32, /// How much of the band to bring in, 0..1
     pub flow: f32, pub air: f32, pub slip: f32, pub rail: f32, pub boost: f32, pub down: f32, /// 0 snow, 1 bare ground
     pub ground: f32, pub lean: f32, pub on: f32, /// 1 while there is to be music, 0 for only the snow and the weather
-    pub music: f32 }
+    pub music: f32, /// 1 while sitting in meditation: the band all but stops, and the air comes forward
+    pub still: f32 }
 
 struct Soon { wait: usize, ev: Ev }
 pub struct Drive {
@@ -24,6 +25,8 @@ pub struct Drive {
     nz: [Noise; 3], wind: [Svf; 2], edge: [Svf; 2], ring: Svf, thump: (f32, f32), hiss: OnePole, enc: [[f32; CH]; 4], tone: f32,
     /// A short burst of noise: how long ago, how loud, where, how quickly it dies
     tap: (f32, f32, f32, f32), tapped: Svf,
+    /// A struck bowl: how long ago, how loud, how high. And a slow clock for the air.
+    bowl: Vec<(f32, f32, f32)>, slow: f32,
 }
 
 fn ev(role: Role, inst: Inst, midi: f32, vel: f32, dur: f32, az: f32, el: f32, gain: f32, verb: f32) -> Ev { Ev { t: 0.0, role, inst, midi, vel, dur, atk: 0.02, rel: 0.25, bright: 0.6, glide: 0.0, az, el, size: 0.15, gain, verb, echo: 0.0, players: 1 } }
@@ -31,14 +34,14 @@ fn ev(role: Role, inst: Inst, midi: f32, vel: f32, dur: f32, az: f32, el: f32, g
 impl Drive {
     pub fn new(sr: f32) -> Drive {
         Drive { sr, want: Ride::default(), is: Ride::default(), band: 0.0, step: i64::MIN, soon: vec![], r: Rng::new(11), hp: [Svf::default(); 2], lp: [Svf::default(); 2], cut: 14.0, close: 19000.0, music: -1.0, nz: [Noise::new(77), Noise::new(1234567), Noise::new(991)],
-            wind: [Svf::default(); 2], edge: [Svf::default(); 2], ring: Svf::default(), thump: (0.0, 0.0), hiss: OnePole::default(), enc: [encode_wide(1.1, 0.1, 0.4), encode_wide(-1.1, 0.1, 0.4), encode_wide(0.0, -0.5, 0.3), encode_wide(0.0, -0.3, 0.6)], tone: 0.0, tap: (0.0, 0.0, 900.0, 30.0), tapped: Svf::default() }
+            wind: [Svf::default(); 2], edge: [Svf::default(); 2], ring: Svf::default(), thump: (0.0, 0.0), hiss: OnePole::default(), enc: [encode_wide(1.1, 0.1, 0.4), encode_wide(-1.1, 0.1, 0.4), encode_wide(0.0, -0.5, 0.3), encode_wide(0.0, -0.3, 0.6)], tone: 0.0, tap: (0.0, 0.0, 900.0, 30.0), tapped: Svf::default(), bowl: vec![], slow: 0.0 }
     }
     fn later(&mut self, secs: f32, ev: Ev) { if self.soon.len() < 96 { self.soon.push(Soon { wait: (secs.max(0.0) * self.sr) as usize, ev }); } }
     /// Seconds from now to the next sixteenth, or none if one has only just gone by
     fn snap(&self, e: &Engine) -> f32 { let c = &e.comp.ch; let st = c.beat / c.sub as f64; let into = e.now - c.idx as f64 * CHAPTER; let f = (into / st).fract(); if f < 0.3 { 0.0 } else { ((1.0 - f) * st) as f32 } }
 
     /// Something happened. 0 note (which, streak, side) 1 jump 2 landing (how hard, clean, on the beat) 3 trick (points, chain, on the beat) 4 crash 5 rail 6 near miss 7 finish 8 count 9 whole phrase 10 boost
-    /// 11 hands meeting 12 tower bell 13 horn 14 knocking 15 snow falling or bursting (how much) 16 a footstep (how hard, how snowy) 17 something warm to drink 18 someone speaking (whose voice, how many words, side)
+    /// 11 hands meeting 12 tower bell 13 horn 14 knocking 15 snow falling or bursting (how much) 16 a footstep (how hard, how snowy) 17 something warm to drink 18 someone speaking (whose voice, how many words, side) 19 a bowl struck (how many times)
     pub fn event(&mut self, e: &Engine, kind: i32, a: f32, b: f32, c: f32) {
         let ch = &e.comp.ch; let (now, _, _) = e.harmony(); let beat = ch.beat as f32; let voice = ch.parts[Role::Lead as usize].as_ref().map_or(Inst::Glass, |p| p.inst);
         let bell = match voice { Inst::Felt | Inst::Steel | Inst::Harp => Inst::Vibes, Inst::Vibes | Inst::Glass | Inst::Bowl => Inst::Harp, _ => Inst::Kalimba };
@@ -76,6 +79,8 @@ impl Drive {
             17 => { for (k, m) in now.ladder(64, 92).iter().take(4).enumerate() { let mut n = ev(Role::Lead, Inst::Kalimba, *m as f32, 0.6, 1.2, 0.3 - 0.2 * k as f32, 0.2, 0.5, 0.4); n.echo = 0.2; self.later(k as f32 * beat / 8.0, n); } }
             // Nobody speaks aloud: a few low notes from the chord, in time with the words
             18 => { let low = 50 + (a * 22.0) as i32; let l = now.ladder(low, low + 15); if l.is_empty() { return; } let inst = [Inst::Marimba, Inst::Reed, Inst::Kalimba, Inst::Upright, Inst::Tine][(a * 4.99) as usize % 5]; let mut at = self.r.f() * l.len() as f32; let mut w = 0.0; for _ in 0..(b as usize).clamp(2, 9) { at = (at + (self.r.f() - 0.5) * 3.4).clamp(0.0, l.len() as f32 - 1.0); let mut n = ev(Role::Answer, inst, l[at as usize] as f32, 0.40 + 0.2 * self.r.f(), 0.10, c, 0.1, 0.30, 0.22); n.rel = 0.05; self.later(w, n); w += 0.085 + 0.05 * self.r.f(); } }
+            // Its own voice, since everything else is held down while you sit
+            19 => { let f = hz(now.root_in(50) as f32); for k in 0..(a as usize).clamp(1, 3) { self.bowl.push((-4.5 * k as f32, 1.0 - 0.15 * k as f32, f)); } }
             _ => {}
         }
     }
@@ -105,14 +110,15 @@ impl Drive {
     /// Render the next block of everything.
     pub fn render(&mut self, e: &mut Engine, l: &mut [f32; BLOCK], r: &mut [f32; BLOCK]) {
         let dt = BLOCK as f32 / self.sr; let w = self.want; let q = &mut self.is;
-        for (a, b, up, down) in [(&mut q.speed, w.speed, 0.4, 0.4), (&mut q.flow, w.flow, 1.0, 2.5), (&mut q.air, w.air, 0.10, 0.05), (&mut q.slip, w.slip, 0.03, 0.06), (&mut q.rail, w.rail, 0.02, 0.05), (&mut q.boost, w.boost, 0.15, 0.4), (&mut q.down, w.down, 0.03, 0.8), (&mut q.ground, w.ground, 0.3, 0.3), (&mut q.on, w.on, 0.5, 0.5)] { *a = ease(*a, b, if b > *a { up } else { down }, dt); }
+        for (a, b, up, down) in [(&mut q.speed, w.speed, 0.4, 0.4), (&mut q.flow, w.flow, 1.0, 2.5), (&mut q.air, w.air, 0.10, 0.05), (&mut q.slip, w.slip, 0.03, 0.06), (&mut q.rail, w.rail, 0.02, 0.05), (&mut q.boost, w.boost, 0.15, 0.4), (&mut q.down, w.down, 0.03, 0.8), (&mut q.ground, w.ground, 0.3, 0.3), (&mut q.on, w.on, 0.5, 0.5), (&mut q.still, w.still, 3.5, 1.6)] { *a = ease(*a, b, if b > *a { up } else { down }, dt); }
         let is = self.is; let c = &e.comp.ch; let st = c.beat / c.sub as f64; let into = e.now - c.idx as f64 * CHAPTER; let id = c.idx * 1_000_000 + (into / st) as i64;
         if id != self.step {
             self.step = id; let k = (into / st) as i64;             if k % (c.sub * c.beats) as i64 == 0 || self.band < 0.05 || is.flow < self.band - 0.25 { self.band = is.flow; } else if k % c.sub as i64 == 0 { self.band += (is.flow - self.band).clamp(-0.12, 0.10); }
             if is.on > 0.5 && self.want.down < 0.5 { self.sixteenth(e, k, 0.0); }
         }
         // The place's own band makes room, and its tune steps forward when you are flying
-        let b = self.band * is.on; if self.music < 0.0 { self.music = 0.0; e.level.fill(0.0); } self.music = (self.music + if w.music > 0.5 { dt / 7.0 } else { -dt / 2.5 }).clamp(0.0, 1.0); let mu = self.music * self.music * (3.0 - 2.0 * self.music);
+        let b = self.band * is.on; if self.music < 0.0 { self.music = 0.0; e.level.fill(0.0); } self.music = (self.music + if w.music > 0.5 { dt / 7.0 } else { -dt / 2.5 }).clamp(0.0, 1.0); let mu = self.music * self.music * (3.0 - 2.0 * self.music) * (1.0 - 0.955 * is.still);
+        e.air.level = 1.7 * (1.0 + 1.1 * is.still);
         let lv = &mut e.level; let to = |x: &mut f32, y: f32| *x = ease(*x, y * mu, 0.4, dt); for k in [Role::Counter, Role::Answer, Role::Sky, Role::Rain] { to(&mut lv[k as usize], 1.0); }
         to(&mut lv[Role::Beat as usize], 1.0); to(&mut lv[Role::Bass as usize], 1.0); to(&mut lv[Role::Bed as usize], 1.0 - 0.22 * b); to(&mut lv[Role::Ground as usize], 1.0 - 0.45 * b); to(&mut lv[Role::Lead as usize], 1.0 + 0.35 * b + 0.25 * is.boost); to(&mut lv[Role::Pulse as usize], 1.0 + 0.25 * b);
         let mut k = 0; while k < self.soon.len() { if self.soon[k].wait < BLOCK { let s = self.soon.swap_remove(k); e.play(s.ev, s.wait); } else { self.soon[k].wait -= BLOCK; k += 1; } }
@@ -128,9 +134,10 @@ impl Drive {
 
     /// Wind past the ears, the edge in the ground, and the weight of a landing
     fn foley(&mut self, e: &mut Engine, s: &Ride) {
-        let sr = self.sr; let v = s.speed * s.on; let bare = 1.0 - self.music; let wind = (0.085 * v * v + 0.030 * bare * v) * (1.0 + 0.5 * s.air); let grit = s.ground; let chord = e.harmony().0;
+        let sr = self.sr; let v = s.speed * s.on; let bare = 1.0 - self.music; self.slow = (self.slow + BLOCK as f32 / sr) % 3600.0; let t = self.slow; let swell = (0.5 + 0.5 * (t * 0.43).sin()) * (0.55 + 0.45 * (t * 0.171 + 1.0).sin()); let breath = s.still * (0.010 + 0.034 * swell);
+        let wind = (0.085 * v * v + 0.030 * bare * v) * (1.0 + 0.5 * s.air) + breath; let grit = s.ground; let chord = e.harmony().0;
         let aim = hz(chord.root_in(if grit > 0.5 { 72 } else { 84 }) as f32 + 7.0); self.tone = if self.tone < 1.0 { aim } else { ease(self.tone, aim, 0.2, BLOCK as f32 / sr) };
-        for (i, w) in self.wind.iter_mut().enumerate() { w.set(260.0 + 1150.0 * v + 90.0 * i as f32 + 160.0 * s.air, 0.75, sr); }
+        for (i, w) in self.wind.iter_mut().enumerate() { w.set(260.0 + 1150.0 * v + 90.0 * i as f32 + 160.0 * s.air + s.still * (60.0 + 260.0 * swell), 0.75, sr); }
         self.edge[0].set((2300.0 + 2100.0 * s.slip) * (1.0 - 0.6 * grit), 0.7, sr); self.edge[1].set(700.0 - 250.0 * grit, 0.6, sr); self.ring.set(self.tone, 7.0, sr); self.hiss.set(3800.0, sr);
         let touch = (1.0 - s.air).max(0.0) * (1.0 - s.rail); let glide = 0.020 * (1.0 + bare) * v * touch; let cut = 0.20 * s.slip * (0.25 + 0.75 * v) * touch; let scrape = 0.10 * s.rail * (0.4 + 0.6 * v); let (mut t, a) = self.thump; let body = 0.10 * s.down; let (mut u, loud, at, dies) = self.tap; self.tapped.set(at, 0.8, sr);
         let near = 1.0 + 3.4 * bare; // closer while there is no music over it
@@ -141,6 +148,9 @@ impl Drive {
             if loud > 0.0 { let env = (-u * dies).exp() * (u * 400.0).min(1.0); x += self.tapped.tick(n0 * (0.55 + 0.45 * n1.abs() * 2.0)).1 * loud * env * 0.6; u += 1.0 / sr; }
             for c in 0..CH { e.bus[c][k] += near * (a0 * self.enc[0][c] + a1 * self.enc[1][c] + x * self.enc[if s.rail > 0.5 { 2 } else { 3 }][c]); }
         }
+        // Pairs of tones a little apart, so it wavers as it fades. The high ones go first.
+        for q in self.bowl.iter_mut() { for k in 0..BLOCK { let t = q.0 + k as f32 / sr; if t < 0.0 { continue; } let on = (t * 260.0).min(1.0); for (c, (m, loud, dies, apart)) in [(1.0f32, 0.50f32, 7.0f32, 0.55f32), (2.74, 0.26, 4.2, 0.9), (5.21, 0.11, 2.1, 1.7), (8.35, 0.05, 0.9, 2.6)].into_iter().enumerate() { let f = q.2 * m; if f > 9000.0 { continue; } let g = 0.21 * q.1 * loud * on * (-t / dies).exp(); let w = std::f32::consts::TAU; let (x, y) = ((w * f * t).sin() * g, (w * (f + apart) * t).sin() * g * 0.8); for i in 0..CH { e.bus[i][k] += x * self.enc[c % 2][i] + y * self.enc[1 - c % 2][i]; } } } q.0 += BLOCK as f32 / sr; }
+        self.bowl.retain(|q| q.0 < 26.0);
         self.thump = if t > 0.6 { (0.0, 0.0) } else { (t, a) }; self.tap = if u > 0.9 { (0.0, 0.0, at, dies) } else { (u, loud, at, dies) };
     }
 }
@@ -153,6 +163,17 @@ mod tests {
         const SR: f32 = 48000.0; let mut e = Engine::new(SR, SCENES[0].world(), 1798380060.0); e.set_output(1); let mut d = Drive::new(SR); let mut v = vec![(0.0f32, 0); secs];
         for b in 0..(secs as f32 * SR) as usize / BLOCK { let t = (b * BLOCK) as f32 / SR; d.want = want(t); let (mut l, mut r) = ([0f32; BLOCK], [0f32; BLOCK]); d.render(&mut e, &mut l, &mut r); let q = &mut v[(t as usize).min(secs - 1)]; for x in l.iter().chain(&r) { assert!(x.is_finite()); q.0 += x * x; q.1 += 1; } }
         v.iter().map(|(s, n)| 10.0 * (s / (*n).max(1) as f32 + 1e-12).log10()).collect()
+    }
+    #[test]
+    fn sitting_still_leaves_the_air_and_then_the_music_comes_back() {
+        let v = levels(110, |t| Ride { on: 1.0, music: 1.0, still: if (20.0..80.0).contains(&t) { 1.0 } else { 0.0 }, ..Default::default() }); let mean = |a: usize, b: usize| v[a..b].iter().sum::<f32>() / (b - a) as f32; println!("before {:.1}, still {:.1}, after {:.1}\n{:.0?}", mean(10, 20), mean(45, 80), mean(100, 110), v);
+        assert!(mean(45, 80) < mean(10, 20) - 8.0 && mean(45, 80) > -55.0); assert!(mean(100, 110) > mean(45, 80) + 7.0);
+    }
+    #[test]
+    fn a_bowl_is_heard_over_stillness_and_fades() {
+        const SR: f32 = 48000.0; let mut e = Engine::new(SR, SCENES[0].world(), 1798380060.0); e.set_output(1); let mut d = Drive::new(SR); d.want = Ride { on: 1.0, music: 1.0, still: 1.0, ..Default::default() }; let mut v = vec![0.0f32; 60]; let mut pk = 0f32;
+        for b in 0..(60.0 * SR) as usize / BLOCK { if b == (30.0 * SR) as usize / BLOCK { d.event(&e, 19, 1.0, 0.0, 0.0); } let (mut l, mut r) = ([0f32; BLOCK], [0f32; BLOCK]); d.render(&mut e, &mut l, &mut r); for x in l.iter().chain(&r) { pk = pk.max(x.abs()); v[((b * BLOCK) as f32 / SR) as usize] += x * x / (2.0 * SR); } }
+        let db: Vec<f32> = v.iter().map(|x| 10.0 * (x + 1e-12).log10()).collect(); println!("{db:.0?} peak {pk:.2}"); assert!(db[30] > db[29] + 8.0 && db[31] > db[50] + 6.0 && pk < 0.95);
     }
     #[test]
     fn music_waits_for_the_ride_and_then_fades_in() {
