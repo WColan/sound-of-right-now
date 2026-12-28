@@ -10,13 +10,16 @@ import { Falling, Notes, Spray, Track } from './effects.js';
 import { Sky, lights } from './sky.js';
 import { Life } from './life.js';
 import { Animals } from './animals.js';
-import { Talk } from './talk.js';
+import { Talk, context } from './talk.js';
 import { mountain } from './names.js';
 import { ELSEWHERE } from '../../../now/web/src/elsewhere.js';
 import { GRABS, Rider } from './rider.js';
 import { GUIDE, Input, WALK } from './input.js';
 import { Here, device, first, remember, search } from './here.js';
-import { Ghost, Tape, best, keep } from './store.js';
+import { Ghost, Tape } from './store.js';
+import { Save } from './save.js';
+import { Watch, corner } from './moments.js';
+import { Album } from './album.js';
 
 const $ = i => document.getElementById(i), body = document.body, params = new URLSearchParams(location.search), clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), ease = (dt, t) => 1 - Math.exp(-dt / t);
 // Opened from a Home Screen rather than in a browser tab
@@ -25,9 +28,9 @@ const canvas = $('view'), gl = new WebGLRenderer({ canvas, antialias: true, powe
 const scene = new Scene(), cam = new PerspectiveCamera(62, 1, .3, 12000), sky = new Sky(), input = new Input($('view'), $('t-boost')), sound = new RideSound();
 const MODES = { free: 'Free ride', trial: 'Time trial', race: 'Race', tricks: 'Tricks' }, KITS = ['Snowboard', 'Skis'];
 let G, life, skyNow = null, aurora = 0, fake = null, press = false, menuOpen = false, dirty = false, ground, trees, built, scenery, animals, lanes = [], notes, track, spray, falling, me, ghost, rivals = [], S = null, state = null, mode = 'free', face = 0, kit = 0, day = 0, info = null, infos = [], phase = 'door', paused = false, opened = null, q = 1, last = 0, ready = false, run = null, now = 0; const talk = new Talk($('talk'));
-face = Math.floor(Math.random() * 12); try { ({ face, kit } = { face, kit, ...JSON.parse(localStorage.getItem('ride-pick')) }); } catch {}
+const save = new Save(); face = save.get('face', Math.floor(Math.random() * 12)); kit = save.get('kit', 0);
 /** Which location comes up next time: the one after the last one finished */
-function save(next = face) { try { localStorage.setItem('ride-pick', JSON.stringify({ face: next, kit })); } catch {} }
+function chose(next = face) { save.put('face', next); save.put('kit', kit); }
 
 const here = new Here({ state(s) { light(s, state ? .35 : 1); }, name: line, world(w) { heavens(); line(); if (sound.node) sound.update(w); } });
 /** Where the planets and stars are now */
@@ -48,10 +51,12 @@ const laneName = l => { const bare = info.earth > 0 || (face === 4 && info.line 
 const clock = t => `${t / 60 | 0}:${(t % 60).toFixed(2).padStart(5, '0')}`, count = n => Math.round(n).toLocaleString();
 const key = (f = face, m = mode) => `${here.world.lat},${here.world.lon}:${day}:${f}:${m}:3`, timed = m => m === 'trial' || m === 'race';
 const signed = t => `${t < -.5 ? '−' : ''}${Math.abs(Math.round(t))} °C`;
+/** The weather there, or what this month is usually like */
+function weather() { const w = here.world, s = state, a = []; let month = ''; try { month = new Date().toLocaleDateString([], { timeZone: here.place?.tz, month: 'long' }); } catch {} if (isFinite(w.temp)) { a.push(signed(w.temp)); if (s) a.push(s.snow > .1 ? 'Snow' : s.rain > .1 ? 'Rain' : s.haze > .6 ? 'Fog' : s.cloud > .7 ? 'Cloudy' : s.cloud > .3 ? 'Partly cloudy' : 'Clear'); } else if (isFinite(w.temp_month)) a.push(`${month} average ${signed(w.temp_month)}`); return a; }
 /** The place, and what it is like there */
 function line() {
-  const w = here.world, tz = here.place?.tz, s = state, live = isFinite(w.temp), a = []; let time = '', month = ''; try { time = new Date().toLocaleTimeString([], { timeZone: tz, hour: 'numeric', minute: '2-digit' }); month = new Date().toLocaleDateString([], { timeZone: tz, month: 'long' }); } catch {}
-  if (tz && time) a.push(time); if (live) { a.push(signed(w.temp)); if (s) a.push(s.snow > .1 ? 'Snow' : s.rain > .1 ? 'Rain' : s.haze > .6 ? 'Fog' : s.cloud > .7 ? 'Cloudy' : s.cloud > .3 ? 'Partly cloudy' : 'Clear'); } else if (isFinite(w.temp_month)) a.push(`${month} average ${signed(w.temp_month)}`);
+  const tz = here.place?.tz, a = weather(); let time = ''; try { time = new Date().toLocaleTimeString([], { timeZone: tz, hour: 'numeric', minute: '2-digit' }); } catch {}
+  if (tz && time) a.unshift(time);
   try { const [h, m] = new Date().toLocaleTimeString('en-GB', { timeZone: tz, hour: '2-digit', minute: '2-digit' }).split(':').map(Number); if (scenery) scenery.time.value = { x: (h % 12 + m / 60) / 12 * 6.2832, y: m / 60 * 6.2832 }; } catch {}
   $('line').textContent = $('s-place').textContent = hill() || ' '; $('s-from').textContent = `Conditions from ${named()}`; $('more').textContent = $('s-now').textContent = a.join(', ') || ' ';
 }
@@ -60,15 +65,15 @@ function today() { const tz = here.place?.tz; let d; try { d = new Date().toLoca
 
 // ---- Choosing
 function picks() {
-  const fill = (id, list, at, set) => { const box = $(id); while (box.children.length < list.length) { const b = document.createElement('button'), i = box.children.length; b.onclick = () => set(i); box.append(b); } list.forEach((t, i) => { const b = box.children[i]; b.textContent = t; b.setAttribute('aria-pressed', i === at); }); }, M = Object.keys(MODES), b = best(key());
+  const fill = (id, list, at, set) => { const box = $(id); while (box.children.length < list.length) { const b = document.createElement('button'), i = box.children.length; b.onclick = () => set(i); box.append(b); } list.forEach((t, i) => { const b = box.children[i]; b.textContent = t; b.setAttribute('aria-pressed', i === at); }); }, M = Object.keys(MODES), b = save.best(key());
   fill('modes', M.map(m => MODES[m]), M.indexOf(mode), i => { mode = M[i]; dirty = true; picks(); }); fill('kits', KITS, kit, i => { swap(i); picks(); }); fill('views', VIEWS.map(v => v.name), view, i => { see(i); picks(); });
   $('f-name').textContent = faceName(face); $('f-more').textContent = info ? `${(info.len / 1000).toFixed(1)} km, ↓ ${count(info.drop)} m` + (mode === 'free' || !b ? '' : `, best ${timed(mode) ? clock(b.v) : count(b.v)}`) : ''; $('b-on').textContent = phase === 'door' || dirty ? 'Ride' : 'Resume'; $('b-again').hidden = $('b-menu').hidden = phase === 'door' || dirty;
 }
-function swap(k) { kit = k; G?.kit(k); if (S) S.kit = k; save(); }
+function swap(k) { kit = k; G?.kit(k); if (S) S.kit = k; chose(); }
 /** Another location of this place */
-function move(by) { face = (face + by + COUNT) % COUNT; save(); dirty = true; load(); }
+function move(by) { face = (face + by + COUNT) % COUNT; chose(); dirty = true; load(); }
 function load() {
-  life?.reset(); day = today(); info = G.open(here.world, day, face); info.of = here.world; infos[face] = info; line(); lanes = G.lanes(info); U.uRock.value.set(...ROCK[face]); U.uSpot.value.set(+(face === 6), +(face === 4 && info.line > 0), +(face === 7), 0); if (state) light(state, 1); ground.reset(); trees.reset(info.drop / info.len); built.build(info); scenery.build(info, face, state?.human ?? .5, laneName); trees.also = scenery.shadows; notes.lay(G.notes(info), G, info.tones); heavens(); attract(); picks(); line();
+  life?.reset(); watch.reset(); day = today(); info = G.open(here.world, day, face); info.of = here.world; infos[face] = info; line(); lanes = G.lanes(info); U.uRock.value.set(...ROCK[face]); U.uSpot.value.set(+(face === 6), +(face === 4 && info.line > 0), +(face === 7), 0); if (state) light(state, 1); ground.reset(); trees.reset(info.drop / info.len); built.build(info); scenery.build(info, face, state?.human ?? .5, laneName); trees.also = scenery.shadows; notes.lay(G.notes(info), G, info.tones); heavens(); attract(); picks(); line();
 }
 async function settle(p) {
   ready = false; if (!await here.go(p)) return false; infos = []; load(); ready = true; const mine = here.n;
@@ -76,31 +81,31 @@ async function settle(p) {
 }
 
 // ---- Runs
-function clear() { track.reset(); notes.again(); scenery.again(); boost.reset(); fork.at = null; fork.on = 0; $('fork').className = ''; $('calls').replaceChildren(); $('count').textContent = ''; $('done').hidden = $('stop').hidden = true; menuOpen = false; body.classList.remove('still'); life.reset(); talk.clear(); fake = null; me.seat = ''; me.visible = true; $('sight').hidden = true; }
+function clear() { track.reset(); notes.again(); scenery.again(); boost.reset(); fork.at = null; fork.on = 0; $('fork').className = ''; $('calls').replaceChildren(); $('count').textContent = ''; $('done').hidden = $('stop').hidden = true; menuOpen = false; album.close(); body.classList.remove('still'); life.reset(); talk.clear(); fake = null; me.seat = ''; me.visible = true; $('sight').hidden = true; }
 const dress = c => { body.className = `${c} ${mode}` + (input.last === 'Touch' ? ' touch' : ''); };
 function field(n) { while (rivals.length < n) { const r = new Rider(rivals.length + 1); rivals.push(r); scene.add(r); } rivals.forEach((r, i) => { r.visible = i < n; U.uOthers.value[i].set(0, -1e4, 0, 0); }); field.n = n; }
 /** The slope behind the menu: a rider following today's line */
 function attract() { const open = menuOpen; phase = 'door'; paused = false; dress('door'); clear(); field(0); ghost.visible = false; run = null; G.restart(kit, 0, 0); G.go(); G.auto(); for (let i = 0; i < 90; i++) S = G.step(.1); G.events(); look(1, true); ground.fill(cam.position, U.uSun.value); if (!body.contains(document.activeElement) || document.activeElement === body) $('go').focus({ focusVisible: false }); if (open) menu(true); }
 function begin() {
   if (!ready) return; document.activeElement?.blur?.(); paused = dirty = false; clear(); if (day !== today()) load(); phase = 'ride'; dress('on');
-  const b = best(key()); G.restart(kit, mode === 'race' ? 5 : 0, mode === 'free'); field(mode === 'race' ? 5 : 0); run = { tape: new Tape(), splits: [], best: b, top: null, air: 0, start: null, ways: [], over: false }; run.ghost = mode === 'trial' && b?.run ? new Ghost(b.run, b.kit) : null; ghost.visible = !!run.ghost; if (ghost.visible) ghost.ghost(.42);
+  const b = save.best(key()); G.restart(kit, mode === 'race' ? 5 : 0, mode === 'free'); field(mode === 'race' ? 5 : 0); run = { tape: new Tape(), splits: [], best: b, top: null, air: 0, start: null, ways: [], over: false }; run.ghost = mode === 'trial' && b?.run ? new Ghost(b.run, b.kit) : null; ghost.visible = !!run.ghost; if (ghost.visible) ghost.ghost(.42);
   tips(); S = G.step(0); look(1, true); ground.fill(cam.position, U.uSun.value); input.clear(); if (opened) sound.wake()?.catch(() => {}); if (timed(mode)) { phase = 'count'; run.n = 3; run.wait = 1.1; run.prev = null; } else { phase = 'ride'; G.go(); }
 }
-// The controls, beside the first few starts on this device. The key has no day in it, so clearing out old courses leaves it alone.
-const seen = { ride: 0, walk: 0 }; try { Object.assign(seen, JSON.parse(localStorage.getItem('ride:seen'))); } catch {}
-function tips(kind = 'ride') { const show = seen[kind] < 3; $('tips').classList.toggle('gone', !show); clearTimeout(tips.wait); if (!show) return; list($('tips'), Object.fromEntries(Object.entries((kind === 'ride' ? GUIDE : WALK)[input.last]).filter(([k]) => !/Restart|Pause|view|Look|off/.test(k)))); tips.wait = setTimeout(() => $('tips').classList.add('gone'), 14000); seen[kind]++; try { localStorage.setItem('ride:seen', JSON.stringify(seen)); } catch {} }
+// The controls, beside the first few starts
+const seen = { ride: 0, walk: 0, ...save.get('seen') };
+function tips(kind = 'ride') { const show = seen[kind] < 3; $('tips').classList.toggle('gone', !show); clearTimeout(tips.wait); if (!show) return; list($('tips'), Object.fromEntries(Object.entries((kind === 'ride' ? GUIDE : WALK)[input.last]).filter(([k]) => !/Restart|Pause|view|Look|off/.test(k)))); tips.wait = setTimeout(() => $('tips').classList.add('gone'), 14000); seen[kind]++; save.put('seen', seen); }
 function finish() {
-  save((face + 1) % COUNT); if (mode === 'free') { run.over = true; call(clock(S.t).replace(/\.\d+/, ''), `${(info.len / 1000).toFixed(1)} km, ↓ ${count(info.drop)} m`); return; }
+  chose((face + 1) % COUNT); if (mode === 'free') { run.over = true; call(clock(S.t).replace(/\.\d+/, ''), `${(info.len / 1000).toFixed(1)} km, ↓ ${count(info.drop)} m`); return; }
   phase = 'done'; const t = S.t, score = S.score, race = mode === 'race', rows = {}; let medal = '';
   if (mode === 'trial') medal = t <= info.par * .93 ? 'Gold' : t <= info.par ? 'Silver' : t <= info.par * 1.12 ? 'Bronze' : 'None'; if (mode === 'tricks') { const p = clamp(info.points, 12000, 50000); medal = score >= p ? 'Gold' : score >= p * .5 ? 'Silver' : score >= p * .25 ? 'Bronze' : 'None'; } if (race) medal = ['Gold', 'Silver', 'Bronze'][S.place - 1] || 'None';
-  const v = timed(mode) ? t : score, old = run.best, better = !old || (timed(mode) ? v < old.v : v > old.v); run.tape.add(S); if (better) keep(key(), day, { v, kit, splits: run.splits, ...(mode === 'trial' ? { run: run.tape.pack() } : {}) });
+  const v = timed(mode) ? t : score, old = run.best, better = !old || (timed(mode) ? v < old.v : v > old.v); run.tape.add(S); if (better) save.keep(key(), day, { v, kit, splits: run.splits, ...(mode === 'trial' ? { run: run.tape.pack() } : {}) });
   if (race) rows.Place = `${S.place} of 6`; rows.Time = clock(t); { rows[old && !better ? 'Best' : 'Previous best'] = old ? timed(mode) ? clock(old.v) : count(old.v) : '–'; rows.Medal = medal; }
   if (mode === 'trial') rows['Gold, silver, bronze'] = [.93, 1, 1.12].map(k => clock(info.par * k).replace(/\.\d+/, '')).join(', '); if (mode === 'tricks') { const p = clamp(info.points, 12000, 50000); rows['Gold, silver, bronze'] = [1, .5, .25].map(k => count(p * k)).join(', '); }
   rows.Score = count(score); if (run.top) rows['Top trick'] = `${run.top.name}, ${count(run.top.v)}`; rows.Notes = `${S.got} of ${info.notes}`; rows['Top speed'] = `${Math.round(S.top * 3.6)} km/h`; rows['Time in the air'] = run.air.toFixed(1) + ' s'; rows.Trails = run.ways.join(', ') || laneName(lanes[0]); rows.Falls = S.falls;
   setTimeout(() => { if (phase !== 'done') return; $('done').querySelector('h2').textContent = race ? `${S.place}${['st', 'nd', 'rd'][S.place - 1] || 'th'}` : mode === 'tricks' ? count(score) : clock(t); list($('done').querySelector('dl'), rows); $('done').hidden = false; body.classList.add('still'); $('e-again').focus({ focusVisible: input.last !== 'Touch' }); }, 1700);
 }
 const list = (dl, rows) => dl.replaceChildren(...Object.entries(rows).map(([k, x]) => { const d = document.createElement('div'), a = document.createElement('dt'), b = document.createElement('dd'); a.textContent = k; b.textContent = x; d.append(a, b); return d; }));
-function call(text, small, minor) { const d = document.createElement('div'), box = $('calls'); d.textContent = text; if (minor) d.className = 'minor'; if (small) { const s = document.createElement('small'); s.textContent = small; d.append(s); } while (box.children.length > 2) box.firstChild.remove(); box.append(d); setTimeout(() => d.remove(), 1900); }
+function call(text, small, minor, ms = 1900) { const d = document.createElement('div'), box = $('calls'); d.textContent = text; if (minor) d.className = 'minor'; if (small) { const s = document.createElement('small'); s.textContent = small; d.append(s); } while (box.children.length > 2) box.firstChild.remove(); d.style.animationDuration = `${ms}ms`; box.append(d); setTimeout(() => d.remove(), ms); }
 function trickName(spins, flips, grab, rail) {
   const p = [], n = Math.abs(flips); if (n) p.push((n > 1 ? ['', '', 'Double ', 'Triple '][n] || n + '× ' : '') + (flips > 0 ? 'backflip' : 'frontflip')); if (spins) p.push(String(Math.abs(spins) * 180)); if (grab) p.push(GRABS[kit][grab]); if (rail) p.push(`Rail ${Math.round(rail)} m`); const s = p.join(' ') || 'Air'; return s[0].toUpperCase() + s.slice(1);
 }
@@ -143,8 +148,8 @@ function counting(dt) {
 
 // ---- Camera: rides along the slope, not at a height above the rider, so the way ahead stays in sight on steep ground
 const VIEWS = [{ name: 'Standard', back: 5.4, up: 2.75, ahead: 1 }, { name: 'High', back: 9.5, up: 5.4, ahead: 1.25 }, { name: 'Close', back: 3.7, up: 1.75, ahead: .8 }];
-let view = 0; try { view = Math.max(0, VIEWS.findIndex(x => x.name === localStorage.getItem('ride:view'))); } catch {}
-function see(i) { view = i; try { localStorage.setItem('ride:view', VIEWS[view].name); } catch {} }
+let view = Math.max(0, VIEWS.findIndex(x => x.name === save.get('view')));
+function see(i) { view = i; save.put('view', VIEWS[view].name); }
 function change() { if (phase !== 'ride' && phase !== 'count' || paused || calm()) return; see((view + 1) % VIEWS.length); call(`${VIEWS[view].name} view`, '', true); }
 const eye = new Vector3(), aim = new Vector3(), v = new Vector3(), t = new Vector3(), w = new Vector3(), to = new Vector3(), wrap = a => a - Math.round(a / (2 * Math.PI)) * 2 * Math.PI; let jolt = 0, fov = 60, orbit = 0, way = 0, near = 0, idle = 0;
 /** Stopped, on foot, sitting or being carried: the view is the player's to turn */
@@ -208,10 +213,10 @@ function chips() {
   const box = $('chips'), on = phase === 'ride' && !paused, c = on ? life.chips(S, run.over) : []; if (on && run.over && !life.busy && S.speed < 8) { if (!scenery.lift) c.push({ key: 'R', pad: '⧉', label: 'Back to top', act: () => fade(begin) }); c.push({ key: 'N', pad: 'LB', label: 'Next location', act: next }); }
   const how = input.last, sign = how + c.map(x => x.key + x.label).join(); if (chips.sign === sign) return; chips.sign = sign; body.classList.toggle('choice', c.length > 0); box.classList.toggle('aloft', life.busy?.kind === 'lift'); box.replaceChildren(...c.map(x => { const b = document.createElement('button'); if (how !== 'Touch') { const k = document.createElement('kbd'); k.textContent = how === 'Controller' ? x.pad : x.key; b.append(k); } b.append(x.label); b.onpointerdown = e => e.stopPropagation(); b.onclick = () => { b.blur(); x.act(); }; return b; }));
 }
-const next = () => fade(() => { face = (face + 1) % COUNT; save(); load(); begin(); });
+const next = () => fade(() => { face = (face + 1) % COUNT; chose(); load(); begin(); });
 let fading = false, off = false; function fade(f) { if (fading) return; fading = true; $('veil').classList.add('on'); setTimeout(() => { try { f(); } finally { $('veil').classList.remove('on'); fading = false; } }, params.has('still') ? 0 : 420); }
 const act = {
-  env: () => ({ s: state, w: here.world, info, S, hill: hill(), tz: here.place?.tz, sky: skyNow, kit, aurora, face }), call, fade, jolt: k => { jolt = Math.max(jolt, k); }, kit: swap, ride: () => { fake = { with: { jump: 1 }, left: .15 }; }, off: () => { fake = { with: { pitch: 1 }, left: 1.3 }; }, rival: id => { const r = field.at?.[id - 1] ?? S; return { x: r.x, y: r.y + 2.15, z: r.z }; },
+  env: () => ({ s: state, w: here.world, info, S, hill: hill(), tz: here.place?.tz, sky: skyNow, kit, aurora, face }), call, fade, jolt: k => { jolt = Math.max(jolt, k); }, kit: swap, ride: () => { fake = { with: { jump: 1 }, left: .15 }; }, off: () => { fake = { with: { pitch: 1 }, left: 1.3 }; }, heard: h => save.put('heard', h), rival: id => { const r = field.at?.[id - 1] ?? S; return { x: r.x, y: r.y + 2.15, z: r.z }; },
   /** Off the lift: at the top, on foot, with a new run ready */
   top() { begin(); const x = G.route(-5) + 3.5, z = 5; G.sit(x, G.height(x, z), z, 0); G.step(0); G.stand(x, z); S = G.step(0); way = 0; look(1, true); ground.fill(cam.position, U.uSun.value); },
   /** On the lift, partway up, seen from in front with the valley behind */
@@ -237,13 +242,47 @@ function tick(ms, draw = true) {
     life.tick(dt, now, S, { live: phase === 'ride', over: !!run?.over, mode, rivals: others, view: way, tilt: input.tilt }); life.breathe(dt, i); U.uLamp.value.w = (light.lamp || 0) * (1 - .9 * life.hush); if (!field.n) U.uOthers.value.forEach((o, k) => { const a = animals.list[k]; if (a) o.set(a.position.x, a.position.y - .8 + a.k.body[0][1] * (1 - .6 * a.lie), a.position.z, 0); else o.set(0, -9999, 0, 0); }); field.at = others; if (state) falling.update(cam, state, dt);
   }
   tell(); const t1 = performance.now(); log.left = ground.update(cam.position, U.uSun.value, phase === 'ride' ? 2.5 : 6); trees.update(gl, t.set(S.x, S.y, S.z)); log.make = Math.max(log.make * .98, performance.now() - t1);
-  scenery.update(now, gl.domElement.height); sky.update(gl.domElement.height); talk.update(paused ? 0 : dt, cam, v, gl.w, gl.h); chips(); stillness(); body.classList.toggle('calm', calm()); body.classList.toggle('walk', !!input.walk); gl.info.reset(); if (draw) gl.render(scene, cam); log.js = log.js * .95 + (performance.now() - t0) * .05; if (phase !== 'door') hud(dt, i.boost > .5);
+  scenery.update(now, gl.domElement.height); sky.update(gl.domElement.height); talk.update(paused ? 0 : dt, cam, v, gl.w, gl.h); chips(); stillness(); body.classList.toggle('calm', calm()); body.classList.toggle('walk', !!input.walk); gl.info.reset(); if (phase === 'ride' && !paused) outlook(); if (draw) { gl.render(scene, cam); if (shot) { const { ok } = shot; shot = null; photo(gl.domElement).then(ok, () => ok(null)); } } log.js = log.js * .95 + (performance.now() - t0) * .05; if (phase !== 'door') hud(dt, i.boost > .5);
 }
 function data() {
   if ($('data').hidden) return; const s = [...log.t].sort((a, b) => a - b), at = p => s[Math.min(s.length - 1, s.length * p | 0)] || 0, mean = s.reduce((a, b) => a + b, 0) / (s.length || 1);
   list($('data').firstChild, { Mountain: hill(), 'Conditions from': named(), Ground: info ? (info.line > info.len ? 'Snow' : (info.line > 0 ? `Snow to ${count(info.line)} m, then ` : '') + ['grass', 'sand', 'volcanic ash'][info.earth]) : '', Jumps: info?.jumps, Rails: info?.rails, Trails: lanes.length, Objects: info?.things, People: scenery.people, 'Frames per second': (1000 / mean).toFixed(0), 'Frame time, median': at(.5).toFixed(1) + ' ms', 'Frame time, slowest 1%': at(.99).toFixed(1) + ' ms', 'Script per frame': log.js.toFixed(1) + ' ms', 'Terrain, longest': log.make.toFixed(1) + ' ms', Resolution: `${gl.domElement.width} × ${gl.domElement.height} (${Math.round(q * 100)}%)`, Triangles: gl.info.render.triangles.toLocaleString(), 'Draw calls': gl.info.render.calls, Input: input.last, Touches: input.fingers, 'Touches cancelled': input.lost, 'Graphics restarts': lapses.graphics, 'Frame restarts': lapses.frames, Controller: input.barred ? `Blocked (${input.barred})` : input.pad || 'None detected', Sound: sound.ctx?.state || 'Off', 'Sound delay': sound.ctx ? Math.round(sound.latency * 1000) + ' ms' : '–', Graphics: data.gpu ??= (() => { const g = gl.getContext(), e = g.getExtension('WEBGL_debug_renderer_info'); return e ? g.getParameter(e.UNMASKED_RENDERER_WEBGL).replace(/^ANGLE \(|\)$/g, '') : 'Unknown'; })() });
 }
 setInterval(data, 500);
+
+// ---- Moments: what was there to be met, kept with a picture of it
+const watch = new Watch(), p3 = new Vector3(), d3 = new Vector3(), keeping = new Set(); let shot = null, looked = 0;
+/** The next picture drawn, small enough to keep. Two Moments at once share it. */
+function snap() { if (!shot) { shot = {}; shot.p = new Promise(ok => { shot.ok = ok; }); } return shot.p; }
+async function photo(c) { const k = Math.min(1, 1000 / Math.max(c.width, c.height)), o = document.createElement('canvas'); o.width = Math.round(c.width * k); o.height = Math.round(c.height * k); o.getContext('2d').drawImage(c, 0, 0, o.width, o.height); let b; for (const q of [.8, .66, .5]) { b = await new Promise(r => o.toBlob(r, 'image/jpeg', q)); if (b && b.size < 15e4) break; } return b && await new Promise((ok, no) => { const f = new FileReader(); f.onload = () => ok(f.result); f.onerror = no; f.readAsDataURL(b); }); }
+/** Whether this part of the sky is in the picture, with no mountain in front of it */
+function insight(az, alt) {
+  sky.toward(az, alt, d3); cam.getWorldDirection(p3); if (p3.dot(d3) < .1) return false; p3.copy(cam.position).addScaledVector(d3, 1000).project(cam); if (Math.abs(p3.x) > .9 || Math.abs(p3.y) > .9) return false; const e = cam.position; for (let l = 10; l < 8000; l *= 1.3) if (G.height(e.x + d3.x * l, e.z + d3.z * l) > e.y + d3.y * l) return false; return true;
+}
+/** An animal that has come close, in the picture, with nobody in front of it */
+function close(a) { if (!a.stayed || a.mood === 'flee') return false; p3.copy(a.position); p3.y += .35; p3.project(cam); return p3.z < 1 && Math.abs(p3.x) < .8 && Math.abs(p3.y) < .8 && !animals.veiled(a.position.x, a.position.z, cam.position.x, cam.position.z); }
+function doing() { const b = life.busy?.kind, g = scenery.guest; return b === 'lift' ? 'On the lift' + (g ? ` with ${talk.who(g.v).name}` : '') : b === 'still' ? 'Meditating' : b === 'sit' ? 'Sitting' : b === 'scope' ? 'At the telescope' : S.foot > .5 ? S.speed > .3 ? 'Walking' : 'Standing' : S.parked > .5 ? 'Stopped' : phase === 'count' ? 'At the start' : `Riding, ${Math.round(S.speed * 3.6)} km/h`; }
+/** Where, when, and what it was like */
+function record(id, kind, name) { const c = context({ ...act.env(), trick: null, crash: false }), m = skyNow?.moon; return { id, kind, name, at: Date.now(), hill: hill(), spot: faceName(face), from: named(), lat: here.world.lat, lon: here.world.lon, face, tz: here.place?.tz, weather: weather().join(', '), moon: m ? m.alt > 0 ? `${Math.round(m.lit * 100)}% lit` : 'Below the horizon' : '', music: state?.beat ? `${c.key}, ${c.bpm} beats a minute` : '', doing: doing() }; }
+async function met(kind, name) { const id = `${kind}_${here.world.lat}_${here.world.lon}_${today()}`; if (save.has(id) || keeping.has(id)) return; keeping.add(id); try { const m = record(id, kind, name); if (await save.add(m, await snap())) call(name, 'Kept in Moments', true, 3600); } finally { keeping.delete(id); } }
+/** Twice a second. Lights in the sky count only where readings say so, not on the nights the game puts them on by itself. */
+function outlook() {
+  const t = performance.now(), dt = Math.min(1, (t - looked) / 1000); if (dt < .5 || !state || !here.peek) return; looked = t; const w = here.world, s = state, unix = Date.now() / 1000, a = here.peek(w, unix), b = here.peek(w, unix + 120); if (outlook.day !== today() || outlook.of !== w) { outlook.day = today(); outlook.of = w; let off = w.lon / 15 * 36e5; try { off = Date.parse(new Date().toLocaleString('sv', { timeZone: here.place?.tz }).replace(' ', 'T') + 'Z') - Date.now(); } catch {} outlook.corner = corner(outlook.day * 864e5 - off, (outlook.day + 1) * 864e5 - off, w.lat); }
+  for (const o of watch.look(dt, { alt: a.alt, sunaz: a.sunaz, rising: b.alt > a.alt, climbs: b.moonalt > a.moonalt, moon: skyNow && { ...skyNow.moon, name: 'Moon' }, planets: skyNow?.planets, clear: s.cloud < .6 && s.haze < .6, aurora: isFinite(w.kp) ? s.aurora : 0, began: isFinite(w.temp) ? watch.weather(t / 1000, s) : null, corner: outlook.corner }, insight)) met(o.kind, o.name);
+  for (const a of animals.list) { a.seen = close(a) ? (a.seen || 0) + dt : 0; if (a.seen > 2) met(a.name, a.name[0].toUpperCase() + a.name.slice(1)); }
+}
+const album = new Album({
+  save, rows: (dl, rows) => list(dl, rows), shut() { $('stop').hidden = !(paused || menuOpen); $('b-moments').focus({ focusVisible: input.last !== 'Touch' }); },
+  /** The one in front of the player, chosen by them */
+  async keep() { const m = record(`kept_${here.world.lat}_${here.world.lon}_${Date.now()}`, 'kept', faceName(face)); await save.add(m, await snap()); },
+  /** To the same mountain as it is now */
+  go(m) { opened ??= sound.open(); fade(() => { face = m.face >= 0 && m.face < COUNT ? m.face : face; chose(); start({ lat: m.lat, lon: m.lon, name: m.from, tz: m.tz }); }); },
+});
+$('b-moments').onclick = () => { $('stop').hidden = true; album.open(phase === 'ride'); };
+/** The last place chosen, where the page has to be told. It lives where Sound of Now's own code looks for it. */
+const home = { up() { try { const h = JSON.parse(localStorage.getItem('now-home')); if (h) save.put('home', h); } catch {} }, down() { const h = save.get('home'); try { if (h) localStorage.setItem('now-home', JSON.stringify(h)); } catch {} } };
+/** What another device has chosen or done since */
+function resume() { kit = save.get('kit', kit); view = Math.max(0, VIEWS.findIndex(x => x.name === save.get('view'))); for (const k in seen) seen[k] = Math.max(seen[k], save.get('seen')?.[k] || 0); if (life) life.heard = { ...save.get('heard') }; }
 
 // ---- Buttons
 /** Snow, wind and weather from the title on, where a browser allows sound that early. Phones wait for the first touch. */
@@ -267,20 +306,22 @@ $('go').onclick = set; $('door').onclick = e => { if (!e.target.closest('button'
 $('b-stop').onclick = () => pause(true); $('b-on').onclick = () => phase === 'door' ? set() : pause(false); $('b-again').onclick = $('e-again').onclick = () => begin(); $('b-menu').onclick = $('e-menu').onclick = title; $('b-data').onclick = () => { $('data').hidden = !$('data').hidden; data(); }; $('e-next').onclick = next; $('f-prev').onclick = () => move(-1); $('f-next').onclick = () => move(1); $('b-close').onclick = () => phase === 'door' ? menu(false) : title();
 /** Move between buttons in the direction pressed */
 function nav(dx, dy) {
-  if (input.playing) return; const box = $('find').open ? $('find') : !$('stop').hidden ? $('stop') : !$('done').hidden ? $('done') : $('door'), all = [...box.querySelectorAll('button')].filter(b => b.offsetParent), from = document.activeElement; if (!all.includes(from)) return all[0]?.focus({ focusVisible: true }); const mid = e => { const r = e.getBoundingClientRect(); return [r.left + (dy ? 0 : r.width / 2), r.top + r.height / 2]; }, [x, y] = mid(from); let win = null, least = 1e9;
+  if (input.playing) return; const box = $('find').open ? $('find') : !$('moment').hidden ? $('moment') : !$('moments').hidden ? $('moments') : !$('stop').hidden ? $('stop') : !$('done').hidden ? $('done') : $('door'), all = [...box.querySelectorAll('button')].filter(b => b.offsetParent), from = document.activeElement; if (!all.includes(from)) return all[0]?.focus({ focusVisible: true }); const mid = e => { const r = e.getBoundingClientRect(); return [r.left + (dy ? 0 : r.width / 2), r.top + r.height / 2]; }, [x, y] = mid(from); let win = null, least = 1e9;
   for (const b of all) { if (b === from) continue; const [u, w] = mid(b), a = (u - x) * dx + (w - y) * dy, c = Math.abs((u - x) * dy) + Math.abs((w - y) * dx); if (a > 6 && a + c * (dy ? .4 : 4) < least) { least = a + c * (dy ? .4 : 4); win = b; } } win?.focus({ focusVisible: true });
 }
 $('b-view').onclick = change;
-input.on = { view: change, pause: () => phase === 'door' ? menu() : phase === 'done' ? 0 : pause(), again, any: () => phase === 'door' && !menuOpen && set(), act: k => phase === 'ride' && !paused && (life.act(k) || S.foot > .5 || !!life.busy), toss: () => { if (phase === 'ride' && !paused) life.toss(); }, pick: i => phase === 'ride' && !paused && life.pick(i), next: () => { if (phase === 'ride' && !paused && run.over && !life.busy) next(); }, nav, press: () => { if (!input.playing) { const f = document.activeElement; f?.matches?.('button') ? f.click() : nav(0, 1); } }, back: () => { if ($('find').open) $('find').close(); else if (menuOpen) menu(false); else if (paused) pause(false); else if (phase === 'done') title(); } };
+input.on = { view: change, pause: () => album.on ? album.back() : phase === 'door' ? menu() : phase === 'done' ? 0 : pause(), again, any: () => phase === 'door' && !menuOpen && set(), act: k => phase === 'ride' && !paused && (life.act(k) || S.foot > .5 || !!life.busy), toss: () => { if (phase === 'ride' && !paused) life.toss(); }, pick: i => phase === 'ride' && !paused && life.pick(i), next: () => { if (phase === 'ride' && !paused && run.over && !life.busy) next(); }, nav, press: () => { if (!input.playing) { const f = document.activeElement; f?.matches?.('button') ? f.click() : nav(0, 1); } }, back: () => { if ($('find').open) $('find').close(); else if (album.on) album.back(); else if (menuOpen) menu(false); else if (paused) pause(false); else if (phase === 'done') title(); } };
 $('b-find').onclick = () => { $('find').showModal(); $('q').value = ''; $('hits').replaceChildren(); $('q').focus(); }; $('find').onclick = e => e.target === $('find') && $('find').close();
-let qt; $('q').oninput = () => { clearTimeout(qt); qt = setTimeout(async () => { const w = $('q').value.trim(); if (w.length < 2) return $('hits').replaceChildren(); let r; try { r = await search(w); } catch { $('hits').textContent = 'Search unavailable'; return; } if ($('q').value.trim() !== w) return; $('hits').replaceChildren(...r.map(p => { const b = document.createElement('button'), s = document.createElement('small'); b.type = 'button'; b.textContent = p.label || p.name; s.textContent = p.label ? p.name || '' : p.area; b.append(s); b.onclick = async () => { $('find').close(); remember(p); if (phase !== 'door') dirty = true; await away(p); }; return b; })); if (!r.length) $('hits').textContent = 'No results'; }, 260); };
+let qt; $('q').oninput = () => { clearTimeout(qt); qt = setTimeout(async () => { const w = $('q').value.trim(); if (w.length < 2) return $('hits').replaceChildren(); let r; try { r = await search(w); } catch { $('hits').textContent = 'Search unavailable'; return; } if ($('q').value.trim() !== w) return; $('hits').replaceChildren(...r.map(p => { const b = document.createElement('button'), s = document.createElement('small'); b.type = 'button'; b.textContent = p.label || p.name; s.textContent = p.label ? p.name || '' : p.area; b.append(s); b.onclick = async () => { $('find').close(); Promise.resolve(remember(p)).then(home.up); if (phase !== 'door') dirty = true; await away(p); }; return b; })); if (!r.length) $('hits').textContent = 'No results'; }, 260); };
 $('find').querySelector('form').onsubmit = e => { e.preventDefault(); $('hits').querySelector('button')?.click(); };
-document.addEventListener('visibilitychange', () => { if (params.has('still')) return; if (document.hidden && !paused) { if (phase === 'ride' || phase === 'count') pause(true); else sound.volume(0); } else if (!document.hidden) { if (sound.node) lock(); if (!paused && sound.node) sound.wake()?.catch(() => {}); } });
+document.addEventListener('visibilitychange', () => { if (params.has('still')) return; if (document.hidden && !paused) { if (phase === 'ride' || phase === 'count') pause(true); else sound.volume(0); } else if (!document.hidden) { save.back(); if (sound.node) lock(); if (!paused && sound.node) sound.wake()?.catch(() => {}); } });
 sound.onNote = e => sky.note(e, sound.latency); sound.onState = s => { state = s; };
 setInterval(() => { if (paused || !sound.node || !opened || document.hidden) return; if (sound.ctx.state !== 'running') { sound.ctx.resume().catch(() => {}); return; } if (performance.now() - sound.heard > 6000 || Math.abs(Date.now() / 1000 - sound.clock) > 3) sound.play(here.world); }, 4000);
 
-window.ride = { get scenery() { return scenery; }, get lanes() { return lanes; }, boost, laneName, log, input, sound, here, gl, cam, U, scene, get S() { return S; }, get G() { return G; }, get info() { return info; }, get phase() { return phase; }, get life() { return life; }, talk, sky, act, chips, heavens, get way() { return way; }, set way(a) { way = a; }, get state() { return state; }, set mode(m) { mode = m; picks(); }, set aurora(a) { aurora = a; sky.u.uSee.value.z = a; }, set view(i) { view = i; }, set face(f) { face = f; load(); }, set kit(k) { kit = k; attract(); }, light, tick, settle, start, begin, pause, me: () => me, look };
+window.ride = { save, album, watch, met, insight, get scenery() { return scenery; }, get lanes() { return lanes; }, boost, laneName, log, input, sound, here, gl, cam, U, scene, get S() { return S; }, get G() { return G; }, get info() { return info; }, get phase() { return phase; }, get life() { return life; }, talk, sky, act, chips, heavens, get way() { return way; }, set way(a) { way = a; }, get state() { return state; }, set mode(m) { mode = m; picks(); }, set aurora(a) { aurora = a; sky.u.uSee.value.z = a; }, set view(i) { view = i; }, set face(f) { face = f; load(); }, set kit(k) { kit = k; attract(); }, light, tick, settle, start, begin, pause, me: () => me, look };
 (async () => {
-  G = await core(); ground = new Ground(G); trees = new Trees(G); built = new Built(G); scenery = new Scenery(G); life = new Life({ animals: animals = new Animals(G, gl, cam, scene), core: G, scenery, talk, sound, spray: spray = new Spray(), me: me = new Rider(0), sky, scene, on: act }); me.land = (x, z) => G.height(x, z); notes = new Notes(); track = new Track(G); falling = new Falling(); ghost = new Rider(5); ghost.visible = false; scene.add(ground, trees, built, scenery, track, notes, me, ghost, sky, spray, falling, animals); field(0); picks(); requestAnimationFrame(frame);
+  const joined = save.join(globalThis.claude); G = await core(); ground = new Ground(G); trees = new Trees(G); built = new Built(G); scenery = new Scenery(G); life = new Life({ animals: animals = new Animals(G, gl, cam, scene), core: G, scenery, talk, sound, spray: spray = new Spray(), me: me = new Rider(0), sky, scene, on: act }); me.land = (x, z) => G.height(x, z); notes = new Notes(); track = new Track(G); falling = new Falling(); ghost = new Rider(5); ghost.visible = false; scene.add(ground, trees, built, scenery, track, notes, me, ghost, sky, spray, falling, animals); field(0); picks(); requestAnimationFrame(frame);
+  // Another device may have moved on since this one was last used. Not worth a long wait.
+  if (globalThis.claude?.use) { await Promise.race([joined, new Promise(r => setTimeout(r, 2500))]); face = save.get('face', face); home.down(); } resume(); joined.then(ok => { if (ok && phase === 'door') { resume(); picks(); } });
   const at = params.get('at')?.split(',').map(Number); if (params.has('mode')) mode = params.get('mode'); if (params.has('face')) face = +params.get('face'); if (!(face >= 0 && face < COUNT)) face = 0; if (params.has('auto')) mode = 'free'; await settle(at?.length === 2 && at.every(isFinite) ? { lat: at[0], lon: at[1], name: params.get('name') } : await first()); early();
 })().catch(e => { console.error(e); $('more').textContent = `Failed to start (${e.message})`; });

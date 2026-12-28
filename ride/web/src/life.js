@@ -33,7 +33,7 @@ export class Life {
   }
   /** On the lift you can answer. Two replies follow what the person beside you says, and what they say next depends on which. Saying nothing is fine too: it fades, and Talk brings it back. Small text, so the view stays. */
   line(f) {
-    const b = this.busy, who = this.talk.who(f.v); if (!b.at && b.next && b.t < RIDE - 18) { b.tale = b.next; b.next = null; b.at = 'a'; this.heard[who.name]++; } const at = b.at && b.tale[b.at], words = at ? typeof at === 'string' ? at : at[0] : b.more-- > 0 ? this.talk.deck(who.lines).draw(this.about()) : ''; if (!words) return;
+    const b = this.busy, who = this.talk.who(f.v); if (!b.at && b.next && b.t < RIDE - 18) { b.tale = b.next; b.next = null; b.at = 'a'; this.heard[who.name]++; this.on.heard(this.heard); } const at = b.at && b.tale[b.at], words = at ? typeof at === 'string' ? at : at[0] : b.more-- > 0 ? this.talk.deck(who.lines).draw(this.about()) : ''; if (!words) return;
     const asks = Array.isArray(at); this.talk.say(f, this.head(f), words, { name: who.name, aside: true, stay: asks ? ASK : 2.4 + words.length * .055 }); f.act = 1; f.till = this.now + .7 + words.length * .045; this.voice(f.v, words, f.x, f.z);
     b.due = 0; b.asks = asks ? at : null; b.from = this.now + Math.min(2, .5 + words.length * .016); if (!asks) b.at = '';
   }
@@ -97,7 +97,7 @@ export class Life {
   get timer() { const b = this.busy; if (b?.kind !== 'still' || !b.on) return ''; const s = b.long ? Math.max(0, Math.ceil(b.long - b.ran)) : Math.floor(b.ran), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60; return `${h ? h + ':' + String(m).padStart(2, '0') : m}:${String(s % 60).padStart(2, '0')}`; }
   board() {
     const L = this.scenery.lift; if (!L || this.busy) return; this.target = null; this.on.fade(() => { // Far enough up that it takes as long on every mountain
-      const from = Math.max(.004, .975 - FAST * (RIDE - 2) / (L.P[0].d - L.P[L.P.length - 1].d)); let k = 1, f = 9; for (let i = 1; i < L.n; i += 2) { const c = this.scenery.chair(i); if (c.f > from && c.f < f) { f = c.f; k = i; } } let v, who; do { v = Math.random(); who = this.talk.who(v).name; } while (who === this.last); this.last = who; const heard = this.heard ??= {}, n = heard[who] = (heard[who] ?? Math.floor(Math.random() * 2)) + 1;
+      const from = Math.max(.004, .975 - FAST * (RIDE - 2) / (L.P[0].d - L.P[L.P.length - 1].d)); let k = 1, f = 9; for (let i = 1; i < L.n; i += 2) { const c = this.scenery.chair(i); if (c.f > from && c.f < f) { f = c.f; k = i; } } let v, who; do { v = Math.random(); who = this.talk.who(v).name; } while (who === this.last); this.last = who; const heard = this.heard ??= {}, n = heard[who] = (heard[who] ?? Math.floor(Math.random() * 2)) + 1; this.on.heard(heard);
        this.scenery.guest = { x: 0, y: 0, z: 0, a: 0, home: 0, v, sit: 1, act: 0, till: 0, size: 1 }; this.busy = { kind: 'lift', k, t: 0, tale: TALES[who][n % 2], next: TALES[who][(n + 1) % 2], at: 'a', due: this.now + 3.5, more: MORE }; this.me.seat = 'lift'; this.talk.clear(); L.rate = FAST * .6; this.carry(0); this.scenery.gather(this.busy); this.on.aloft(); });
   }
   /** Keep whoever is on the lift in the chair */

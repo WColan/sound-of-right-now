@@ -12,7 +12,7 @@
 <link rel="manifest" href="./app.webmanifest">
 <meta name="description" content="Snowboard and ski game with courses, sky and music from local data.">
 <title>SNOW</title>
-<meta name="claude:search" content="SNOW: a 3D snowboard and ski game in the browser, driven by Sound of Now. Free ride, time trial with a ghost, races against five computer riders, and a trick mode with spins, flips, grabs and rails, wound up before the jump. Stop anywhere, get off and walk: talk to people, sit by a fire, ride the chairlift and choose what to say to whoever is next to you, throw snowballs, ring bells, knock on doors, look at the Moon and planets through a telescope, and meditate alone or with others, with a timer, while the music thins out, more stars appear and animals come close. Every place on Earth gives a different mountain with its own name and twelve locations, on snow, grass, sand or volcanic ash, under that place's time, weather, sky and tune. New jumps and rails each day, stars, planets and light where they really are now, aurora on some nights, and generative music that builds as you ride. Touch, keyboard and trackpad, or game controller.">
+<meta name="claude:search" content="SNOW: a 3D snowboard and ski game driven by Sound of Now. Free ride, time trial with a ghost, races, tricks. Get off and walk: talk, ride the lift, throw snowballs, use a telescope, meditate while animals come close. Every place on Earth is a different mountain under its own time, weather, sky and generative music. Saves by itself and follows you between devices. Moments keeps pictures of what you were there for: first light, a full Moon, planets close together, a deer. Touch, keyboard or game controller.">
 <link rel="stylesheet" href="./src/style.css">
 </head>
 <body class="door">
@@ -44,9 +44,15 @@
   <div class="set"><span>View</span><div class="pick" id="views" role="group" aria-label="View"></div></div>
   <div class="set"><span id="s-from">Conditions from</span><div class="pick"><button id="b-find">Find a place</button><button id="b-here">Here</button><button id="b-else">Another mountain</button></div></div>
   <details><summary>Controls</summary><dl id="keys"></dl></details>
-  <div class="row"><button id="b-data" aria-controls="data">Details</button><button id="b-menu" hidden>Title</button><button id="b-close">Close</button></div>
+  <div class="row"><button id="b-moments">Moments</button><button id="b-data" aria-controls="data">Details</button><button id="b-menu" hidden>Title</button><button id="b-close">Close</button></div>
 </section>
 <section id="done" class="panel" aria-label="Results" hidden><h2></h2><dl></dl><div class="row"><button id="e-again" class="big">Again</button><button id="e-next" class="big">Next location</button><button id="e-menu" class="big">Title</button></div></section>
+<section id="moments" class="panel album" aria-label="Moments" hidden>
+  <h2>Moments</h2>
+  <div class="row"><button id="m-keep" class="big">Keep this moment</button><button id="m-close" class="big">Close</button><button id="m-copy">Save a copy</button><button id="m-load">Load a copy</button></div><small id="m-where"></small>
+  <div id="m-list"></div><p id="m-none">None yet</p><button id="m-more">More</button><input id="m-file" type="file" accept=".json,application/json" hidden>
+</section>
+<section id="moment" class="panel album" aria-label="Moment" hidden><img id="o-pic" alt=""><div><h2 id="o-name"></h2><dl id="o-rows"></dl><div class="row"><button id="o-go" class="big">Ride here</button><button id="o-back" class="big">Back</button><button id="o-drop">Delete</button></div></div></section>
 <aside id="data" aria-label="Details" hidden><dl></dl></aside>
 <dialog id="find"><form method="dialog"><label for="q">Find a place</label><input id="q" type="search" autocomplete="off" enterkeyhint="search" placeholder="Town or coordinates"><div id="hits"></div><small>Place names: <a href="https://www.geonames.org">GeoNames</a>, CC BY 4.0</small></form></dialog>
 <div id="veil"></div>

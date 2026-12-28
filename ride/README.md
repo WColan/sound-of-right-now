@@ -30,7 +30,7 @@ Snow, wind and weather can be heard on the title. Music fades in over about seve
 | | |
 |---|---|
 | Free ride | No clock. Music stays near Sound of Now's own level |
-| Time trial | Splits, medals, and the ghost of the best run on this device |
+| Time trial | Splits, medals, and the ghost of your best run |
 | Race | Five computer riders. Riding cleanly without boost comes about 3rd or 4th. How far each will get ahead of a slower rider differs, so the last of them stay near |
 | Tricks | Score, with medals set by what a simulated rider scores on the course |
 
@@ -112,7 +112,38 @@ Sitting down offers 3, 10 or 20 minutes, or no set length. A bowl is struck once
 | Sky | Fainter stars show over about four minutes, and the headlamp dims |
 | Animals | A hare, a deer and a fox, one at a time from about 1, 3½ and 7 minutes. High, icy and volcanic places have no deer |
 
-Getting up is always possible, and nothing is counted or kept. The animals look, then go. After the last bell the music returns.
+Getting up is always possible, and nothing is counted. The animals look, then go. One that has been in view is kept in [Moments](#moments). After the last bell the music returns.
+
+## Moments
+
+Menu, Moments. Pictures of what was there to be met while riding, walking, sitting or on the lift, newest first. Each has its date, time, mountain, location, weather, Moon, key and tempo. "Ride here" goes to that mountain as it is now. "Keep this moment" in the menu's page keeps any other by hand.
+
+| Kept by itself | When |
+|---|---|
+| First light, Sunrise, Sunset, Last light | The Sun is there |
+| Midnight Sun, Noon without the Sun | Near the poles |
+| Longest day, Shortest day, Equinox | That date |
+| Moonrise, Moonset, Full Moon, Thin Moon | In view, sky clear enough, nothing in front |
+| Moon and a planet within 4°, two planets within 3°, Mercury | In view, after dark |
+| Five planets | All above the horizon at once, after dark |
+| Aurora | Readings say so. The nights the game puts it on by itself don't count |
+| Snow starting, Snow stopping, Rain stopping, Fog coming in | It changes while you are there. Live version only |
+| Hare, Deer, Fox | In view beside someone meditating |
+
+Each is kept once a day for each mountain, and the telescope counts as being in view. There is no list of what has not been met. Time can't be changed, so these can't be either.
+
+## Saving
+
+It saves by itself: rider, equipment, view, conversations heard, best runs and ghosts, Moments and their pictures. The Claude artifact also saves the last place chosen; elsewhere the device's location is asked for each time.
+
+| Version | Where |
+|---|---|
+| Any | On the device |
+| Claude artifact | Also in the artifact's own database, in a part only that person can read, so it follows them from phone to computer. Coordinates are rounded to 0.1° |
+
+Two devices are put together, not chosen between: settings go by which is newer, bests by which is better, and Moments are joined. A Moment deleted on one goes from the other. "Save a copy" in Moments writes everything but bests to a file, and "Load a copy" adds what is missing, including Moments deleted since. A browser may clear a site's data after some time without a visit, so outside Claude a copy is worth keeping.
+
+A ride itself is not saved part way. The game starts at the top.
 
 ## Night
 
@@ -149,7 +180,7 @@ Each star belongs to one of the twelve notes and flares when it plays. Aurora gr
 
 A small thumb movement is a slight lean. A still or shaky thumb is smoothed, a quick one is not, and coming back from a lean takes less travel than going into it. Turns are sharp when slow and longer at speed, for every kind of control.
 
-The camera keeps its height above the slope, so the way ahead stays in sight on steep ground. Looking around lasts while held, then the view returns by itself. The views are Standard, High and Close, and the choice is kept on the device.
+The camera keeps its height above the slope, so the way ahead stays in sight on steep ground. Looking around lasts while held, then the view returns by itself. The views are Standard, High and Close, and the choice is saved.
 
 The menus work with arrow keys and with a controller. The controls are listed on screen for the first three starts on a device, and in the menu.
 
@@ -174,6 +205,8 @@ Small hooks were added to `now/core` for this: separate levels for each instrume
 | `web/src/figure.js` `rider.js` | The rider's body, movement and gear |
 | `web/src/names.js` | What each mountain is called |
 | `web/src/life.js` `talk.js` `tales.js` | People, things to do, snowballs, the lift; what everyone says; conversations on the lift |
+| `web/src/moments.js` `album.js` | What there is to meet and when it counts; the page of Moments |
+| `web/src/save.js` | The save: device, database, copies, and putting them together |
 | `web/src/animals.js` | Hare, fox and deer |
 | `web/src/effects.js` | Tracks, spray, falling weather, notes |
 | `web/src/game.js` `input.js` `sound.js` `store.js` `here.js` | Modes, camera and display, controls, audio thread, bests and ghosts, place and readings |
@@ -184,4 +217,4 @@ Downhill faces the equator, as the listener does in Sound of Now, so the Sun, th
 
 ## Tests
 
-`npm test` plays back orders of touches, cancels and lost fingers that have gone wrong on a phone. `cd core && cargo test --release`. These ride every location and every trail to the finish at a set of places, run whole races, and check turns, spins, flips, falls, that rails keep speed, and that every rail ramp leads onto its rail. `PLACES=30` sets how many places, and `WHY=1` prints why a course was laid out again.
+`npm test` plays back orders of touches, cancels and lost fingers that have gone wrong on a phone, puts saves together from two devices with a database that is slow, stale or away, and checks Moments against known dates and positions. `cd core && cargo test --release`. These ride every location and every trail to the finish at a set of places, run whole races, and check turns, spins, flips, falls, that rails keep speed, and that every rail ramp leads onto its rail. `PLACES=30` sets how many places, and `WHY=1` prints why a course was laid out again.

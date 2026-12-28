@@ -22,7 +22,8 @@ vec3 globe(vec2 p,vec3 sun){float k=uFocus.w,r=length(p),ed=smoothstep(1.,.95,r)
  if(k>3.5){float y=p.y+.03*vn(vec2(p.x*5.+3.,p.y*14.))+.012*vn(p*24.);float b=sin(y*13.+.6)*.5+sin(y*23.)*.35+vn(vec2(p.x*3.,y*26.))*.4;c=mix(vec3(.60,.38,.25),vec3(.95,.87,.74),smoothstep(-.45,.55,b));float s=length((p-vec2(.28,-.34))*vec2(1.,1.9));c=mix(c,vec3(.74,.30,.18),smoothstep(.22,.12,s));}
  else if(k>2.5){c=mix(vec3(.42,.18,.09),vec3(.86,.47,.25),smoothstep(.3,.65,vn(p*2.3+4.)*.7+vn(p*6.)*.3));c=mix(c,vec3(.95),smoothstep(.84,.90,p.y+.05*vn(p*9.)));}
  else if(k>1.5)c=vec3(.98,.93,.80)*(.90+.12*vn(vec2(p.x*2.,p.y*7.)));else c=vec3(.52,.48,.44)*(.7+.5*vn(p*6.));return c*l*ed*(.75+.25*n.z)*1.15;}
-void main(){vec3 d=normalize(vD);vec3 c=skyBase(d);float up=smoothstep(-.02,.12,d.y),dark=uAir.z;
+// From where the haze on the ground leaves off, so that far ground and sky meet without a line
+void main(){vec3 d=normalize(vD);vec3 c=skyBase(normalize(vec3(d.x,max(d.y,.03),d.z)));float up=smoothstep(.0,.13,d.y),dark=uAir.z;
  vec2 q=d.xz/(max(d.y,0.)+.22);
  float push=0.,lit=0.;for(int i=0;i<uQ;i++){float a=uK[i].x,r=acos(clamp(dot(d,uN[i].xyz),-1.,1.)),l=uN[i].w*exp(-a*uK[i].y);push+=l*cos(r*uK[i].z-a*4.)*exp(-r*r*3.5)*(1.-exp(-a*12.));lit+=l*exp(-r*r*uK[i].w/(1.+a*.7))*(1.-exp(-a*7.));}
  // High cloud drawn out in strata, moved by the notes
