@@ -1,4 +1,6 @@
-# Ride
+# SNOW
+
+Sound of **NOW**, on **S**now. The folder, branch and address keep the working name `ride`.
 
 A snowboard and ski game driven by [Sound of Now](../now). The mountain belongs to a place, the light and weather are the place's own, and the music is Sound of Now's, building with the ride.
 
@@ -15,7 +17,11 @@ npm run dev      # http://localhost:5291
 
 ### Full screen on iPhone
 
-Served from its own address, Ride added to the Home Screen opens without browser bars and draws behind the clock and the home bar. iOS reads these settings when the icon is added, so an older icon has to be removed and added again. The address must be https, which the sound needs. In a Claude artifact the page is a frame inside claude.ai, so claude.ai decides the space around it.
+Served from its own address, SNOW added to the Home Screen opens without browser bars and draws behind the clock and the home bar. iOS reads these settings when the icon is added, so an older icon has to be removed and added again. The address must be https, which the sound needs. In a Claude artifact the page is a frame inside claude.ai, so claude.ai decides the space around it.
+
+## Title and menu
+
+The title shows the mountain with a rider on it, the place, its time and weather, and two choices: Ride, and Somewhere else. Each start is at a different location. Menu holds everything else: mode, location, equipment, view, finding a place, controls and details.
 
 ## Modes
 
@@ -60,29 +66,69 @@ Along the way: houses, cabins, log piles, tents, fires, stalls, boats, machines,
 
 ## Riding
 
+- Up is a tuck: lower, faster, slower to turn. Down slows to a full stop.
+- Holding jump crouches and locks the steering. The stick or keys then wind up a spin, a flip or both, a grab can be chosen, and letting go releases all of it. Longer holds jump higher.
+- Open ground gives a small hop. Height comes from ramps, drops and lips, and the way down is heavier than the way up.
+- A ramp in front of a rail carries the rider onto it. Rails keep the speed they are entered with. The score is by the metre.
 - On grass, sand and ash the board and skis stand on wheels. They fold away on snow.
-- Rails keep the speed they are entered with. The score is by the metre.
 - After a fall the rider slides to a stop, sits, gets up and sets off again. Only a fast fall includes a roll, and never more than one.
 - The boost meter shows the level as a percentage, what was just added, and what has just been used. On touch screens a ring round the button shows the same.
 
+## Off the board
+
+Stop, then keep holding down to get off. Walk anywhere, uphill too, and ride again from there.
+
+| Near | |
+|---|---|
+| People | Talk. Some lines are about the place as it is now: its weather, hour, Moon, air, the tune's key |
+| Fire, table | Sit |
+| Stall | Drink |
+| Lift | Up to the top, with company. Skip goes straight there |
+| Telescope | Moon and planets that are up now, and the start or finish |
+| Rack | Swap skis and snowboard |
+| House, cabin, tent | Knock |
+| Bell, machine | Ring, horn |
+| Anywhere | Throw a snowball |
+
+People also call out as a rider goes by, about speed, tricks and falls. Riding close to someone standing is a high five and adds boost. Computer riders talk when they pass or are passed.
+
+## Night
+
+Stars, planets and the Moon are where they are now. Aurora comes from real readings near the poles, and turns up on some nights elsewhere, more often nearer the magnetic poles.
+
+Each star belongs to one of the twelve notes and flares when it plays. Aurora grows with the bass and chords, turns magenta with the melody, and lights the snow. Both are gentler when the device asks for reduced motion.
+
 ## Controls
 
-| | Keyboard | Touch | Controller |
+| | Keyboard and trackpad | Touch | Controller |
 |---|---|---|---|
-| Steer, spin | A D, ← → | Left half, drag | Left stick |
-| Flip | W S, ↑ ↓ | Left half, drag | Left stick |
-| Jump | Hold and release Space | Right half, hold and release | A / ✕ |
-| Grab | J K L U I O | Right half, swipe and hold | X Y B, with LB / L1 for more |
+| Steer | A D, ← → | Left thumb | Left stick |
+| Tuck for speed | W, ↑ | Left thumb up | Stick up |
+| Slow, stop | S, ↓ | Left thumb down | Stick down |
+| Jump | Hold and release Space | Right side, hold and release | A / ✕ |
+| Spin, flip | A D W S while holding Space, or in the air | Left thumb while holding | Left stick while holding |
+| Grab | J K L U I O | Swipe while holding | X Y B, with LB / L1 for more |
 | Boost | E | Button | Right trigger |
-| Brake | Shift | Two fingers on the right half | Left trigger |
-| Look around | Drag with the mouse | Drag, top of screen | Right stick |
+| Get off | Stop, then hold S | Stop, then keep thumb down | Stop, then hold stick down |
+| Look around | Click and drag, or two fingers | Drag, top of screen | Right stick |
 | Change view | V | View button | Click right stick |
-| Restart | R | Pause menu | View / Create |
-| Pause | Esc | Button | Menu / Options |
+| Restart | R | Menu | View / Create |
+| Pause | Esc | Menu | Menu / Options |
+
+| On foot | Keyboard and trackpad | Touch | Controller |
+|---|---|---|---|
+| Walk | W A S D | Left thumb | Left stick |
+| Run | Shift | Thumb further | Right trigger |
+| Talk, use | E, F | Buttons | A / ✕, B / ○ |
+| Throw a snowball | J | Button | X / □ |
+| Look around | Click and drag, or two fingers | Drag, right side | Right stick |
+| Ride | Space | Button | Y / △ |
+
+Steering eases in: a small thumb movement is a slight lean, and a full turn needs a long one.
 
 The camera keeps its height above the slope, so the way ahead stays in sight on steep ground. Looking around lasts while held, then the view returns by itself. The views are Standard, High and Close, and the choice is kept on the device.
 
-The menus work with arrow keys and with a controller. The controls are listed on screen for the first three starts on a device, and in the pause menu.
+The menus work with arrow keys and with a controller. The controls are listed on screen for the first three starts on a device, and in the menu.
 
 ## Sound
 
@@ -103,6 +149,7 @@ Two small hooks were added to `now/core` for this: separate levels for each inst
 | `web/src/ground.js` `plants.js` `built.js` `sky.js` `light.js` | Terrain, trees and shadows, ramps and rails, sky, shared light |
 | `web/src/scenery.js` | Buildings, people, signs, lifts, tunnels, water |
 | `web/src/figure.js` `rider.js` | The rider's body, movement and gear |
+| `web/src/life.js` `talk.js` | People, things to do, snowballs, the lift; what everyone says |
 | `web/src/effects.js` | Tracks, spray, falling weather, notes |
 | `web/src/game.js` `input.js` `sound.js` `store.js` `here.js` | Modes, camera and display, controls, audio thread, bests and ghosts, place and readings |
 | `web/public/worklet.js` | Audio thread |
@@ -112,4 +159,4 @@ Downhill faces the equator, as the listener does in Sound of Now, so the Sun, th
 
 ## Tests
 
-`cd core && cargo test --release`. These ride every location and every trail to the finish at a set of places, run whole races, and check turns, spins, flips, falls and that rails keep speed. `PLACES=30` sets how many places, and `WHY=1` prints why a course was laid out again.
+`cd core && cargo test --release`. These ride every location and every trail to the finish at a set of places, run whole races, and check turns, spins, flips, falls, that rails keep speed, and that every rail ramp leads onto its rail. `PLACES=30` sets how many places, and `WHY=1` prints why a course was laid out again.
