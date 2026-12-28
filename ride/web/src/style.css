@@ -2,7 +2,7 @@
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;background:#0b1020;color:#fff;font:400 16px/1.4 ui-rounded,"SF Pro Rounded",system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
-canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
 /* Opened from a Home Screen: the whole screen, behind the clock and the home bar. iOS measures 100% short there. */
 .app,.app body{height:100lvh}.app :is(canvas,#door,#hud,.panel,#talk,#sight,#veil){bottom:auto;height:100lvh}
 button{all:unset;cursor:pointer;min-height:44px;display:inline-flex;align-items:center;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
@@ -67,6 +67,7 @@ body.touch #chips{justify-content:flex-end;flex-direction:column-reverse;align-i
 /* Through the telescope */
 #sight{position:fixed;inset:0;pointer-events:none;background:radial-gradient(circle at 50% 50%,#0000 min(44vw,44vh),#04060c min(44.6vw,44.6vh))}
 #sight>div{position:absolute;left:max(24px,6vw);top:calc(64px + env(safe-area-inset-top));font-variant-numeric:tabular-nums}#sight b{font-weight:300;font-size:clamp(26px,3.4vw,42px);line-height:1.1}#sight dl{margin:6px 0 0}#sight dl div{display:flex;gap:14px}#sight dt{opacity:.75;width:7.4em}#sight dd{margin:0}
+#lost{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:6px;background:#0b1020}#lost p{margin:0;font-size:19px}
 #veil{position:fixed;inset:0;background:#0b1020;opacity:0;pointer-events:none;transition:opacity .4s}#veil.on{opacity:1}
 @media (max-width:560px){#door h1{font-size:clamp(76px,29vw,150px)}#boost{width:min(52vw,210px)}#fork{padding:0 20px;top:17%}#hud:has(#tips:not(.gone)) #fork{top:46%}#calls{top:26%}#tips{width:calc(100vw - 40px);font-size:14px;bottom:auto;top:calc(112px + env(safe-area-inset-top))}#hud:has(#tips:not(.gone)) #calls{top:34%}#tips dt{width:8.2em}.panel{justify-content:flex-start}}
 @media (max-height:480px){#speed b{font-size:36px}#boost{margin-top:4px}#fork{top:30%}#door h1{font-size:min(38vh,20vw)}#calls{top:6px}#tips{bottom:96px;font-size:13px}.panel{justify-content:flex-start}}

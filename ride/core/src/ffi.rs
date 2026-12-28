@@ -55,6 +55,14 @@ fn tell(st: &mut [f32], a: &Rider, b: &Rider, t: f32, m: &Mountain) {
     st[..s.len()].copy_from_slice(&s); st[44..48].copy_from_slice(&[b.rise, b.calm, b.wet, b.fell]); st[48..57].copy_from_slice(&[b.tuck, b.skid, b.wind.0, b.wind.1, b.parked as u8 as f32, b.foot as u8 as f32, a.gait + (b.gait - a.gait) * t, b.hold, b.aim as f32]);
 }
 
+/// How far to either side a light is drawn in from: further at speed, when it is hardest to line up. Also in web/src/effects.js.
+fn reach(speed: f32) -> f32 { 2.8 + 1.6 * smooth(5.0, 24.0, speed) }
+/// Touched, or near enough as you draw level with it. `q`: from the rider to the light.
+fn caught(q: V3, v: V3) -> bool {
+    let (l, s) = ((q.x * q.x + q.z * q.z).sqrt(), (v.x * v.x + v.z * v.z).sqrt()); if l < 1.6 { return q.y.abs() < 2.3; }
+    l < reach(s) && q.y.abs() < 3.0 && s > 0.5 && (q.x * v.x + q.z * v.z) / s < 1.0
+}
+
 impl Game {
     fn tick(&mut self) {
         let Game { c, r, was, i, rivals, ev, taken, .. } = self; let m = &c.m; *was = r.clone(); if !self.going { return; }
@@ -64,7 +72,7 @@ impl Game {
         // Lights along the way: touch one and it sounds. A note is only missed once every copy of it is behind.
         let d = r.d(); let body = r.p + r.up * 0.9; while self.next < c.notes.len() && -c.notes[self.next].p.z < d - 3.5 { let n = &c.notes[self.next]; self.next += 1; let last = c.notes.get(self.next).map_or(true, |q| q.id != n.id); let k = n.id as usize; if last && taken[k] == 0 { taken[k] = 2; if self.streak > 2 { ev.push((Kind::Missed, [self.streak as f32, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0])); } self.streak = 0; } }
         let per = c.notes.iter().map(|n| n.tone as usize + 1).max().unwrap_or(1);
-        for j in self.next.saturating_sub(4)..c.notes.len() { let n = &c.notes[j]; if -n.p.z > d + 6.0 { break; } let k = n.id as usize; if taken[k] != 0 { continue; } let q = n.p - body; if q.x * q.x + q.z * q.z < 2.6 && q.y.abs() < 2.3 {
+        for j in self.next.saturating_sub(4)..c.notes.len() { let n = &c.notes[j]; if -n.p.z > d + 6.0 { break; } let k = n.id as usize; if taken[k] != 0 { continue; } let q = n.p - body; if caught(q, r.v) {
             taken[k] = 1; self.streak += 1; self.got += 1; r.meter = (r.meter + 0.012).min(1.0); let pts = 20.0 * (1 + self.streak / 8).min(5) as f32; r.score += pts;
             ev.push((Kind::Note, [k as f32, n.tone as f32, self.streak as f32, (q.x * 0.4).clamp(-1.0, 1.0), pts, 0.0, 0.0, 0.0]));
             if n.tone as usize + 1 == per && k + 1 >= per && taken[k + 1 - per..=k].iter().all(|t| *t == 1) { self.whole += 1; r.score += 500.0; r.meter = (r.meter + 0.12).min(1.0); ev.push((Kind::Phrase, [500.0, self.whole as f32, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0])); }
@@ -131,7 +139,7 @@ pub unsafe extern "C" fn ride_trees(g: *mut Game, x: f32, z: f32, r: f32) -> i32
 
 /// The riding half of the sound, for the audio thread
 #[no_mangle] pub extern "C" fn drive_new(sr: f32) -> *mut Drive { Box::into_raw(Box::new(Drive::new(sr))) }
-/// Ten numbers, in the order of `Ride`
+/// Eleven numbers, in the order of `Ride`
 #[no_mangle] pub unsafe extern "C" fn drive_want(d: *mut Drive) -> *mut f32 { &mut (*d).want as *mut Ride as *mut f32 }
 #[no_mangle] pub unsafe extern "C" fn drive_event(d: *mut Drive, n: *mut now::Now, kind: i32, a: f32, b: f32, c: f32) { if let Some(e) = &(*n).e { (*d).event(e, kind, a, b, c); } }
 /// In place of `now_render`
@@ -144,9 +152,20 @@ mod tests {
     use super::*;
     fn world() -> Vec<f64> { let mut w = vec![f64::NAN; now_core::world::FIELDS.len()]; w[0] = 40.8; w[1] = -74.2; w }
     #[test]
+    fn lights_come_to_you_but_not_from_across_the_slope() {
+        let v = v3(0.0, 0.0, -22.0); assert!(caught(v3(1.0, 0.5, -1.0), v) && caught(v3(4.0, 0.5, -0.5), v)); assert!(!caught(v3(4.0, 0.5, -8.0), v), "still ahead"); assert!(!caught(v3(5.0, 0.0, 0.0), v), "too far"); assert!(!caught(v3(2.5, 4.0, 0.0), v), "jumped over"); assert!(!caught(v3(2.5, 0.0, 0.0), V3::default()), "standing still");
+    }
+    #[test]
     fn a_whole_race_runs() { unsafe {
         let w = world(); for face in 0..12 { let g = ride_new(w.as_ptr(), 1798380000.0, 20814, face); ride_restart(g, 0, 5, 0); ride_go(g); let mut places = vec![]; let mut notes = 0;
         for k in 0..60 * 220 { let gm = &mut *g; let mut i = follow(&gm.c.m, &gm.r, &Style { flair: 0.6, pick: 6, ..Style::plain() }); i.boost = 1.0; ride_input(g, i.steer, i.pitch, i.jump, i.brake, i.boost, i.grab as i32, 9.0, 0.0); ride_step(g, 1.0 / 60.0); let n = ride_events(g); for e in 0..n as usize { if (&(*g).out)[e * 9] == Kind::Note as u8 as f32 { notes += 1; } } if k % 1500 == 0 { places.push((*g).st[43]); } if (*g).r.finished { break; } }
         let gm = &*g; assert!(gm.r.finished); let ends: Vec<f32> = gm.rivals.iter().map(|q| q.r.d() - gm.r.d()).collect(); println!("face {face}: {:.0} s, {} notes of {}, {} whole, score {:.0}, falls {}, places {places:?}, rivals at the line {ends:.0?}", gm.r.t, notes, gm.c.notes.len(), gm.whole, gm.r.score, gm.r.falls); assert!(notes * 4 > gm.c.count); ride_free(g); }
+    } }
+    /// How many lights someone gets who rides to one side of the line
+    #[test]
+    fn riding_off_the_line_still_plays_the_tune() { unsafe {
+        let w = world(); for off in [0.0f32, 2.0, 3.0, 4.0, 6.0] { let (mut got, mut all) = (0, 0); for face in [0, 5, 8, 10] { let g = ride_new(w.as_ptr(), 1798380000.0, 20814, face); ride_restart(g, 0, 0, 0); ride_go(g);
+            for _ in 0..60 * 220 { let gm = &mut *g; let i = follow(&gm.c.m, &gm.r, &Style { lane: off, ..Style::plain() }); ride_input(g, i.steer, i.pitch, i.jump, i.brake, 0.0, 0, 9.0, 0.0); ride_step(g, 1.0 / 60.0); ride_events(g); if (*g).r.finished { break; } } got += (*g).got; all += (*g).c.count; ride_free(g); }
+            println!("{off} m to one side: {:.0}% of the lights", 100.0 * got as f32 / all as f32); if off == 0.0 { assert!(got as f32 > 0.6 * all as f32); } }
     } }
 }

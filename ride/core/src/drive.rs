@@ -14,11 +14,13 @@ use now_core::score::{Ev, Role, CHAPTER};
 pub struct Ride { /// 0 still, 1 very fast
     pub speed: f32, /// How much of the band to bring in, 0..1
     pub flow: f32, pub air: f32, pub slip: f32, pub rail: f32, pub boost: f32, pub down: f32, /// 0 snow, 1 bare ground
-    pub ground: f32, pub lean: f32, pub on: f32 }
+    pub ground: f32, pub lean: f32, pub on: f32, /// 1 while there is to be music, 0 for only the snow and the weather
+    pub music: f32 }
 
 struct Soon { wait: usize, ev: Ev }
 pub struct Drive {
-    sr: f32, pub want: Ride, is: Ride, band: f32, step: i64, soon: Vec<Soon>, r: Rng, hp: [Svf; 2], lp: [Svf; 2], cut: f32, close: f32,
+    sr: f32, pub want: Ride, is: Ride, band: f32, step: i64, soon: Vec<Soon>, r: Rng, hp: [Svf; 2], lp: [Svf; 2], cut: f32, close: f32, /// How far the music has faded in, or -1 before the first block
+    music: f32,
     nz: [Noise; 3], wind: [Svf; 2], edge: [Svf; 2], ring: Svf, thump: (f32, f32), hiss: OnePole, enc: [[f32; CH]; 4], tone: f32,
     /// A short burst of noise: how long ago, how loud, where, how quickly it dies
     tap: (f32, f32, f32, f32), tapped: Svf,
@@ -28,7 +30,7 @@ fn ev(role: Role, inst: Inst, midi: f32, vel: f32, dur: f32, az: f32, el: f32, g
 
 impl Drive {
     pub fn new(sr: f32) -> Drive {
-        Drive { sr, want: Ride::default(), is: Ride::default(), band: 0.0, step: i64::MIN, soon: vec![], r: Rng::new(11), hp: [Svf::default(); 2], lp: [Svf::default(); 2], cut: 14.0, close: 19000.0, nz: [Noise::new(77), Noise::new(1234567), Noise::new(991)],
+        Drive { sr, want: Ride::default(), is: Ride::default(), band: 0.0, step: i64::MIN, soon: vec![], r: Rng::new(11), hp: [Svf::default(); 2], lp: [Svf::default(); 2], cut: 14.0, close: 19000.0, music: -1.0, nz: [Noise::new(77), Noise::new(1234567), Noise::new(991)],
             wind: [Svf::default(); 2], edge: [Svf::default(); 2], ring: Svf::default(), thump: (0.0, 0.0), hiss: OnePole::default(), enc: [encode_wide(1.1, 0.1, 0.4), encode_wide(-1.1, 0.1, 0.4), encode_wide(0.0, -0.5, 0.3), encode_wide(0.0, -0.3, 0.6)], tone: 0.0, tap: (0.0, 0.0, 900.0, 30.0), tapped: Svf::default() }
     }
     fn later(&mut self, secs: f32, ev: Ev) { if self.soon.len() < 96 { self.soon.push(Soon { wait: (secs.max(0.0) * self.sr) as usize, ev }); } }
@@ -110,7 +112,8 @@ impl Drive {
             if is.on > 0.5 && self.want.down < 0.5 { self.sixteenth(e, k, 0.0); }
         }
         // The place's own band makes room, and its tune steps forward when you are flying
-        let b = self.band * is.on; let lv = &mut e.level; let to = |x: &mut f32, y: f32| *x = ease(*x, y, 0.4, dt);
+        let b = self.band * is.on; if self.music < 0.0 { self.music = 0.0; e.level.fill(0.0); } self.music = (self.music + if w.music > 0.5 { dt / 7.0 } else { -dt / 2.5 }).clamp(0.0, 1.0); let mu = self.music * self.music * (3.0 - 2.0 * self.music);
+        let lv = &mut e.level; let to = |x: &mut f32, y: f32| *x = ease(*x, y * mu, 0.4, dt); for k in [Role::Counter, Role::Answer, Role::Sky, Role::Rain] { to(&mut lv[k as usize], 1.0); }
         to(&mut lv[Role::Beat as usize], 1.0); to(&mut lv[Role::Bass as usize], 1.0); to(&mut lv[Role::Bed as usize], 1.0 - 0.22 * b); to(&mut lv[Role::Ground as usize], 1.0 - 0.45 * b); to(&mut lv[Role::Lead as usize], 1.0 + 0.35 * b + 0.25 * is.boost); to(&mut lv[Role::Pulse as usize], 1.0 + 0.25 * b);
         let mut k = 0; while k < self.soon.len() { if self.soon[k].wait < BLOCK { let s = self.soon.swap_remove(k); e.play(s.ev, s.wait); } else { self.soon[k].wait -= BLOCK; k += 1; } }
         e.block(); self.foley(e, &is);
@@ -125,18 +128,36 @@ impl Drive {
 
     /// Wind past the ears, the edge in the ground, and the weight of a landing
     fn foley(&mut self, e: &mut Engine, s: &Ride) {
-        let sr = self.sr; let v = s.speed * s.on; let wind = 0.085 * v * v * (1.0 + 0.5 * s.air); let grit = s.ground; let chord = e.harmony().0;
+        let sr = self.sr; let v = s.speed * s.on; let bare = 1.0 - self.music; let wind = (0.085 * v * v + 0.030 * bare * v) * (1.0 + 0.5 * s.air); let grit = s.ground; let chord = e.harmony().0;
         let aim = hz(chord.root_in(if grit > 0.5 { 72 } else { 84 }) as f32 + 7.0); self.tone = if self.tone < 1.0 { aim } else { ease(self.tone, aim, 0.2, BLOCK as f32 / sr) };
         for (i, w) in self.wind.iter_mut().enumerate() { w.set(260.0 + 1150.0 * v + 90.0 * i as f32 + 160.0 * s.air, 0.75, sr); }
         self.edge[0].set((2300.0 + 2100.0 * s.slip) * (1.0 - 0.6 * grit), 0.7, sr); self.edge[1].set(700.0 - 250.0 * grit, 0.6, sr); self.ring.set(self.tone, 7.0, sr); self.hiss.set(3800.0, sr);
-        let touch = (1.0 - s.air).max(0.0) * (1.0 - s.rail); let glide = 0.020 * v * touch; let cut = 0.20 * s.slip * (0.25 + 0.75 * v) * touch; let scrape = 0.10 * s.rail * (0.4 + 0.6 * v); let (mut t, a) = self.thump; let body = 0.10 * s.down; let (mut u, loud, at, dies) = self.tap; self.tapped.set(at, 0.8, sr);
+        let touch = (1.0 - s.air).max(0.0) * (1.0 - s.rail); let glide = 0.020 * (1.0 + bare) * v * touch; let cut = 0.20 * s.slip * (0.25 + 0.75 * v) * touch; let scrape = 0.10 * s.rail * (0.4 + 0.6 * v); let (mut t, a) = self.thump; let body = 0.10 * s.down; let (mut u, loud, at, dies) = self.tap; self.tapped.set(at, 0.8, sr);
+        let near = 1.0 + 3.4 * bare; // closer while there is no music over it
         for k in 0..BLOCK {
             let (n0, n1, n2) = (self.nz[0].next(), self.nz[1].next(), self.nz[2].next()); let (a0, a1) = (self.wind[0].tick(n0).1 * wind, self.wind[1].tick(n1).1 * wind);
             let hi = self.edge[0].tick(n2).1; let lo = self.edge[1].tick(n2).1; let ring = self.ring.tick(n2).1; let mut x = hi * (cut + glide * 0.6) + lo * (glide + cut * 0.45 + body) + ring * (cut * 0.30 + scrape);
             if a > 0.0 { let env = (-t * 17.0).exp(); x += a * 0.34 * (env * (std::f32::consts::TAU * (62.0 * t + 0.9 * (1.0 - (-t * 30.0).exp()))).sin() + (-t * 26.0).exp() * self.hiss.lp(n1) * 0.55); t += 1.0 / sr; }
             if loud > 0.0 { let env = (-u * dies).exp() * (u * 400.0).min(1.0); x += self.tapped.tick(n0 * (0.55 + 0.45 * n1.abs() * 2.0)).1 * loud * env * 0.6; u += 1.0 / sr; }
-            for c in 0..CH { e.bus[c][k] += a0 * self.enc[0][c] + a1 * self.enc[1][c] + x * self.enc[if s.rail > 0.5 { 2 } else { 3 }][c]; }
+            for c in 0..CH { e.bus[c][k] += near * (a0 * self.enc[0][c] + a1 * self.enc[1][c] + x * self.enc[if s.rail > 0.5 { 2 } else { 3 }][c]); }
         }
         self.thump = if t > 0.6 { (0.0, 0.0) } else { (t, a) }; self.tap = if u > 0.9 { (0.0, 0.0, at, dies) } else { (u, loud, at, dies) };
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*; use now_core::scenes::SCENES;
+    /// How loud each second is, in dB, riding along with the music as `music(t)` says
+    fn levels(secs: usize, want: impl Fn(f32) -> Ride) -> Vec<f32> {
+        const SR: f32 = 48000.0; let mut e = Engine::new(SR, SCENES[0].world(), 1798380060.0); e.set_output(1); let mut d = Drive::new(SR); let mut v = vec![(0.0f32, 0); secs];
+        for b in 0..(secs as f32 * SR) as usize / BLOCK { let t = (b * BLOCK) as f32 / SR; d.want = want(t); let (mut l, mut r) = ([0f32; BLOCK], [0f32; BLOCK]); d.render(&mut e, &mut l, &mut r); let q = &mut v[(t as usize).min(secs - 1)]; for x in l.iter().chain(&r) { assert!(x.is_finite()); q.0 += x * x; q.1 += 1; } }
+        v.iter().map(|(s, n)| 10.0 * (s / (*n).max(1) as f32 + 1e-12).log10()).collect()
+    }
+    #[test]
+    fn music_waits_for_the_ride_and_then_fades_in() {
+        let on = |t: f32, music: f32| Ride { speed: 0.35, on: 1.0, music: if t < 10.0 { 0.0 } else { music }, slip: 0.1, ..Default::default() };
+        let (quiet, both) = (levels(24, |t| on(t, 0.0)), levels(24, |t| on(t, 1.0))); println!("title {:.0?}\nride  {:.0?}", quiet, both);
+        assert!(quiet[4..].iter().all(|x| *x > -60.0 && *x < -24.0) && quiet[8..].iter().sum::<f32>() / 16.0 > -36.0, "ski sounds alone, but heard"); assert!((both[9] - quiet[9]).abs() < 0.1); assert!(both[11] - both[9] < 6.0, "no jump"); assert!(both[20..].iter().sum::<f32>() / 4.0 > quiet[20..].iter().sum::<f32>() / 4.0 + 6.0, "music arrives");
     }
 }

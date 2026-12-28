@@ -23,6 +23,8 @@ Served from its own address, SNOW added to the Home Screen opens without browser
 
 The title shows a mountain with a rider on it, its name, time and weather, and two choices: Ride, and Another mountain. The mountain has a name of its own, chosen by the same coordinates that shape it, since most places have no mountain. The place itself is in the menu, as where the conditions come from. Each start is at a different location. Menu holds everything else: mode, location, equipment, view, finding a place, controls and details.
 
+Snow, wind and weather can be heard on the title. Music fades in over about seven seconds when a ride starts. Browsers that hold sound back until a page is touched, as on iPhone, start at the first touch.
+
 ## Modes
 
 | | |
@@ -61,7 +63,7 @@ Along the way: houses, cabins, log piles, tents, fires, stalls, boats, machines,
 | Local date | Jumps, rails and note positions |
 | Climate, green cover, aridity, volcanic regions | Snow line, then grass, sand or volcanic ash |
 | Sun, moon, cloud, haze, rain, snow, wind | Light, visibility, what falls, headlamp at night |
-| Tune | Lights along the way down, one for each note |
+| Tune | Lights along the way down, one for each note. Passing within about 3 m catches one, 4.4 m at speed |
 | Beat | Countdown, and extra points for landing on it |
 
 ## Riding
@@ -162,4 +164,4 @@ Downhill faces the equator, as the listener does in Sound of Now, so the Sun, th
 
 ## Tests
 
-`cd core && cargo test --release`. These ride every location and every trail to the finish at a set of places, run whole races, and check turns, spins, flips, falls, that rails keep speed, and that every rail ramp leads onto its rail. `PLACES=30` sets how many places, and `WHY=1` prints why a course was laid out again.
+`npm test` plays back orders of touches, cancels and lost fingers that have gone wrong on a phone. `cd core && cargo test --release`. These ride every location and every trail to the finish at a set of places, run whole races, and check turns, spins, flips, falls, that rails keep speed, and that every rail ramp leads onto its rail. `PLACES=30` sets how many places, and `WHY=1` prints why a course was laid out again.
