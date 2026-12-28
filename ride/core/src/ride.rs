@@ -247,7 +247,8 @@ impl Rider {
         let off = self.p - (r.a + ab * t0); let on = r.a + ab * t; self.p = on + off * (-dt / 0.045f32).exp(); self.up = self.up.lerp(UP, 1.0 - (-dt / 0.08f32).exp()).unit();
         // Steering turns the board across the rail
         let want = dir.x.atan2(-dir.z) + if self.held { 0.0 } else { steer * FRAC_PI_2 }; self.yaw += wrap(want - self.yaw, TAU) * (1.0 - (-dt / 0.09f32).exp()); self.fwd = self.heading().flat(self.up).unit();
-        if released || !(0.0..=1.0).contains(&t) {
+        // Only past the end it is heading for: a rider can be put on a hand's breadth before the start
+        if released || if self.rail_way > 0.0 { t > 1.0 } else { t < 0.0 } {
             let time = self.rail_time; self.rail = -1; self.off_rail = 0.5; self.air_time = 0.0; if time > 0.12 { self.award(0.0, 0.0, 0, 0.0, self.far.max(1.0), 1.0, 9.0_f32.min(beat), ev); } ev.push((Kind::RailOff, [time, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]));
 let k = self.crouch; let w = self.wind; let ski = self.kit == 1; if released { self.v += UP * (1.7 + 2.9 * k) + v3(steer * 1.6 * (1.0 - k), 0.0, 0.0); } else { self.v.y += 0.5; } self.take_off(0.0, ev); if released { self.loose(w, ski); self.popped = true; self.free = (true, true); } else { self.free.0 = true; }
         }
@@ -330,9 +331,9 @@ mod tests {
     #[test]
     fn a_rail_ramp_puts_you_on_the_rail() {
         // Half a metre off line, a metre, steering or not, jumping or not: the rail is still there
-        let (mut on, mut n, mut hop) = (0, 0, [0, 0]); for day in 0..5 { let c = crate::course::Course::new(&facts(40.8, -74.2), Face::Park, day, &[]); for q in c.m.rails.iter() { for off in [-1.2, -0.6, 0.0, 0.6, 1.2] { for jump in [false, true] { for v in [9.0, 15.0, 22.0] {
+        let (mut on, mut n, mut hop) = (0, 0, [0, 0]); for day in 0..5 { let c = crate::course::Course::new(&facts(40.8, -74.2), Face::Park, day, &[]); for q in c.m.rails.iter() { for off in [-1.2, -0.6, 0.0, 0.6, 1.2] { for jump in [false, true] { for v in [9.0, 13.0, 15.0, 18.5, 22.0, 24.7] {
             let w = v3(q.b.x - q.a.x, 0.0, q.b.z - q.a.z).unit(); let side = v3(-w.z, 0.0, w.x); let mut r = Rider::start(&c.m, 0.0, 0); r.p = v3(q.a.x, 0.0, q.a.z) - w * 22.0 + side * off; r.p.y = c.m.height(r.p.x, r.p.z); r.yaw = w.x.atan2(-w.z); r.v = w * v; let mut ev = vec![]; let mut got = false;
-            for _ in 0..600 { let left = (v3(q.a.x, 0.0, q.a.z) - r.p).dot(w); r.step(&c.m, Input { jump: if jump && left > 1.5 { 1.0 } else { 0.0 }, ..Default::default() }, &mut ev); if r.rail >= 0 { got = true; break; } if left < -14.0 { break; } } n += 1; on += got as i32; if jump { hop[0] += got as i32; hop[1] += 1; } } } } } }
+            for _ in 0..600 { let left = (v3(q.a.x, 0.0, q.a.z) - r.p).dot(w); r.step(&c.m, Input { jump: if jump && left > 1.5 { 1.0 } else { 0.0 }, ..Default::default() }, &mut ev); if r.rail >= 0 && r.rail_time > 0.25 { got = true; break; } if left < -14.0 { break; } } n += 1; on += got as i32; if jump { hop[0] += got as i32; hop[1] += 1; } } } } } }
         println!("{on} of {n} got on, {} of {} when jumping", hop[0], hop[1]); assert!(on * 100 > n * 93);
     }
     #[test]

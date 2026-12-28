@@ -8,7 +8,7 @@ const RAMP = { v: `attribute vec4 aR;varying vec3 vP,vN;varying vec4 vR;void mai
   f: `precision highp float;varying vec3 vP,vN;varying vec4 vR;uniform vec3 uTint;uniform float uBeat;${GLSL}${SURFACE}
 void main(){vec3 v=vP-cameraPosition;float dist=length(v);vec3 e=v/dist,n=normalize(vN);if(dot(n,e)>0.)n=-n;vec3 c;float sh=shade(vP);
  if(vR.w>.5)c=surface(vP,n,vec4(1.,.8*(1.-vR.z),1.,0.),dist,e)*mix(vec3(.93,.96,1.),vec3(.62,.70,.84),vR.z);
- else{float b=vR.x*4.6,g=fract(b);float w=hash(vec2(floor(b),3.));vec3 a=mix(vec3(.30,.19,.10),vec3(.46,.32,.19),w)*(.8+.4*vn(vec2(vR.y*2.,floor(b)*7.+vR.x*20.)))*smoothstep(0.,.06,g)*(1.-.45*vR.z);c=a*(uKey*max(dot(n,uSun),0.)*sh+uAmb*(.7+.3*n.y)+lamp(vP,n));}
+ else{float b=vR.x*4.6,g=fract(b),fw=fwidth(b);float w=hash(vec2(floor(b),3.));vec3 a=mix(vec3(.30,.19,.10),vec3(.46,.32,.19),w)*(.8+.4*vn(vec2(vR.y*2.,floor(b)*7.+vR.x*20.)))*(1.-.75*smoothstep(.05+fw,.0,min(g,1.-g))*smoothstep(.9,.2,fw))*(1.-.45*vR.z);c=a*(uKey*max(dot(n,uSun),0.)*sh+uAmb*(.7+.3*n.y)+lamp(vP,n));}
  // Dye along the lip and up both sides, so the take-off reads from far away
  float line=max(smoothstep(.20,.17,abs(vR.x-.34)),max(smoothstep(.06,.04,abs(abs(vR.y)-.96)),smoothstep(.07,.04,abs(vR.x-1.6-abs(vR.y)*.9))*step(abs(vR.y),.45)))*(1.-vR.z);vec3 t=uTint*(uKey*.7+uAmb*.8+uAir.z*(.5+.6*uBeat))+lamp(vP,n)*uTint*.5;c=mix(c,t,line*.88);
  gl_FragColor=vec4(show(air(c,v,dist)),1.);}` };

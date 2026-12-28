@@ -31,11 +31,13 @@ const here = new Here({ state(s) { light(s, state ? .35 : 1); }, name: line, wor
 /** Where the planets and stars are now */
 function heavens() { if (!G || !isFinite(here.world.lat)) return; skyNow = G.sky(here.world, Date.now() / 1000); if (state) sky.feel(state, skyNow, here.world.lat, here.world.lon, aurora); }
 setInterval(heavens, 3e4);
-function light(s, k) { feel(s, k); aurora = lights(s, here.world, day || today()); sky.feel(s, null, here.world.lat, here.world.lon, aurora); state = s; if (info) U.uEarth.value.set(+(info.earth === 1), +(info.earth === 2), s.green, 0); U.uLamp.value.w = clamp((3 - s.alt) / 7) * 1.15; body.style.setProperty('--tint', '#' + U.uTint.value.getHexString()); }
+function light(s, k) { feel(s, k); aurora = lights(s, here.world, day || today()); sky.feel(s, null, here.world.lat, here.world.lon, aurora); state = s; if (info) U.uEarth.value.set(+(info.earth === 1), +(info.earth === 2), s.green, 0); if (info) { const [much, line] = WOODS[face]; U.uWood.value.set(info.earth ? 0 : much * clamp(.35 + s.green), info.drop * line); } U.uLamp.value.w = clamp((3 - s.alt) / 7) * 1.15; body.style.setProperty('--tint', '#' + U.uTint.value.getHexString()); }
 const named = () => { const p = here.place; return p ? p.name || `${Math.abs(p.lat).toFixed(1)}° ${p.lat < 0 ? 'S' : 'N'}, ${Math.abs(p.lon).toFixed(1)}° ${p.lon < 0 ? 'W' : 'E'}` : ''; };
 const COUNT = 12, SPOTS = ['Summit', 'Ridge', 'Chute', 'Cliffs', 'Glacier', 'Forest', 'Canyon', 'Quarry', 'Park', 'Village', 'Lake', 'Bay'];
 /** Where nothing grows, the forest is boulders, and where there is never ice, the glacier is open sand or rock */
 // The colour of each location's rock
+/** How wooded each location is in the distance, and how far up its mountain trees grow */
+const WOODS = [[1, .56], [1, .24], [1, .38], [.9, 1.1], [.5, .3], [1, 1.25], [.5, 1.1], [.8, 1.1], [.9, 1.05], [.9, 1.05], [1, 1.1], [1, 1.1]];
 const ROCK = [[.92, .98, 1.12], [.62, .65, .72], [.55, .56, .62], [1.75, 1.62, 1.36], [1, 1, 1], [.80, .86, .72], [1, 1, 1], [1, 1, 1], [1.05, .98, .90], [1.10, 1.04, 1], [1.65, 1.20, 1.02], [.74, .82, .92]];
 const faceName = i => { const f = infos[i]; return i === 5 && f?.earth ? 'Boulders' : i === 4 && f && f.line <= 0 ? ['Moraine', 'Dunes', 'Lava field'][f.earth] : SPOTS[i]; };
 const laneName = l => { const bare = info.earth > 0 || (face === 4 && info.line <= 0); return { main: 'Main run', glade: face === 4 && info.line > 0 ? 'Ice towers' : bare ? 'Boulders' : 'Glade', cliff: `Cliff, ${Math.round(l.tall)} m`, rest: { 1: 'Camp', 4: 'Camp', 6: 'Camp', 9: 'Square', 10: 'Lakeside', 11: 'Harbour' }[face] ?? 'Lodge', gully: 'Gully', tunnel: 'Tunnel', pipe: 'Halfpipe', bowl: 'Bowl', rails: 'Rails', rim: `Rim, ${Math.round(l.tall)} m`, roofs: 'Rooftops', alley: 'Alley' }[l.way]; };
@@ -236,7 +238,7 @@ function menu(on = !menuOpen) { menuOpen = on; $('stop').hidden = !on; $('door')
 const again = () => { if (phase === 'door' || $('find').open) return; begin(); }, title = () => { sound.wake()?.catch(() => {}); $('stop').hidden = $('done').hidden = true; menuOpen = dirty = false; $('door').classList.remove('under'); mode = 'free'; attract(); picks(); };
 async function away(p) { const music = !!sound.node; if (await settle(p) && music) { sound.wake()?.catch(() => {}); sound.play(here.world); } }
 /** Taken to another place in the world, and to any of its locations */
-const elsewhere = () => { const from = ELSEWHERE.filter(p => p[0] !== here.place?.name), [name, lat, lon] = from[Math.floor(Math.random() * from.length)]; opened ??= sound.open(); fade(async () => { face = Math.floor(Math.random() * COUNT); if (phase !== 'door') dirty = true; await away({ name, lat, lon }); }); };
+const elsewhere = () => { const from = ELSEWHERE.filter(p => p.name !== here.place?.name), to = from[Math.floor(Math.random() * from.length)]; opened ??= sound.open(); fade(async () => { face = Math.floor(Math.random() * COUNT); if (phase !== 'door') dirty = true; await away({ ...to }); }); };
 // A guess from the time zone is replaced by the device's own answer, if it will give one
 async function set() { if (!ready) return; $('door').classList.remove('under'); const g = here.place?.guess; opened ??= sound.open(); const p = g ? await device() : null; start(p && !p.guess ? p : null); }
 $('go').onclick = set; $('door').onclick = e => { if (!e.target.closest('button')) set(); }; $('d-else').onclick = $('b-else').onclick = elsewhere; $('d-menu').onclick = () => menu(true); $('b-here').onclick = async () => { if (phase !== 'door') dirty = true; away(await device()); };

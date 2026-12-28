@@ -14,6 +14,7 @@ float shade(vec3 at){if(uSun.y<.02)return 1.;float s=1.;vec3 a=uRider.xyz-at;if(
  vec2 q=(at.xz-uShadeAt.xy)/uShadeAt.z+.5;vec2 b=min(q,1.-q);float k=smoothstep(0.,.08,min(b.x,b.y));return s*(1.-k*texture2D(uShade,q).r*uShadeAt.w);}
 float fbr(vec2 p){float a=.5,s=0.;for(int i=0;i<4;i++){s+=a*vn(p);p=mat2(1.62,1.18,-1.18,1.62)*p+17.3;a*=.5;}return s;}
 // n: rough normal, k: light from the terrain, how groomed, how snowy, how much ice
+uniform vec2 uWood; // how wooded, and how high trees grow
 vec3 surface(vec3 P,vec3 n0,vec4 k,float dist,vec3 e){vec2 p=P.xz;float near=exp(-dist/42.),mid=exp(-dist/260.);
  float w=smoothstep(.34,.66,k.z+(vn(p*.42)-.5)*.62*step(.001,k.z)*step(k.z,.999)+(vn(p*2.3)-.5)*.34*step(.001,k.z)*step(k.z,.999));
  vec2 lump=vec2(vn(p*.9+7.)-vn(p*.9+vec2(7.35,7.)),vn(p*.9+7.)-vn(p*.9+vec2(7.,7.35)));
@@ -48,7 +49,10 @@ vec3 surface(vec3 P,vec3 n0,vec4 k,float dist,vec3 e){vec2 p=P.xz;float near=exp
  if(dist<55.){vec2 c=floor(p*34.);float r=hash(c),tw=fract(r*37.+dot(e,vec3(19.,31.,23.))*(.6+r));vec2 q=fract(p*34.)-.5;float gl=step(.972,r)*smoothstep(.93,1.,tw)*smoothstep(.4,.05,length(q))*2.2*exp(-dist/20.);snow+=(uKey*sh+lp*1.2)*gl;ground+=(uKey*sh+lp)*gl*.35*max(uEarth.x,uEarth.y);}
  float iced=max(k.w,uSpot.y*.85*smoothstep(.56,.70,vn(p*.040)+.22*(vn(p*.35)-.5))*(1.-steep))*w;
  if(iced>.01){vec3 m=normalize(n0+vec3(lump.x,0.,lump.y)*.10),r=reflect(e,m);float cr=smoothstep(.030,.0,abs(vn(p*.30+vn(p*.9)*.5)-.5))+.6*smoothstep(.025,.0,abs(vn(p*.85+4.)-.5));float fr=.06+.72*pow(1.-max(dot(m,-e),0.),4.);vec3 ice=mix(vec3(.13,.31,.40),vec3(.42,.62,.70),a*.45+f*.4)+cr*.30*mid;ice=ice*(uKey*lit*.75+uAmb*.95+lp)*(1.-fr)+skyBase(normalize(vec3(r.x,abs(r.y)+.02,r.z)))*fr+uKey*pow(max(dot(r,uSun),0.),220.)*2.*sh;float dust=smoothstep(.50,.72,vn(p*.22+3.)*.7+vn(p*1.3)*.3+.25*k.y*(1.-k.w)-.10*k.w);snow=mix(snow,ice,iced*(1.-dust*(.85-.45*k.w)));}
- vec3 c=mix(ground,snow,w)*(1.-.13*past);return mix(c,rock*(uKey*lit+uAmb*1.1+lp),steep*(1.-k.y));}
+ vec3 c=mix(ground,snow,w)*(1.-.13*past);
+ // Forest too far away to be drawn as trees: thick in the valleys and hollows, thinning out with height
+ float wood=smoothstep(430.,900.,dist)*uWood.x*(1.-uEarth.x);if(wood>.01){float t=fbr(p*.0035+3.)*.62+fbr(p*.016)*.38,line=smoothstep(uWood.y+130.,uWood.y-260.,P.y+(t-.5)*260.),den=smoothstep(.56-.20*line,.66-.12*line,t)*line*smoothstep(.62,.80,n0.y);float grain=vn(p*.12)*.6+vn(p*.31)*.4;grain=mix(grain,.5,smoothstep(1500.,5000.,dist));vec3 tr=mix(vec3(.028,.050,.036),vec3(.30,.34,.36),w*(.18+.42*smoothstep(.35,.75,grain)))*(uKey*(.35+.65*lit)*1.1+uAmb*1.1);c=mix(c,tr,den*wood*(.70+.25*smoothstep(.62,.30,grain)));}
+ return mix(c,rock*(uKey*lit+uAmb*1.1+lp),steep*(1.-k.y));}
 `;
 const FRAG = `precision highp float;varying vec3 vP;varying vec4 vN;varying vec2 vG;${GLSL}${SURFACE}
 void main(){vec3 v=vP-cameraPosition;float dist=length(v);vec3 n=vec3(vN.x,0.,vN.y);n.y=sqrt(max(1.-dot(n,n),.01));gl_FragColor=vec4(show(air(surface(vP,n,vec4(vN.z,vN.w,vG),dist,v/dist),v,dist)),1.);}`;
