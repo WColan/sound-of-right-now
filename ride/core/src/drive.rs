@@ -26,7 +26,8 @@ pub struct Drive {
     /// A short burst of noise: how long ago, how loud, where, how quickly it dies
     tap: (f32, f32, f32, f32), tapped: Svf,
     /// A struck bowl: how long ago, how loud, how high. And a slow clock for the air.
-    bowl: Vec<(f32, f32, f32)>, slow: f32,
+    bowl: Vec<(f32, f32, f32)>, slow: f32, /// Seconds left of a tune the rest makes way for, and how far it has
+    song: f32, way: f32,
 }
 
 fn ev(role: Role, inst: Inst, midi: f32, vel: f32, dur: f32, az: f32, el: f32, gain: f32, verb: f32) -> Ev { Ev { t: 0.0, role, inst, midi, vel, dur, atk: 0.02, rel: 0.25, bright: 0.6, glide: 0.0, az, el, size: 0.15, gain, verb, echo: 0.0, players: 1 } }
@@ -34,7 +35,7 @@ fn ev(role: Role, inst: Inst, midi: f32, vel: f32, dur: f32, az: f32, el: f32, g
 impl Drive {
     pub fn new(sr: f32) -> Drive {
         Drive { sr, want: Ride::default(), is: Ride::default(), band: 0.0, step: i64::MIN, soon: vec![], r: Rng::new(11), hp: [Svf::default(); 2], lp: [Svf::default(); 2], cut: 14.0, close: 19000.0, music: -1.0, nz: [Noise::new(77), Noise::new(1234567), Noise::new(991)],
-            wind: [Svf::default(); 2], edge: [Svf::default(); 2], ring: Svf::default(), thump: (0.0, 0.0), hiss: OnePole::default(), enc: [encode_wide(1.1, 0.1, 0.4), encode_wide(-1.1, 0.1, 0.4), encode_wide(0.0, -0.5, 0.3), encode_wide(0.0, -0.3, 0.6)], tone: 0.0, tap: (0.0, 0.0, 900.0, 30.0), tapped: Svf::default(), bowl: vec![], slow: 0.0 }
+            wind: [Svf::default(); 2], edge: [Svf::default(); 2], ring: Svf::default(), thump: (0.0, 0.0), hiss: OnePole::default(), enc: [encode_wide(1.1, 0.1, 0.4), encode_wide(-1.1, 0.1, 0.4), encode_wide(0.0, -0.5, 0.3), encode_wide(0.0, -0.3, 0.6)], tone: 0.0, tap: (0.0, 0.0, 900.0, 30.0), tapped: Svf::default(), bowl: vec![], slow: 0.0, song: 0.0, way: 0.0 }
     }
     fn later(&mut self, secs: f32, ev: Ev) { if self.soon.len() < 96 { self.soon.push(Soon { wait: (secs.max(0.0) * self.sr) as usize, ev }); } }
     /// Seconds from now to the next sixteenth, or none if one has only just gone by
@@ -42,6 +43,7 @@ impl Drive {
 
     /// Something happened. 0 note (which, streak, side) 1 jump 2 landing (how hard, clean, on the beat) 3 trick (points, chain, on the beat) 4 crash 5 rail 6 near miss 7 finish 8 count 9 whole phrase 10 boost
     /// 11 hands meeting 12 tower bell 13 horn 14 knocking 15 snow falling or bursting (how much) 16 a footstep (how hard, how snowy) 17 something warm to drink 18 someone speaking (whose voice, how many words, side) 19 a bowl struck (how many times)
+    /// 20 the end of something done together: the place's own tune, plainly (0) or with some life in it (1), and the chord it comes home to (2)
     pub fn event(&mut self, e: &Engine, kind: i32, a: f32, b: f32, c: f32) {
         let ch = &e.comp.ch; let (now, _, _) = e.harmony(); let beat = ch.beat as f32; let voice = ch.parts[Role::Lead as usize].as_ref().map_or(Inst::Glass, |p| p.inst);
         let bell = match voice { Inst::Felt | Inst::Steel | Inst::Harp => Inst::Vibes, Inst::Vibes | Inst::Glass | Inst::Bowl => Inst::Harp, _ => Inst::Kalimba };
@@ -81,6 +83,20 @@ impl Drive {
             18 => { let low = 50 + (a * 22.0) as i32; let l = now.ladder(low, low + 15); if l.is_empty() { return; } let inst = [Inst::Marimba, Inst::Reed, Inst::Kalimba, Inst::Upright, Inst::Tine][(a * 4.99) as usize % 5]; let mut at = self.r.f() * l.len() as f32; let mut w = 0.0; for _ in 0..(b as usize).clamp(2, 9) { at = (at + (self.r.f() - 0.5) * 3.4).clamp(0.0, l.len() as f32 - 1.0); let mut n = ev(Role::Answer, inst, l[at as usize] as f32, 0.40 + 0.2 * self.r.f(), 0.10, c, 0.1, 0.30, 0.22); n.rel = 0.05; self.later(w, n); w += 0.085 + 0.05 * self.r.f(); } }
             // Its own voice, since everything else is held down while you sit
             19 => { let f = hz(now.root_in(50) as f32); for k in 0..(a as usize).clamp(1, 3) { self.bowl.push((-4.5 * k as f32, 1.0 - 0.15 * k as f32, f)); } }
+            20 if a > 1.5 => {
+                let w = self.snap(e); let up = now.ladder(48, 90); for (k, m) in up.iter().step_by(2).take(7).enumerate() { let mut n = ev(Role::Lead, if k % 2 == 0 { bell } else { Inst::Harp }, *m as f32, 0.70, 4.0, 0.9 - 0.3 * k as f32, 0.1 + 0.08 * k as f32, 1.05, 0.6); n.echo = 0.2; self.later(w + k as f32 * beat / 10.0, n); }
+                self.later(w, ev(Role::Bed, Inst::Bowl, now.root_in(48) as f32, 0.8, 6.0, 0.0, 0.6, 0.7, 0.8));
+            }
+            20 => {
+                // All three times it is said, no longer than a dozen seconds, an octave of glass over the last
+                let th = ch.theme.clone(); let Some(end) = th.last().map(|t| t.at + t.len) else { return }; let mean = th.iter().map(|t| t.step as f32).sum::<f32>() / th.len() as f32; let k = if end * beat > 12.0 { 0.5 } else { 1.0 }; let w = self.snap(e) + beat * 0.5; let mut was = 0; self.song = w + end * beat * k + 0.6;
+                for t in th.iter() {
+                    let aim = 72.0 + (t.step as f32 - mean) * 12.0 / 7.0; let long = t.len >= 1.0; let m = now.scale_ladder(57, 88).into_iter().min_by(|p, q| { let c = |m: i32| (m as f32 - aim).abs() + if now.has(m) { 0.0 } else if long { 2.2 } else { 0.6 }; c(*p).total_cmp(&c(*q)) }).unwrap_or(72); let at = w + t.at * beat * k; let f = now.tune(m, 0.4);
+                    let mut n = ev(Role::Answer, bell, f, 0.74 + 0.08 * a, (t.len * beat * k * 1.6).max(1.2), 0.2, 0.2, 1.7, 0.42); n.echo = 0.18; n.bright = 0.6 + 0.15 * a; self.later(at, n);
+                    if t.at * 3.0 > end * 1.9 { self.later(at, ev(Role::Answer, Inst::Glass, f + 12.0, 0.45, 1.8, -0.4, 0.5, 0.55, 0.6)); }
+                    let bar = (t.at / 4.0) as i32 + 1; if bar != was { was = bar; let r = now.root_in(43) as f32; self.later(at, ev(Role::Answer, Inst::Bowl, r, 0.6, 4.0, 0.0, 0.5, 0.6, 0.7)); if let Some(h) = now.ladder(55, 70).get(1) { self.later(at + beat * 0.5 * k, ev(Role::Answer, Inst::Harp, *h as f32, 0.5, 2.4, -0.6, 0.1, 0.55, 0.5)); } }
+                }
+            }
             _ => {}
         }
     }
@@ -119,8 +135,8 @@ impl Drive {
         // The place's own band makes room, and its tune steps forward when you are flying
         let b = self.band * is.on; if self.music < 0.0 { self.music = 0.0; e.level.fill(0.0); } self.music = (self.music + if w.music > 0.5 { dt / 7.0 } else { -dt / 2.5 }).clamp(0.0, 1.0); let mu = self.music * self.music * (3.0 - 2.0 * self.music) * (1.0 - 0.955 * is.still);
         e.air.level = 1.7 * (1.0 + 1.1 * is.still);
-        let lv = &mut e.level; let to = |x: &mut f32, y: f32| *x = ease(*x, y * mu, 0.4, dt); for k in [Role::Counter, Role::Answer, Role::Sky, Role::Rain] { to(&mut lv[k as usize], 1.0); }
-        to(&mut lv[Role::Beat as usize], 1.0); to(&mut lv[Role::Bass as usize], 1.0); to(&mut lv[Role::Bed as usize], 1.0 - 0.22 * b); to(&mut lv[Role::Ground as usize], 1.0 - 0.45 * b); to(&mut lv[Role::Lead as usize], 1.0 + 0.35 * b + 0.25 * is.boost); to(&mut lv[Role::Pulse as usize], 1.0 + 0.25 * b);
+        let lv = &mut e.level; let to = |x: &mut f32, y: f32| *x = ease(*x, y * mu, 0.4, dt); self.song = (self.song - dt).max(0.0); self.way = ease(self.way, if self.song > 0.0 { 1.0 } else { 0.0 }, 0.7, dt); let aside = 1.0 - 0.72 * self.way; for (k, v) in [(Role::Counter, aside), (Role::Answer, 1.0), (Role::Sky, aside), (Role::Rain, 1.0)] { to(&mut lv[k as usize], v); }
+        to(&mut lv[Role::Beat as usize], 1.0); to(&mut lv[Role::Bass as usize], 1.0); let under = 1.0 - 0.45 * self.way; to(&mut lv[Role::Bed as usize], (1.0 - 0.22 * b) * under); to(&mut lv[Role::Ground as usize], (1.0 - 0.45 * b) * under); to(&mut lv[Role::Lead as usize], (1.0 + 0.35 * b + 0.25 * is.boost) * aside); to(&mut lv[Role::Pulse as usize], (1.0 + 0.25 * b) * aside);
         let mut k = 0; while k < self.soon.len() { if self.soon[k].wait < BLOCK { let s = self.soon.swap_remove(k); e.play(s.ev, s.wait); } else { self.soon[k].wait -= BLOCK; k += 1; } }
         e.block(); self.foley(e, &is);
         e.finish(l, r);
@@ -174,6 +190,14 @@ mod tests {
         const SR: f32 = 48000.0; let mut e = Engine::new(SR, SCENES[0].world(), 1798380060.0); e.set_output(1); let mut d = Drive::new(SR); d.want = Ride { on: 1.0, music: 1.0, still: 1.0, ..Default::default() }; let mut v = vec![0.0f32; 60]; let mut pk = 0f32;
         for b in 0..(60.0 * SR) as usize / BLOCK { if b == (30.0 * SR) as usize / BLOCK { d.event(&e, 19, 1.0, 0.0, 0.0); } let (mut l, mut r) = ([0f32; BLOCK], [0f32; BLOCK]); d.render(&mut e, &mut l, &mut r); for x in l.iter().chain(&r) { pk = pk.max(x.abs()); v[((b * BLOCK) as f32 / SR) as usize] += x * x / (2.0 * SR); } }
         let db: Vec<f32> = v.iter().map(|x| 10.0 * (x + 1e-12).log10()).collect(); println!("{db:.0?} peak {pk:.2}"); assert!(db[30] > db[29] + 8.0 && db[31] > db[50] + 6.0 && pk < 0.95);
+    }
+    #[test]
+    fn an_ending_plays_the_tune_and_comes_home() {
+        // Three times over: as it would have been, with the rest only making way, and with the tune in the room that makes
+        const SR: f32 = 48000.0; for (i, sc) in SCENES.iter().enumerate().take(4) { let run = |how: u8| { let mut e = Engine::new(SR, sc.world(), 1798380060.0); e.set_output(1); let mut d = Drive::new(SR); d.want = Ride { on: 1.0, music: 1.0, ..Default::default() }; let mut v = vec![0.0f32; 60]; let mut pk = 0f32; let mut long = 0.0;
+            for b in 0..(60.0 * SR) as usize / BLOCK { let t = (b * BLOCK) as f32 / SR; if how > 0 && b == (20.0 * SR) as usize / BLOCK { d.event(&e, 20, 0.0, 0.0, 0.0); long = d.song; if how == 1 { d.soon.clear(); } } if how > 1 && b == (38.0 * SR) as usize / BLOCK { d.event(&e, 20, 2.0, 0.0, 0.0); } let (mut l, mut r) = ([0f32; BLOCK], [0f32; BLOCK]); d.render(&mut e, &mut l, &mut r); for x in l.iter().chain(&r) { assert!(x.is_finite()); pk = pk.max(x.abs()); v[(t as usize).min(59)] += x * x / (2.0 * SR); } } (v, pk, long) };
+            let ((a, _, _), (c, _, _), (b, pk, long)) = (run(0), run(1), run(2)); let over = |x: &[f32], y: &[f32], from: usize, to: usize| 10.0 * (x[from..to].iter().sum::<f32>() / y[from..to].iter().sum::<f32>()).log10(); let end = 20 + long as usize;
+            println!("scene {i}: {long:.1} s, the rest {:+.1} dB, the tune over it {:+.1}, all of it {:+.1}, the chord {:+.1}, peak {pk:.2}", over(&c, &a, 22, end), over(&b, &c, 22, end), over(&b, &a, 22, end), over(&b, &a, 38, 41)); assert!(over(&b, &c, 22, end) > 3.0 && over(&b, &a, 38, 41) > 2.0 && long < 14.5 && pk < 0.97); }
     }
     #[test]
     fn music_waits_for_the_ride_and_then_fades_in() {

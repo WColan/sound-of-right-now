@@ -5,6 +5,7 @@ import { BELL, DOORS, GARY, HIT, HORN, RIVALS, SELLER, SHOUTS, TENT, context } f
 import { TALES } from './tales.js';
 import { Company } from './company.js';
 import { PARTING } from './invite.js';
+import { Ending } from './ending.js';
 const HOME = new Set(['house', 'cabin', 'hut', 'tent']), clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), wrap = a => a - Math.round(a / (2 * Math.PI)) * 2 * Math.PI, WINDS = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'];
 const bearing = az => WINDS[Math.round(((az % 360) + 360) % 360 / 22.5) % 16], BALLS = 12;
 // The lift: metres a second, seconds from getting on to getting off, how long a question waits, and how much there is to say once a conversation is over
@@ -18,9 +19,9 @@ export class Life {
   constructor({ core, scenery, talk, sound, spray, me, sky, scene, animals, on }) {
     Object.assign(this, { core, scenery, talk, sound, spray, me, sky, animals, on }); this.hush = this.deep = 0; this.m = new Matrix4(); this.v = new Vector3();
     this.balls = Array.from({ length: BALLS }, () => ({ live: 0, p: new Vector3(), v: new Vector3(), from: null }));
-    this.mesh = new InstancedMesh(new SphereGeometry(.085, 12, 9), new ShaderMaterial({ uniforms: { ...U, uSnow: { value: 1 } }, vertexShader: `varying vec3 vP,vN;void main(){vec4 w=modelMatrix*instanceMatrix*vec4(position,1.);vP=w.xyz;vN=normal;gl_Position=projectionMatrix*viewMatrix*w;}`, fragmentShader: `precision highp float;varying vec3 vP,vN;uniform float uSnow;uniform vec4 uEarth;${GLSL}void main(){vec3 n=normalize(vN),a=mix(mix(vec3(.16,.12,.06),vec3(.66,.46,.28),uEarth.x)*(1.-.6*uEarth.y),vec3(.94,.96,.98),uSnow);gl_FragColor=vec4(show(a*(uKey*max(dot(n,uSun)*.8+.2,0.)+uAmb*(.7+.3*n.y)+lamp(vP,n)*.5)),1.);}` }), BALLS); this.mesh.frustumCulled = false; scene.add(this.mesh); this.company = new Company({ core, scenery, talk, game: on }); scene.add(this.company.body); this.reset(); this.draw();
+    this.mesh = new InstancedMesh(new SphereGeometry(.085, 12, 9), new ShaderMaterial({ uniforms: { ...U, uSnow: { value: 1 } }, vertexShader: `varying vec3 vP,vN;void main(){vec4 w=modelMatrix*instanceMatrix*vec4(position,1.);vP=w.xyz;vN=normal;gl_Position=projectionMatrix*viewMatrix*w;}`, fragmentShader: `precision highp float;varying vec3 vP,vN;uniform float uSnow;uniform vec4 uEarth;${GLSL}void main(){vec3 n=normalize(vN),a=mix(mix(vec3(.16,.12,.06),vec3(.66,.46,.28),uEarth.x)*(1.-.6*uEarth.y),vec3(.94,.96,.98),uSnow);gl_FragColor=vec4(show(a*(uKey*max(dot(n,uSun)*.8+.2,0.)+uAmb*(.7+.3*n.y)+lamp(vP,n)*.5)),1.);}` }), BALLS); this.mesh.frustumCulled = false; scene.add(this.mesh); this.company = new Company({ core, scenery, talk, game: on }); scene.add(this.company.body); this.ending = new Ending(this); this.reset(); this.draw();
   }
-  reset() { this.leave(true); this.hush = this.deep = 0; this.animals.gone(); this.queue = []; this.target = null; this.quiet = 18; this.hum = 9; this.jeer = 14; this.jeered = new Set(); this.balls.forEach(b => b.live = 0); this.trick = this.crash = null; this.trod = 0; this.now = 0; this.eyes = null; this.view = 0; if (this.scenery.folks) for (const f of this.scenery.folks) { f.act = f.till = 0; f.fived = f.passed = false; f.a = f.home; } this.asked = this.owed = null; this.before = null; this.company.hide(); }
+  reset() { this.ending.cancel(); this.goal = null; this.till = 9; this.stood = 0; this.leave(true); this.hush = this.deep = 0; this.animals.gone(); this.queue = []; this.target = null; this.quiet = 18; this.hum = 9; this.jeer = 14; this.jeered = new Set(); this.balls.forEach(b => b.live = 0); this.trick = this.crash = null; this.trod = 0; this.now = 0; this.eyes = null; this.view = 0; if (this.scenery.folks) for (const f of this.scenery.folks) { f.act = f.till = 0; f.fived = f.passed = false; f.a = f.home; } this.asked = this.owed = null; this.before = null; this.company.hide(); }
   later(secs, f) { this.queue.push([this.now + secs, f]); }
   about() { const o = this.on.env(); return context({ ...o, trick: this.trick && this.now - this.trick[1] < 4 ? this.trick[0] : '', crash: this.crash && this.now - this.crash < 5 }); }
   head(f) { return () => ({ x: f.x, y: f.y + (f.sit ? 1.52 : 2.06) * f.size, z: f.z }); }
@@ -33,15 +34,16 @@ export class Life {
   /** What an invitation may depend on */
   chance(lift = false) { const e = this.on.env(), s = e.s ?? {}, clear = (s.cloud ?? 1) < .55 && (s.haze ?? 1) < .6; return { lift, sun: clear && s.alt > 4, planets: clear && s.alt < -5 && !!e.sky?.planets.some(p => p.alt > 6), seats: !!this.scenery.all?.some(t => t.kind === 'seat'), jumps: e.info?.jumps > 0, music: this.on.music() }; }
   /** Whoever has come along says again what you are both doing, and can be left */
-  mine(f) { const c = this.company, p = c.pact, up = this.on.env().sky?.planets.filter(p => p.alt > 6) ?? [], words = p.done ? this.remark(f) : p.words(p.of.now, up[0]?.name); this.put(f, words, PARTING, i => { if (!i) return; this.utter(f, p.of.bye); this.owed = null; this.later(1 + p.of.bye.length * .04, () => c.leave()); }); }
+  mine(f) { const c = this.company, p = c.pact, up = this.on.env().sky?.planets.filter(p => p.alt > 6) ?? [], words = p.done ? this.remark(f) : p.words(p.of.now, up[0]?.name);
+    if (p.ended && c.may(c.name, this.chance())) { const q = c.ask(c.name); return this.put(f, q.ask, q.replies, i => { if (i) c.refuse(c.name); else { c.renew(); this.till = this.now + 9; } this.utter(f, i ? q.no : q.yes); }); } this.put(f, words, PARTING, i => { if (!i) return; this.utter(f, p.of.bye); this.owed = null; this.later(1 + p.of.bye.length * .04, () => c.leave()); }); }
   /** Going on alone, from the pause menu */
   part() { const c = this.company; if (!c.on || this.busy?.kind === 'lift') return; this.asked = this.owed = null; if (this.close && c.far < 9) this.utter(c.f, c.pact.of.bye); c.leave(); }
   /** One more of a person's own lines, up to as many as anyone has, then the last again */
   remark(f) { const told = f.told ??= []; if (told.length < LINES) { const words = this.talk.deck(this.talk.who(f.v).lines).draw(this.about()); if (words) told.push(words); } return told[told.length - 1]; }
   /** Sets off with you, once they have said so */
   bring(f, words) {
-    const c = this.company, go = () => { const S = this.S; if (c.name && !c.here) c.join(f.x, f.z, Math.atan2(S.x - f.x, -(S.z - f.z)), S.foot > .5 || Math.hypot(f.x - S.x, f.z - S.z) < 12); }, off = () => { if (!c.name || c.here) return; if (this.busy) return this.later(1, off); this.on.fade(go) || go(); };
-    c.agree(f); this.later(1.1 + words.length * .04, off);
+    const c = this.company, go = () => { const S = this.S; if (c.next !== f) return; c.agree(f); this.till = this.now + 9; c.join(f.x, f.z, Math.atan2(S.x - f.x, -(S.z - f.z)), S.foot > .5 || Math.hypot(f.x - S.x, f.z - S.z) < 12); }, off = () => { if (c.next !== f) return; if (this.busy) return this.later(1, off); this.on.fade(go) || go(); };
+    c.next = f; this.later(1.1 + words.length * .04, off);
   }
   /** One person says one thing */
   speak(f, list, o = {}) { const words = this.talk.deck(list).draw(this.about()); if (!words) return; this.talk.say(f, this.head(f), words, o); f.act = f.act === 2 || f.act === 3 ? f.act : 1; f.till = this.now + .7 + words.length * .045; this.voice(f.v, words, f.x, f.z); }
@@ -56,10 +58,10 @@ export class Life {
     const b = this.busy, who = this.talk.who(f.v), c = this.company; if (!b.at && b.inviting) { const q = c.ask(who.name); b.inviting = false; b.tale = { a: [q.ask, q.replies[0], 'yes', q.replies[1], 'no'], yes: q.yes, no: q.no }; b.at = 'a'; }
     if (!b.at && b.next && b.t < RIDE - 18) { b.tale = b.next; b.next = null; b.at = 'a'; this.heard[who.name]++; this.on.heard(this.heard); } const at = b.at && b.tale[b.at], words = at ? typeof at === 'string' ? at : at[0] : b.more-- > 0 ? this.talk.deck(who.lines).draw(this.about()) : ''; if (!words) return;
     const asks = Array.isArray(at); this.talk.say(f, this.head(f), words, { name: who.name, aside: true, stay: asks ? ASK : 2.4 + words.length * .055 }); f.act = 1; f.till = this.now + .7 + words.length * .045; this.voice(f.v, words, f.x, f.z);
-    b.due = 0; b.asks = asks ? at : null; b.from = this.now + Math.min(2, .5 + words.length * .016); if (asks) return; b.at = ''; if (b.t < RIDE - 20 && !b.invited && c.may(who.name, this.chance(true))) { b.invited = b.inviting = true; b.due = this.now + 4 + words.length * .055; }
+    b.due = 0; b.asks = asks ? at : null; b.from = this.now + Math.min(2, .5 + words.length * .016); if (asks) return; b.at = ''; if (b.t < RIDE - 20 && !b.invited && !f.own && c.may(who.name, this.chance(true))) { b.invited = b.inviting = true; b.due = this.now + 4 + words.length * .055; }
   }
   get replies() { const b = this.busy, g = this.scenery.guest; return b?.kind === 'lift' && b.asks && !b.due && g && this.now > b.from && this.talk.speaking(g) ? [b.asks[1], b.asks[3]] : null; }
-  answer(i) { const q = this.asked; if (q) { if (!(i in q.replies) || this.now < q.from) return false; this.asked = null; q.then(i); return true; } const b = this.busy, r = this.replies?.[i]; if (!r) return false; const S = this.S; this.talk.say('you', () => S, r, { name: 'You', aside: true, stay: 3 }); this.voice(.31, r, S.x, S.z); b.at = b.asks[i ? 4 : 2]; b.asks = null; if (b.at === 'yes') this.company.agree(this.scenery.guest); if (b.at === 'no') this.company.refuse(this.talk.who(this.scenery.guest.v).name); b.due = this.now + .9 + r.length * .022; return true; }
+  answer(i) { if (this.ending.on) return this.ending.answer(i); const q = this.asked; if (q) { if (!(i in q.replies) || this.now < q.from) return false; this.asked = null; q.then(i); return true; } const b = this.busy, r = this.replies?.[i]; if (!r) return false; const S = this.S; this.talk.say('you', () => S, r, { name: 'You', aside: true, stay: 3 }); this.voice(.31, r, S.x, S.z); b.at = b.asks[i ? 4 : 2]; b.asks = null; if (b.at === 'yes') this.company.agree(this.scenery.guest); if (b.at === 'no') this.company.refuse(this.talk.who(this.scenery.guest.v).name); b.due = this.now + .9 + r.length * .022; return true; }
   /** Whether `o` still has a word for this. Counts it. */
   spare(o, what = 'words') { const n = o[what] || 0; o[what] = n + 1; return n < LINES; }
 
@@ -79,12 +81,14 @@ export class Life {
   }
   /** Buttons for right now: key, controller button, words, what it does */
   chips(S, over) {
+    if (this.ending.on) return (this.ending.asks ?? []).map((label, i) => ({ key: i ? 'F' : 'E', pad: i ? 'B' : 'A', label, act: () => this.ending.answer(i), reply: true }));
     const b = this.busy, c = [], add = (key, pad, label, act, reply) => c.push({ key, pad, label, act, reply }), t = this.target; (t || []).forEach((q, i) => add(i ? 'F' : 'E', i ? 'B' : 'A', q.label, () => this.act(i), q.kind === 'reply'));
     if (b?.kind === 'still' && !b.on) SITS.forEach((m, i) => add(String(i + 1), ['A', 'X', 'B', 'RB'][i], m ? `${m} min` : 'Open', () => this.pick(i)));
     if (b?.kind === 'scope') { if (b.list.length > 1) add('E', 'A', 'Next', () => this.act()); add('Space', 'Y', 'Close', () => this.leave()); } else if (b) add('Space', 'Y', b.kind === 'lift' ? 'Skip' : 'Stand', () => this.leave());
     else if (S.foot > .5) { add('Space', 'Y', 'Ride', () => this.on.ride()); add('J', 'X', 'Throw', () => this.toss()); } else if (S.parked > .5) add('S', '↓', 'Get off', () => this.on.off()); return c;
   }
   act(i = 0) {
+    if (this.ending.on) { this.ending.answer(i); return true; }
     const b = this.busy; if (b?.kind === 'scope') { b.i = (b.i + 1) % b.list.length; this.aim(); return true; } if (b?.kind === 'still') return !b.on && this.pick(i ? 2 : 0); const t = this.target?.[i]; if (!t) return false; const o = t.o, S = this.S;
     if (t.kind === 'talk') { if (b?.kind === 'lift') this.line(o); else this.chat(o); }
     if (t.kind === 'reply') return this.answer(t.i);
@@ -117,7 +121,7 @@ export class Life {
     this.me.seat = 'floor'; this.busy = { kind: 'still', x: t.x, y, z: t.z, yaw, v: t.v, on: false, over: false, ran: 0, mark: performance.now(), moved: 0 }; this.target = null; this.talk.clear(); this.on.settled(); }
   /** How a board lies on the ground beside someone: how far off, how high and which way it tips */
   lay(x, y, z, yaw, e, k = 1) { const c = Math.cos(yaw), s = Math.sin(yaw), h = (a, b) => this.core.height(x + (c * a - s * b) * k, z + (s * a + c * b) * k); return { x: e, y: (h(e, .05) - y) / k, n: new Vector3((h(e - .42, .05) - h(e + .42, .05)) / .84 / k, 1, (h(e, -.8) - h(e, .9)) / 1.7 / k).normalize() }; }
-  pick(i) { const b = this.busy; if (b?.kind === 'lift' || this.asked) return this.answer(i); if (b?.kind !== 'still' || b.on || !(i in SITS)) return false; Object.assign(b, { on: true, long: SITS[i] * 60, ran: 0, mark: performance.now() }); this.sound.hit(19, 1); this.animals.begin(b, this.on.around()); return true; }
+  pick(i) { const b = this.busy; if (b?.kind === 'lift' || this.asked || this.ending.on) return this.answer(i); if (b?.kind !== 'still' || b.on || !(i in SITS)) return false; Object.assign(b, { on: true, long: SITS[i] * 60, ran: 0, mark: performance.now() }); this.sound.hit(19, 1); this.animals.begin(b, this.on.around()); return true; }
   /** Time by the clock, not by frames. It stops while the game is paused. */
   breathe(dt, i) {
     const b = this.busy, sat = b?.kind === 'still' && b.on, at = performance.now(), to = (k, x, s) => { this[k] += (x - this[k]) * (1 - Math.exp(-dt / s)); if (Math.abs(this[k] - x) < .001) this[k] = x; };
@@ -175,18 +179,24 @@ export class Life {
   // ---- People and passers-by
   tick(dt, now, S, { live, over, mode, rivals = [], view, tilt, glance = {} }) {
     this.now = now; this.S = S; this.view = view; this.tilt = tilt; this.live = live && mode === 'free'; const foot = S.foot > .5, close = this.close = foot || S.parked > .5 || !!this.busy, sp = S.speed; if (!close && sp > 3) this.talk.hush(); this.scenery.mind(now, dt, S, close && !(this.busy?.kind === 'lift'));
-    const due = this.queue.filter(q => q[0] <= now); this.queue = this.queue.filter(q => q[0] > now); due.forEach(q => q[1]()); this.target = live && close && this.busy?.kind !== 'scope' ? this.find(S, over && !foot) : live && over && sp < 6 && !this.busy ? this.find(S, true) : null; this.flight(dt);
+    const due = this.queue.filter(q => q[0] <= now); this.queue = this.queue.filter(q => q[0] > now); due.forEach(q => q[1]()); if (live && !this.ending.on) this.call(S); this.ending.tick(live ? dt : 0); if (this.ending.on) { this.target = null; this.flight(dt); return; } this.target = live && close && this.busy?.kind !== 'scope' ? this.find(S, over && !foot) : live && over && sp < 6 && !this.busy ? this.find(S, true) : null; this.flight(dt);
     if (this.busy?.kind === 'scope') { const b = this.busy; b.zoom += (1 - b.zoom) * (1 - Math.exp(-dt / .5)); this.sky.zoom = b.list[b.i].land ? 0 : clamp(b.zoom * 1.6 - .5); }
     if (!live) return; this.along(dt, S, glance, over); if (foot && sp > .4) { this.trod += sp * dt; const step = (.9 + .4 * Math.min(sp, 8)) / 2; if (this.trod > step) { this.trod -= step; this.sound.hit(16, clamp(sp / 7), S.snow); } }
     if (close) this.murmur(dt, S); else if (sp > 3 && !(S.down > 0)) this.shout(dt, S); if (mode === 'race' && !close && (this.jeer -= dt) < 0) {
       // Each of the others once at most
       const q = rivals.find(r => !this.jeered.has(r.id) && Math.hypot(r.x - S.x, r.z - S.z) < 10 && !(r.down > 0)); if (!q) { this.jeer = .6; return; } this.jeered.add(q.id); const words = this.talk.deck(RIVALS).draw(this.about()); this.talk.say(q.id, () => this.on.rival(q.id), words, { stay: 2.4, aside: true }); this.voice(q.id / 6, words, q.x, q.z); this.jeer = 32 + 20 * Math.random(); this.rest(); }
   }
-  /** What there is to do with whoever has come along, and what they say once it has happened */
+  /** Someone asked along from the menu turns up as soon as nothing else is going on */
+  call(S) { const c = this.company; if (this.live && c.wish && c.name !== c.wish && !c.next && !this.busy && !S.air && !(S.down > 0)) this.on.fade(() => { if (c.wish && c.name !== c.wish) c.summon(this.on.fresh(), S.foot > .5); }); }
+  /** What there is to do with whoever has come along, what they say on the way, and the ending once you have both stopped */
   along(dt, S, g, over) {
     const c = this.company, p = c.pact, b = this.busy, was = this.before; this.before = { d: S.d, y: S.y, falls: S.falls }; if (!c.on || !was) return; const foot = S.foot > .5, off = S.speed < .4 && p.name === 'Carol' ? this.on.outside() : 0;
-    if (p.step(dt, { near: c.far < 45, on: !foot && !b, foot: foot && !b, speed: b ? 0 : S.speed, gain: Math.max(0, Math.min(3, S.d - was.d)), up: S.y - was.y < 1 ? Math.max(0, S.y - was.y) : 0, left: this.on.env().info.len - S.d, over, brake: S.skid, down: S.down > 0 || S.falls > was.falls, still: b?.kind === 'still' && b.on, animal: g.animal, sun: g.sun, planet: b?.kind === 'scope' && b.zoom > .8 && b.list[b.i].k ? b.list[b.i].name : g.planet, off, x: S.x, z: S.z })) { this.owed = { at: this.now + 1.6, words: p.words(p.of.done) }; c.had = { ...c.had, [p.name]: this.on.day() }; this.on.together(p.name, p.words(p.of.kept), c.had); }
-    const o = this.owed; if (!o || this.now < o.at || this.talk.now.length || S.air || S.down > 0 || b && b.kind !== 'sit' && b.kind !== 'lift') return; this.owed = null; this.utter(c.f, o.words, this.close && c.far < 12 ? { stay: 3 + o.words.length * .055 } : { aside: true, stay: 3 + o.words.length * .055 }); if (this.close) this.eyes = c.f;
+    const at = { near: c.far < 45, on: !foot && !b, foot: foot && !b, speed: b ? 0 : S.speed, gain: Math.max(0, Math.min(3, S.d - was.d)), up: S.y - was.y < 1 ? Math.max(0, S.y - was.y) : 0, left: this.on.env().info.len - S.d, over, brake: S.skid, down: S.down > 0 || S.falls > was.falls, still: b?.kind === 'still' && b.on, animal: g.animal, sun: g.sun, planet: b?.kind === 'scope' && b.zoom > .8 && b.list[b.i].k ? b.list[b.i].name : g.planet, off, x: S.x, z: S.z }, still = at.speed < .4 && !S.air && !(S.down > 0);
+    if (p.step(dt, at)) { c.mark(); this.on.met(c.had, c.seen); if (!still || b) this.owed = { at: this.now + .5, words: p.words(p.of.stop) }; } if (p.says) { this.owed = { at: this.now + .4, words: p.says }; p.says = ''; }
+    // At rest, with nothing going on that would be a pity to interrupt
+    const done = p.done && !p.ended; this.stood = done && still && b?.kind !== 'still' && b?.kind !== 'lift' ? this.stood + dt : 0; if (this.stood > (b ? 2.8 : .5)) this.on.fade(() => this.ending.begin());
+    if (p.ended) this.goal = null; else { if (p.name === 'Anselm') { const q = this.on.env().sky?.planets.filter(q => q.alt > 6).sort((a, b) => b.alt - a.alt)[0]; at.up = q ? `${q.name}, ${Math.round(q.alt)}° up, ${bearing(q.az)}` : ''; } const now = p.figure(at); if (now !== this.goal?.now) this.till = Math.max(this.till, this.now + 4); this.goal = { what: p.of.plain[0].toUpperCase() + p.of.plain.slice(1), now, on: !(b && b.kind !== 'sit') && !(done && still) && (p.done || over || still || this.close || this.now < this.till) }; }
+    const o = this.owed; if (!o || this.now < o.at || S.air || S.down > 0 || b?.kind === 'lift') return; if (this.talk.now.length && !done) return; this.owed = null; const near = this.close && !b && c.far < 12; this.utter(c.f, o.words, { aside: !near, stay: 3 + o.words.length * .055 }); if (near) this.eyes = c.f;
   }
   /** Landed a flip */
   flip() { const c = this.company, words = c.on && c.pact.flip(); if (words) this.owed = { at: this.now + 1.2, words }; }

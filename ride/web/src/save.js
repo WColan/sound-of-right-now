@@ -3,8 +3,9 @@
 import { best, better, keep, old } from './store.js';
 const ID = /^[\w.~:@+-]{1,150}$/, JPG = /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/, TEXT = ['kind', 'name', 'hill', 'spot', 'from', 'tz', 'weather', 'moon', 'music', 'doing'], NUMS = ['at', 'lat', 'lon', 'face'], thing = v => typeof v === 'object' && !Array.isArray(v);
 /** What is remembered between visits, and what each may look like */
-const SETS = { kit: v => v === 0 || v === 1, face: v => Number.isInteger(v) && v >= 0 && v < 12, view: v => typeof v === 'string', seen: thing, heard: thing, with: thing, home: v => thing(v) && Number.isFinite(v.lat) && Number.isFinite(v.lon) };
-const get = (k, or) => { try { return JSON.parse(localStorage.getItem(k)) ?? or; } catch { return or; } }, put = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } }, wait = ms => new Promise(r => setTimeout(r, ms)), same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const SETS = { kit: v => v === 0 || v === 1, face: v => Number.isInteger(v) && v >= 0 && v < 12, view: v => typeof v === 'string', seen: thing, heard: thing, with: thing, looks: thing, home: v => thing(v) && Number.isFinite(v.lat) && Number.isFinite(v.lon) };
+const get = (k, or) => { try { return JSON.parse(localStorage.getItem(k)) ?? or; } catch { return or; } }, put = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } }, /** What only ever grows, so two copies are put together rather than one taken over the other: who there has been an ending with, and what they had on */
+  both = (a, b) => { const o = {}; for (const k of [...new Set([...Object.keys(a ?? {}), ...Object.keys(b ?? {})])].sort()) { const v = Math.max(...[a?.[k], b?.[k]].filter(Number.isFinite)); if (Number.isFinite(v)) o[k] = v; } return o; }, GROWS = new Set(['with', 'looks']), wait = ms => new Promise(r => setTimeout(r, ms)), same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 /** Pictures are too big for the small store, so they have one of their own. Memory stands in where a browser won't allow it. */
 export function shelf() {
@@ -46,7 +47,7 @@ export class Save {
     for (const m of c.moments) { const t = tidy(m); if (!t || t.gone) continue; const jpg = c.pics?.[t.id]; if (typeof jpg === 'string' && JPG.test(jpg)) await this.pics.set(t.id, jpg); else delete t.pic; const mine = this.list[t.id]; delete t.n; if (mine?.gone) t.n = mine.n + 1; if (this.take(t)) n++; } this.write(); put('snow:set', this.set); this.on(); this.soon(); return n;
   }
   /** Settings from another copy, each kept if it is newer. A clock running ahead can't win for ever. */
-  settle(set) { let any = false; for (const k in set ?? {}) { const o = set[k]; if (!Object.hasOwn(SETS, k) || !o || !Number.isFinite(o.at) || o.v === undefined || o.v === null || !SETS[k](o.v)) continue; const at = Math.min(o.at, Date.now()); if (at > (this.set[k]?.at ?? 0)) { this.set[k] = { v: o.v, at }; any = true; } } if (any) put('snow:set', this.set); return any; }
+  settle(set) { let any = false; for (const k in set ?? {}) { const o = set[k]; if (!Object.hasOwn(SETS, k) || !o || !Number.isFinite(o.at) || o.v === undefined || o.v === null || !SETS[k](o.v)) continue; const at = Math.min(o.at, Date.now()), mine = this.set[k]; if (GROWS.has(k) && mine) { const v = both(mine.v, o.v), most = Math.max(at, mine.at); if (!same(v, mine.v) || most !== mine.at) { this.set[k] = { v, at: most }; any = true; } continue; } if (at > (this.set[k]?.at ?? 0)) { this.set[k] = { v: o.v, at }; any = true; } } if (any) put('snow:set', this.set); return any; }
 
   // ---- The other place it is kept
   at(box, id) { return this.far.collection(`${this.root}/${box}`).doc(id); }

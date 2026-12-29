@@ -118,15 +118,29 @@ Each of the ten people has one thing they would like to do. In a free ride they 
 | Dev | Ride without music | 800 m, or the finish. The music comes back by itself |
 | Ines | Walk uphill | 40 m of climb |
 | Anselm | Find a planet | Four seconds in view or in a telescope. Asked on clear nights with one up |
-| Marguerite | Stop just before the finish | Eight seconds, within 250 m of the line |
+| Marguerite | Stop just before the finish | Stopped together, within 250 m of the line |
 | Juno | Ride without braking | 700 m. Starts over after a brake or a fall |
 | Otto | Watch the Sun | Two minutes standing still, not all at once. Asked when it is out |
 | Carol | Stay where you fall or go off the trail | Twenty seconds |
 | Pip | Do a flip later | Any flip landed 20 seconds or more after being asked |
 
-They ride a little ahead and to one side, wait when you stop, walk when you walk, and sit when you sit, at a fire, on the lift or meditating. They stay with you from run to run in the same location, before and after, until you say goodbye: Talk, then "I'll go on alone", or "Go on alone" on the menu. Changing location or mode also parts you.
+What was agreed stays top right with where it stands: `140 m to the finish`, `430 of 800 m`, `1:30, Sun not in view`. It fades while nothing is changing and comes back when you stop. Nothing can be failed. Over the line without it, Marguerite and Bo suggest going back up, and it starts again from the top.
 
-Nothing shows progress, nothing can be failed, and there is no list. The menu says who is with you and what was agreed. When it happens they say something about it and it is kept in Moments. Someone who has had their run asks again another day. Someone who is told no asks again the next time the game is opened.
+### Endings
+
+Once it has happened the corner reads `Stop anywhere`, and the ending begins when you both have: after the lift, once you stand up from meditating, or a moment after you sit down or look away from a telescope. You stand side by side facing what it was about (the finish, the Sun, the planet, the way down or back up) while the place's own tune plays through once with the rest of the music making way. They say something, you can answer in one of two ways or not at all, and a picture is taken. It takes 15 to 30 seconds. Any move ends it early and it counts the same.
+
+The spot is chosen, not fixed: the most open view near straight down, level enough for two, nothing between you and the camera, and nobody else standing in it (`web/src/ending.js`).
+
+### Progress
+
+- The picture is kept in Moments and shown with `People 3 of 10`.
+- That person's flag flies at the start of every location, each always in its own place on the line.
+- The menu lists everyone you have finished with. Pick one and they join any free ride, and stay with you from one location to the next.
+
+It counts as soon as it has happened, seen to its end or not. Two devices put their lists together, so neither can lose anyone. Each person asks again another day. Someone who is told no asks again the next time the game is opened.
+
+Companions ride a little ahead and to one side, wait when you stop, walk when you walk, and sit when you sit, at a fire, on the lift or meditating. They stay from run to run in the same location until you say goodbye: Talk, then "I'll go on alone", or "Go on alone" on the menu. Changing location or mode calls off an invitation still under way.
 
 A companion takes no part in anything: a run comes out the same to the last figure with one and without.
 
@@ -237,7 +251,7 @@ Small hooks were added to `now/core` for this: separate levels for each instrume
 | `web/src/figure.js` `rider.js` | The rider's body, movement and gear |
 | `web/src/names.js` | What each mountain is called |
 | `web/src/life.js` `talk.js` `tales.js` | People, things to do, snowballs, the lift; what everyone says; conversations on the lift |
-| `web/src/invite.js` `company.js` | What each person would like to do and when it has happened; whoever has come along |
+| `web/src/invite.js` `company.js` `ending.js` | What each person would like to do, when it has happened and where it stands; whoever has come along; how it ends |
 | `web/src/moments.js` `album.js` | What there is to meet and when it counts; the page of Moments |
 | `web/src/save.js` | The save: device, database, copies, and putting them together |
 | `web/src/animals.js` | Hare, fox and deer |
@@ -251,4 +265,4 @@ Downhill faces the equator, as the listener does in Sound of Now, so the Sun, th
 
 ## Tests
 
-`npm test` plays back orders of touches, cancels and lost fingers that have gone wrong on a phone, puts saves together from two devices with a database that is slow, stale or away, checks Moments against known dates and positions, runs each invitation both ways, and makes sure no view is held long or cuts away in mid-air. `cd core && cargo test --release`. These ride every location and every trail to the finish at a set of places, run whole races, and check turns, spins, flips, falls, that rails keep speed, that every rail ramp leads onto its rail, and that a companion stays close without changing the run. `PLACES=30` sets how many places, and `WHY=1` prints why a course was laid out again.
+`npm test` plays back orders of touches, cancels and lost fingers that have gone wrong on a phone, puts saves together from two devices with a database that is slow, stale or away, looks for fields that would silently replace a method, checks Moments against known dates and positions, runs each invitation both ways, and makes sure no view is held long or cuts away in mid-air. `cd core && cargo test --release`. These ride every location and every trail to the finish at a set of places, run whole races, and check turns, spins, flips, falls, that rails keep speed, that every rail ramp leads onto its rail, and that a companion stays close without changing the run. `PLACES=30` sets how many places, and `WHY=1` prints why a course was laid out again.

@@ -61,9 +61,11 @@ export class Sky extends Group {
   feel(s, more, lat = 45, lon = 0, aurora = s.aurora) {
     this.lat = lat; toward(s.sunaz, s.alt * D, this.u.uSunAt.value); toward(s.moonaz, s.moonalt * D, this.u.uMoonAt.value); this.u.uSee.value.set(s.alt > -1 ? 1 : 0, s.moonalt > -1 ? Math.max(.02, s.lit) : 0, aurora); if (!more) return;
     const m = frame(lat, lon, more.turn), v = new Vector3(), n = STARS.length / 4; this.u.uEq.value.copy(m).transpose(); for (let i = 0; i < n; i++) { const a = STARS[i * 4] * 15 * D, b = STARS[i * 4 + 1] * D; v.set(Math.cos(b) * Math.cos(a), Math.cos(b) * Math.sin(a), Math.sin(b)).applyMatrix3(m); this.at.setXYZ(i, v.x, v.y, v.z); }
-    more.planets.forEach((p, i) => { this.toward(p.az, p.alt, v); this.at.setXYZ(n + i, v.x, v.y, v.z); this.mag.setXY(n + i, ...BODY[p.name]); }); this.at.needsUpdate = this.mag.needsUpdate = true; this.bodies = more.planets;
+    more.planets.forEach((p, i) => { this.toward(p.az, p.alt, v); this.at.setXYZ(n + i, v.x, v.y, v.z); this.mag.setXY(n + i, BODY[p.name][0] - (p.name === this.star ? 2.6 : 0), BODY[p.name][1]); }); this.first = n; this.at.needsUpdate = this.mag.needsUpdate = true; this.bodies = more.planets;
   }
   /** Point a telescope: `k` 0 for the Moon, 1 to 5 for the planets in order */
+  /** One of the planets, brighter than it is, while it is being pointed at */
+  shine(name = '') { if (name === (this.star ?? '')) return; this.star = name; this.bodies.forEach((p, i) => this.mag.setX(this.first + i, BODY[p.name][0] - (p.name === name ? 2.6 : 0))); this.mag.needsUpdate = true; }
   focus(v, k) { this.u.uFocus.value.set(v.x, v.y, v.z, k); }
   set zoom(k) { this.u.uZoom.value = k; }
   note(e, delay = 0) { if (e.role) { this.notes.push({ ...e, at: performance.now() / 1000 + delay }); if (this.notes.length > 60) this.notes.shift(); } }
