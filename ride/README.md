@@ -15,6 +15,18 @@ npm run dev      # http://localhost:5291
 
 `?at=lat,lon&name=Name` starts at a set place. `&mode=free|trial|race|tricks` and `&face=0..11` choose what is selected. `&auto` lets the rider steer themself. `&still` stops the clock, for tests that step time with `ride.tick(ms)`.
 
+### Hosted on a Mac
+
+```
+npm run release  # Builds into live/, which is what the host serves
+npm run host     # Starts it, now and at every login, on a private Tailscale address
+sh host/setup.sh off
+```
+
+The host serves `live/`, so a build being worked on is never on show. It listens on this computer only (port 5290). Tailscale puts `https://<this Mac>:8444` in front, for devices on the same Tailscale network and nobody else. The Mac has to be awake and logged in. Log: `~/Library/Logs/snow-host.log`.
+
+A save belongs to its address. "Save a copy" in one place and "Load a copy" in another moves it.
+
 ### Full screen on iPhone
 
 Served from its own address, SNOW added to the Home Screen opens without browser bars and draws behind the clock and the home bar. iOS reads these settings when the icon is added, so an older icon has to be removed and added again. The address must be https, which the sound needs. In a Claude artifact the page is a frame inside claude.ai, so claude.ai decides the space around it.
@@ -266,9 +278,10 @@ Small hooks were added to `now/core` for this: separate levels for each instrume
 | `web/src/game.js` `input.js` `sound.js` `store.js` `here.js` | Modes, camera and display, controls, audio thread, bests and ghosts, place and readings |
 | `web/public/worklet.js` | Audio thread |
 | `artifact/build.sh` | Offline version for a Claude artifact |
+| `host/serve.mjs` `host/setup.sh` | Serves `live/`, and keeps it running |
 
 Downhill faces the equator, as the listener does in Sound of Now, so the Sun, the Moon and each note sit where they are heard.
 
 ## Tests
 
-`npm test` plays back orders of touches, cancels and lost fingers that have gone wrong on a phone, puts saves together from two devices with a database that is slow, stale or away, looks for fields that would silently replace a method, checks Moments against known dates and positions, runs each invitation both ways, plays the first time at the fire answered both ways and not at all, and makes sure no view is held long or cuts away in mid-air. `cd core && cargo test --release`. These ride every location and every trail to the finish at a set of places, run whole races, and check turns, spins, flips, falls, that rails keep speed, that every rail ramp leads onto its rail, and that a companion stays close without changing the run. `PLACES=30` sets how many places, and `WHY=1` prints why a course was laid out again.
+`npm test` plays back orders of touches, cancels and lost fingers that have gone wrong on a phone, puts saves together from two devices with a database that is slow, stale or away, looks for fields that would silently replace a method, checks Moments against known dates and positions, runs each invitation both ways, plays the first time at the fire answered both ways and not at all, makes sure no view is held long or cuts away in mid-air, and asks the host for files it must not give out. `cd core && cargo test --release`. These ride every location and every trail to the finish at a set of places, run whole races, and check turns, spins, flips, falls, that rails keep speed, that every rail ramp leads onto its rail, and that a companion stays close without changing the run. `PLACES=30` sets how many places, and `WHY=1` prints why a course was laid out again.
