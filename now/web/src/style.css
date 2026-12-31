@@ -4,7 +4,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0b1020;color:var(--in
 canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 button{all:unset;cursor:pointer;min-height:44px;display:inline-flex;align-items:center;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 button:focus-visible,input:focus-visible{outline:2px solid var(--ink);outline-offset:5px;border-radius:4px}
-#door{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:flex-end;padding:0 max(7vw,24px) max(9vh,48px);transition:opacity 1.8s,visibility 0s 1.8s}
+#door{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:flex-end;padding:0 max(7vw,24px) max(9vh,48px);transition:opacity 1.8s,visibility 0s 1.8s,color .4s}
 #door h1{font-weight:300;font-size:clamp(72px,17vw,220px);line-height:.86;letter-spacing:-.045em;margin:0 0 .14em -.05em}
 #door p{font-size:clamp(18px,2.2vw,26px);max-width:24em;margin:0 0 26px}
 .row{display:flex;flex-wrap:wrap;gap:10px 34px}
@@ -12,17 +12,17 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--ink);outline-of
 .big.quiet{border-color:transparent;opacity:.8}
 .big.quiet:hover{border-color:currentColor;opacity:1}
 body.on #door{opacity:0;visibility:hidden}
-#caption{position:fixed;left:max(7vw,24px);bottom:max(11vh,90px);right:24px;display:flex;flex-direction:column;opacity:0;transition:opacity 2.4s;pointer-events:none}
+#caption{position:fixed;left:max(7vw,24px);bottom:max(11vh,90px);right:24px;display:flex;flex-direction:column;opacity:0;transition:opacity 2.4s,color .4s;pointer-events:none}
 #where{font-weight:300;font-size:clamp(38px,7vw,96px);line-height:1;letter-spacing:-.03em;text-wrap:balance}
 #when{font-size:clamp(17px,2vw,24px);margin-top:.5em;opacity:.85}
-#caption.show{opacity:1;transition-duration:1.2s}
-#bar{position:fixed;left:0;right:0;bottom:0;display:flex;flex-wrap:wrap;gap:0 26px;padding:10px max(7vw,24px) calc(14px + env(safe-area-inset-bottom));opacity:0;pointer-events:none;transition:opacity 1s}
+#caption.show{opacity:1;transition-duration:1.2s,.4s}
+#bar{position:fixed;left:0;right:0;bottom:0;display:flex;flex-wrap:wrap;gap:0 26px;padding:10px max(7vw,24px) calc(14px + env(safe-area-inset-bottom));opacity:0;pointer-events:none;transition:opacity 1s,color .4s}
 .gap{flex:1}
-body.on.awake #bar{opacity:.92;pointer-events:auto;transition-duration:.3s}
+body.on.awake #bar{opacity:.92;pointer-events:auto;transition-duration:.3s,.4s}
 body.on:not(.awake),body.on.gallery{cursor:none}
 body.gallery #bar{display:none}
 body.ink{--ink:#1a2233}
-#door,#caption,#bar{color:var(--ink);transition-property:opacity,visibility,color}
+#door,#caption,#bar{color:var(--ink)}
 dialog{border:0;padding:26px max(7vw,24px);width:100%;max-width:none;margin:auto 0 0;background:#0b1020d9;color:#fff;backdrop-filter:blur(24px)}
 dialog::backdrop{background:none}
 dialog label{display:block;margin-bottom:10px}

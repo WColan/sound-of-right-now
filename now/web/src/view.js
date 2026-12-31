@@ -85,7 +85,8 @@ export class View {
   note(e, delay = 0) { // Ground and beds move the whole field; the rest are plucks
     if (e.role === 0) return; this.notes.push({ ...e, at: performance.now() / 1000 + delay }); if (this.notes.length > 90) this.notes.shift();
   }
-  get light() { if (!this.pal) return 0; const p = this.pal; return p[2][0] * .85 + p[1][0] * .15; }
+  /** How light the picture is where the words sit, counting the fade up from black. */
+  get light() { if (!this.pal) return 0; const p = this.pal; return (p[2][0] * .85 + p[1][0] * .15) * this.presence ** .73; }
   frame(ms) {
     requestAnimationFrame(t => this.frame(t)); const gl = this.gl, s = this.s; if (!gl || !s) return;
     const dt = Math.min(.2, (ms - (this.last ?? ms)) / 1000); this.last = ms;

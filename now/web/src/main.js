@@ -13,8 +13,8 @@ let place = null, world = {}, tz = null, playing = false, opened = null, token =
 const now = () => Date.now(); // This piece is only ever about now. There is deliberately no way to ask for another time.
 
 const look = () => { if (peek && place) { const s = peek(world, now() / 1000); view.feel({ ...s, intensity: view.s?.intensity || 0 }); ink(); } };
-const ink = () => body.classList.toggle('ink', view.light > (body.classList.contains('ink') ? .69 : .72));
-setInterval(ink, 1500);
+const ink = () => body.classList.toggle('ink', view.light > (body.classList.contains('ink') ? .60 : .63)); // about where dark and white read equally well
+setInterval(ink, 150);
 
 /** Work out everything we can about a place, best effort. Resolves once the weather is in, or soon after if it is slow. */
 async function settle(p) {
