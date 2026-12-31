@@ -15,7 +15,7 @@
 
 **Shared code.** SNOW uses `now/core` (the music engine), files in `now/web/src`, `now/artifact/places.json`, and the map and credits in `now/web/public`. A change there can affect SNOW the next time it is built, so also run `npm test` in `ride/`. Changes in `ride/` never affect Sound of Now. Sugarloaf also builds from `now/`, and `people.js`, `chats.js` and `group.js` in its `web/src` are the same files as in `ride/web/src`: change both.
 
-**Tests.** `npm test` at the root for the original app, and in `ride/` for SNOW. `cargo test --release` in `now/core` or `ride/core` for the engines.
+**Tests.** `npm test` at the root for the original app, in `ride/` for SNOW and in `sugarloaf/` for Sugarloaf. `cargo test --release` in `now/core`, `ride/core` or `sugarloaf/core` for the engines.
 
 **New checkout or worktree.** Run `npm install` at the root, and `npm install` then `./build.sh` in `ride/`. SNOW's engine and map are built, not kept in git, and need Rust with `wasm32-unknown-unknown`. `deploy.sh` does this by itself.
 
