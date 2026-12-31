@@ -80,8 +80,11 @@ function swap(k) { kit = k; G?.kit(k); if (S) S.kit = k; chose(); }
 /** Another location of this place */
 function move(by) { face = (face + by + COUNT) % COUNT; chose(); dirty = true; load(); }
 function load() {
-  life?.company.drop(); life?.reset(); watch.reset(); day = today(); info = G.open(here.world, day, face); info.of = here.world; infos[face] = info; line(); lanes = G.lanes(info); U.uRock.value.set(...ROCK[face]); U.uSpot.value.set(+(face === 6), +(face === 4 && info.line > 0), +(face === 7), 0); if (state) light(state, 1); ground.reset(); trees.reset(info.drop / info.len); built.build(info); built.fly(life?.company.friends ?? []); scenery.build(info, face, state?.human ?? .5, laneName); trees.also = scenery.shadows; notes.lay(G.notes(info), G, info.tones); heavens(); show.on ? show.stage() : attract(); picks(); line();
+  life?.company.drop(); life?.reset(); watch.reset(); day = today(); info = G.open(here.world, day, face); info.of = here.world; infos[face] = info; line(); lanes = G.lanes(info); U.uRock.value.set(...ROCK[face]); U.uSpot.value.set(+(face === 6), +(face === 4 && info.line > 0), +(face === 7), 0); if (state) light(state, 1); ground.reset(); trees.reset(info.drop / info.len); built.build(info); built.fly(life?.company.friends ?? []); furnish(); notes.lay(G.notes(info), G, info.tones); heavens(); show.on ? show.stage() : attract(); picks(); line();
 }
+/** Buildings and people, with everyone at the last fire once there is an everyone */
+function furnish() { scenery.build(info, face, state?.human ?? .5, laneName, life?.company.party); trees.also = scenery.shadows; }
+function round() { if (!!life.company.party !== scenery.full) furnish(); }
 async function settle(p) {
   ready = false; if (!await here.go(p)) return false; infos = []; load(); ready = true; const mine = here.n;
   return mine === here.n;
@@ -94,7 +97,7 @@ function field(n) { while (rivals.length < n) { const r = new Rider(rivals.lengt
 /** The slope behind the menu: a rider following today's line */
 function attract() { const open = menuOpen; if (phase !== 'door' || !show.since) show.since = performance.now(); phase = 'door'; paused = false; dress('door'); life.company.drop(); clear(); field(0); ghost.visible = false; run = null; G.restart(kit, 0, 0); G.go(); G.auto(); for (let i = 0; i < 90; i++) S = G.step(.1); G.events(); look(1, true); ground.fill(cam.position, U.uSun.value); if (!body.contains(document.activeElement) || document.activeElement === body) $('go').focus({ focusVisible: false }); if (open) menu(true); }
 function begin() {
-  if (!ready) return; document.activeElement?.blur?.(); paused = dirty = false; clear(); if (day !== today()) load(); phase = 'ride'; dress('on');
+  if (!ready) return; document.activeElement?.blur?.(); paused = dirty = false; clear(); if (day !== today()) load(); else round(); phase = 'ride'; dress('on');
   const b = save.best(key()); G.restart(kit, mode === 'race' ? 5 : 0, mode === 'free'); field(mode === 'race' ? 5 : 0); run = { tape: new Tape(), splits: [], best: b, top: null, air: 0, start: null, ways: [], over: false }; run.ghost = mode === 'trial' && b?.run ? new Ghost(b.run, b.kit) : null; ghost.visible = !!run.ghost; if (ghost.visible) ghost.ghost(.42);
   tips(); S = G.step(0); mode === 'free' ? life.company.again(S) : life.company.drop(); look(1, true); ground.fill(cam.position, U.uSun.value); input.clear(); if (opened) sound.wake()?.catch(() => {}); if (timed(mode)) { phase = 'count'; run.n = 3; run.wait = 1.1; run.prev = null; } else { phase = 'ride'; G.go(); }
 }
@@ -166,7 +169,7 @@ function look(dt, jump) {
   if (jump && life.busy?.kind !== 'lift') way = flat > 1 ? Math.atan2(S.vx, -S.vz) : Math.atan2(S.fx, -S.fz); else if (!free && flat > 2 && !(S.down > 0)) way += wrap(Math.atan2(S.vx, -S.vz) - way) * ease(dt, .20);
   if (free) { // turning the view turns which way is forward, and walking slowly brings it round behind
     way = wrap(way + input.turn); input.turn = 0; const still = performance.now() - input.looked, f = life.eyes; if (f && (!talk.speaking(f) || Math.hypot(f.x - S.x, f.z - S.z) > 6)) life.eyes = null; if (life.eyes && still > 900 && sp < .5 && !scope) { const a = wrap(Math.atan2(f.x - S.x, -(f.z - S.z)) - way); way += wrap(a + (a > 0 ? -.62 : .62)) * ease(dt, .55); } else if (S.foot > .5 && sp > .6 && still > 900) { const d = wrap(Math.atan2(S.vx, -S.vz) - way); way += d * ease(dt, 1.5) * Math.max(0, Math.cos(d * .5) - .25); } else if (life.busy?.kind === 'still') { if (still > 9000 && !sky.gentle) way += wrap(life.busy.yaw + .34 * Math.sin(life.busy.ran * .042) - way) * ease(dt, 7); } else if (!scope && life.busy?.kind !== 'lift' && !life.company.looks && sp < .3 && still > 7000 && idle > 7) way += dt * .045; }
-  idle = free && sp < .3 ? idle + dt : 0; const wide = canvas.clientWidth / canvas.clientHeight, end = life.ending.on ? life.ending.shoot(S, dt, wide > 1, w, t) : null, cine = phase === 'door' || phase === 'done', reel = show.on && show.staged ? film.shoot(S, way, dt, wide > 1, w, t) : null, land = (a, b) => G.height(a, b);
+  idle = free && sp < .3 ? idle + dt : 0; const wide = canvas.clientWidth / canvas.clientHeight, end = life.scene.on ? life.scene.shoot(S, dt, wide > 1, w, t) : null, cine = phase === 'door' || phase === 'done', reel = show.on && show.staged ? film.shoot(S, way, dt, wide > 1, w, t) : null, land = (a, b) => G.height(a, b);
   if (end) {
     jump ||= end.cut; eye.lerp(w, jump ? 1 : ease(dt, .5)); w.copy(t);
   } else if (reel) { // watching
@@ -194,7 +197,7 @@ function look(dt, jump) {
   v.set(S.vx, S.vy, S.vz); if (!jump) aim.addScaledVector(v, dt); aim.lerp(w, jump ? 1 : ease(dt, end ? .5 : reel ? .10 : scope ? .02 : free ? .04 + .16 * (1 - near) : cine ? .09 : .15));
   jolt *= Math.exp(-dt / .16); const shake = (jolt * .10 + clamp((sp - 24) / 40) * .018 + S.boost * .016) * (cine || scope ? 0 : 1), n = (a, b) => Math.sin(now * a) * Math.sin(now * b + a); cam.position.set(eye.x + n(47, 31) * shake, eye.y + n(53, 37) * shake - jolt * .10 * (cine ? 0 : 1), eye.z + n(41, 29) * shake);
   cam.up.set(0, 1, 0); cam.lookAt(aim); if (!cine && !free) cam.rotateZ(-S.lean * .05); const lens = end ? end.lens : reel ? reel.lens : scope ? 48 + ((scope.list[scope.i].land ? 9 : scope.list[scope.i].k ? 2.4 : 3) - 48) * (1 - (1 - scope.zoom) ** 3) : cine ? 44 : free ? 56 - 5 * life.deep : 58 + Math.min(15, sp * .40) + S.boost * 8 + S.tuck * 2; fov += (lens - fov) * (jump ? 1 : ease(dt, scope ? .10 : .28)); cam.fov = wide > 1 || scope || end ? fov : Math.min(86, fov * 1.14); cam.aspect = wide; cam.updateProjectionMatrix();
-  { const l = life.ending.light, e = $('light'); e.hidden = !l; sky.shine(l?.name); if (l) { cam.updateMatrixWorld(); v.copy(eye).addScaledVector(l.to, 1000).project(cam); e.style.transform = `translate(${((v.x + 1) / 2 * canvas.clientWidth).toFixed(1)}px,${((1 - v.y) / 2 * canvas.clientHeight).toFixed(1)}px)`; if (e.lastChild.textContent !== l.name) e.lastChild.textContent = l.name; } }
+  { const l = life.scene.light, e = $('light'); e.hidden = !l; sky.shine(l?.name); if (l) { cam.updateMatrixWorld(); v.copy(eye).addScaledVector(l.to, 1000).project(cam); e.style.transform = `translate(${((v.x + 1) / 2 * canvas.clientWidth).toFixed(1)}px,${((1 - v.y) / 2 * canvas.clientHeight).toFixed(1)}px)`; if (e.lastChild.textContent !== l.name) e.lastChild.textContent = l.name; } }
 }
 
 // ---- Every frame
@@ -204,8 +207,8 @@ let slow = 0, good = 0;
 function adapt(ms) { if (ms > 100) return; if (ms > 21) { slow++; good = 0; } else { slow = Math.max(0, slow - .4); good++; } if (slow > 30 && q > .5) { q = Math.max(.5, q * .87); slow = 0; adapt.wait = Math.min(7200, (adapt.wait || 1200) * 2); } if (good > (adapt.wait || 1200) && q < 1) { q = Math.min(1, q / .87); good = 0; } }
 let told = 0, boosting = 0; const BASE = { free: 0, trial: .24, race: .34, tricks: .16 };
 function tell() {
-  if (now - told < .03 || !sound.node) return; told = now; const title = phase === 'door' && !show.on, on = (title || show.on || phase === 'ride' || phase === 'count' || (phase === 'done' && $('done').hidden)) && !paused, s = clamp(S.speed / 33), k = clamp(S.speed / 26) ** 1.5; const flow = phase === 'count' ? .2 : clamp(BASE[mode] + k * .44 + Math.min(.22, S.chain * .055) + S.boost * .18 + Math.min(.12, S.streak * .012)) * (1 - .8 * clamp(S.calm) * clamp(1.3 - S.speed / 14)), end = life.ending.on && life.ending.p.of.band ? .5 : 0;
-  sound.tell([on ? s : 0, on && !title ? Math.max(flow, end) : 0, S.air && S.airTime > .12 ? 1 : 0, clamp(S.slip / 6), S.rail, S.boost, S.down > 0 ? 1 : 0, 1 - S.snow, S.lean, on ? 1 : 0, title || life.company.silent ? 0 : 1, life.hush]); if (S.boost && !boosting && on && !title) sound.hit(10); boosting = S.boost;
+  if (now - told < .03 || !sound.node) return; told = now; const title = phase === 'door' && !show.on, on = (title || show.on || phase === 'ride' || phase === 'count' || (phase === 'done' && $('done').hidden)) && !paused, s = clamp(S.speed / 33), k = clamp(S.speed / 26) ** 1.5; const flow = phase === 'count' ? .2 : clamp(BASE[mode] + k * .44 + Math.min(.22, S.chain * .055) + S.boost * .18 + Math.min(.12, S.streak * .012)) * (1 - .8 * clamp(S.calm) * clamp(1.3 - S.speed / 14)), end = life.scene.on && life.scene.band ? .5 : 0;
+  sound.tell([on ? s : 0, on && !title ? Math.max(flow, end) : 0, S.air && S.airTime > .12 ? 1 : 0, clamp(S.slip / 6), S.rail, S.boost, S.down > 0 ? 1 : 0, 1 - S.snow, S.lean, on ? 1 : 0, title || life.company.silent && !life.circle.on ? 0 : 1, life.hush]); if (S.boost && !boosting && on && !title) sound.hit(10); boosting = S.boost;
 }
 /** Everything on screen fades while someone sits, and comes back when they touch anything */
 let touched = 0; for (const n of ['pointerdown', 'pointermove', 'keydown', 'touchstart']) addEventListener(n, () => { touched = performance.now(); }, { passive: true, capture: true });
@@ -218,12 +221,12 @@ function hud(dt, asked) {
 }
 /** What the hands are doing while stopped, and presses made for the player by a button on screen */
 function hands(i, dt) {
-  if (life.ending.on) { const e = life.ending, k = Math.hypot(i.steer, i.pitch) > .6 || i.jump > .5; e.pushed = k ? (e.pushed || 0) + dt : 0; if (e.t > 1 && (e.pushed > .35 || i.jump > .5 && !press)) e.end(); press = i.jump > .5; Object.assign(i, { steer: 0, pitch: 0, jump: 0, brake: 0, boost: 0, grab: 0 }); input.turn = 0; return; }
+  if (life.scene.on) { const e = life.scene, k = Math.hypot(i.steer, i.pitch) > .6 || i.jump > .5; e.pushed = k ? (e.pushed || 0) + dt : 0; if (e.t > 1 && (e.pushed > .35 || i.jump > .5 && !press)) e.end(); press = i.jump > .5; Object.assign(i, { steer: 0, pitch: 0, jump: 0, brake: 0, boost: 0, grab: 0 }); input.turn = 0; return; }
   if (fake) { Object.assign(i, fake.with); if ((fake.left -= dt) <= 0) fake = null; } const jump = i.jump > .5; if (life.busy) { if (jump && !press) life.leave(); i.jump = 0; } else if (life.mute) { if (!jump) life.mute = false; i.jump = 0; } press = jump; if (off && i.pitch < .2) off = false; if (off) i.pitch = 0;
 }
 /** Buttons for what can be done right here */
 function chips() {
-  const box = $('chips'), on = phase === 'ride' && !paused, c = on ? life.chips(S, run.over) : []; if (on && run.over && !life.busy && !life.ending.on && S.speed < 8) { if (!scenery.lift) c.push({ key: 'R', pad: '⧉', label: 'Back to top', act: () => fade(begin) }); c.push({ key: 'N', pad: 'LB', label: 'Next location', act: next }); }
+  const box = $('chips'), on = phase === 'ride' && !paused, c = on ? life.chips(S, run.over) : []; if (on && run.over && !life.busy && !life.scene.on && S.speed < 8) { if (!scenery.lift) c.push({ key: 'R', pad: '⧉', label: 'Back to top', act: () => fade(begin) }); c.push({ key: 'N', pad: 'LB', label: 'Next location', act: next }); }
   const how = input.last, sign = how + c.map(x => x.key + x.label).join(); if (chips.sign === sign) return; chips.sign = sign; body.classList.toggle('choice', c.length > 0); box.classList.toggle('aloft', life.busy?.kind === 'lift'); box.replaceChildren(...c.map(x => { const b = document.createElement('button'); if (how !== 'Touch') { const k = document.createElement('kbd'); k.textContent = how === 'Controller' ? x.pad : x.key; b.append(k); } b.append(x.label); b.onpointerdown = e => e.stopPropagation(); b.onclick = () => { b.blur(); x.act(); }; return b; }));
 }
 const next = () => fade(() => { face = (face + 1) % COUNT; chose(); load(); begin(); });
@@ -242,10 +245,12 @@ const act = {
   jot(who, name) { const k = `with-${who.toLowerCase()}`; return record(`${k}_${here.world.lat}_${here.world.lon}_${today()}`, k, name); },
   /** The end of an ending: the picture, and how many that makes */
   async together(m, who, first, seen) { const { p } = life.ending, jpg = seen ? await snap() : null; save.add(m, jpg); if (!seen) return; if (life.ending.on && life.ending.p === p) card(jpg, m.name, who, first); else call(m.name, `People ${life.company.friends.length} of ${ALL}`, true, 3600); },
-  fresh: () => S = G.step(0), staged(yaw) { way = yaw; input.tilt = 0; life.eyes = null; touched = 0; body.classList.add('ending'); look(1, true); }, resumed(turned) { body.classList.remove('ending'); card.away(); input.clear(); idle = 0; input.looked = performance.now(); if (turned) look(1, true); },
+  /** The same, with everyone in it */
+  async gathered(m, first) { const jpg = await snap(); save.add(m, jpg); if (life.circle.on) card(jpg, m.name, null, first); }, round,
+  fresh: () => S = G.step(0), staged(yaw) { way = yaw; input.tilt = 0; life.eyes = null; touched = 0; $('kept').hidden = true; body.classList.add('ending'); look(1, true); }, resumed(turned) { body.classList.remove('ending'); card.away(); input.clear(); idle = 0; input.looked = performance.now(); if (turned) look(1, true); },
   /** Whether somewhere is taken, and whether one place can be seen from another */
   taken: (x, z, r) => film.on.blocks().some(([a, b, k]) => Math.hypot(a - x, b - z) < k + r) || scenery.folks.some(f => !f.left && Math.hypot(f.x - x, f.z - z) < r + .3),
-  open: (e, x, y, z) => !film.hidden(e.x, e.z, x, z, [...film.on.blocks(), ...scenery.folks.filter(f => !f.left && Math.abs(f.z - z) < 12).map(f => [f.x, f.z, .4])]) && !film.over(e.x, e.y, e.z, x, y, z),
+  open: (e, x, y, z, folk = true) => !film.hidden(e.x, e.z, x, z, [...film.on.blocks(true), ...!folk ? [] : scenery.folks.filter(f => !f.left && Math.abs(f.z - z) < 12).map(f => [f.x, f.z, .4])]) && !film.over(e.x, e.y, e.z, x, y, z),
   /** What animals have to walk round, and what kind of country it is */
   around: () => ({ trees: trees.list.slice(0, (trees.count || 0) * 4), folks: scenery.folks, earth: info.earth, high: face === 4 || face === 1 }), settled() { way = life.busy.yaw; input.tilt = -.02; input.looked = performance.now(); lock(); },
   shown(o) { const box = $('sight'); box.hidden = !o; if (o) { box.querySelector('b').textContent = o.name; list(box.querySelector('dl'), o.rows); } },
@@ -264,7 +269,7 @@ function tick(ms, draw = true) {
     if (phase === 'door' && S.finished && !show.on) attract(); show.tick(dt); look(dt); me.pose(S, dt, true); notes.lean(S); track.add(S, now); spray.from(S, dt, now);
     const others = []; for (let k = 0; k < field.n; k++) { const r = G.rival(k); others.push(Object.assign(r, { id: k + 1 })); rivals[k].pose(r, dt); U.uOthers.value[k].set(r.x, r.y, r.z, 1); if (Math.hypot(r.x - S.x, r.z - S.z) < 60) spray.from(r, dt, now, .35); }
     if (run?.ghost && phase === 'ride') { const o = run.ghost.at(S.t); ghost.visible = !!o && !o.over && Math.hypot(o.x - S.x, o.z - S.z) > 1.2; if (o) ghost.pose(o, dt); }
-    const along = life.company.tick(dt, S); if (along) spray.from(along, dt, now, .35); life.tick(dt, now, S, { live: phase === 'ride', over: !!run?.over, mode, rivals: others, view: way, tilt: input.tilt, glance }); life.breathe(dt, i); if (life.ending.on) { U.uLamp.value.x = eye.x; U.uLamp.value.y = eye.y + .5; U.uLamp.value.z = eye.z; U.uLampDir.value.copy(aim).sub(eye).normalize(); } U.uLamp.value.w = (light.lamp || 0) * (1 - .9 * life.hush); if (!field.n) U.uOthers.value.forEach((o, k) => { const a = animals.list[k]; if (a) o.set(a.position.x, a.position.y - .8 + a.k.body[0][1] * (1 - .6 * a.lie), a.position.z, 0); else o.set(0, -9999, 0, 0); }); if (along) U.uOthers.value[4].set(along.x, along.y, along.z, 1); field.at = others; if (state) falling.update(cam, state, dt);
+    const along = life.company.tick(dt, S); if (along) spray.from(along, dt, now, .35); life.tick(dt, now, S, { live: phase === 'ride', over: !!run?.over, mode, rivals: others, view: way, tilt: input.tilt, glance }); life.breathe(dt, i); if (life.scene.on) { U.uLamp.value.x = eye.x; U.uLamp.value.y = eye.y + .5; U.uLamp.value.z = eye.z; U.uLampDir.value.copy(aim).sub(eye).normalize(); } U.uLamp.value.w = (light.lamp || 0) * (1 - .9 * life.hush); if (!field.n) U.uOthers.value.forEach((o, k) => { const a = animals.list[k]; if (a) o.set(a.position.x, a.position.y - .8 + a.k.body[0][1] * (1 - .6 * a.lie), a.position.z, 0); else o.set(0, -9999, 0, 0); }); if (along) U.uOthers.value[4].set(along.x, along.y, along.z, 1); field.at = others; if (state) falling.update(cam, state, dt);
   }
   tell(); const t1 = performance.now(); log.left = ground.update(cam.position, U.uSun.value, phase === 'ride' ? 2.5 : 6); trees.update(gl, t.set(S.x, S.y, S.z)); log.make = Math.max(log.make * .98, performance.now() - t1);
   scenery.update(now, gl.domElement.height); sky.update(gl.domElement.height); talk.update(paused ? 0 : dt, cam, v, gl.w, gl.h); chips(); stillness(); body.classList.toggle('calm', calm()); body.classList.toggle('walk', !!input.walk); gl.info.reset(); if (phase === 'ride' && !paused) outlook(); if (draw) { gl.render(scene, cam); if (shot) { const { ok } = shot; shot = null; photo(gl.domElement).then(ok, () => ok(null)); } } log.js = log.js * .95 + (performance.now() - t0) * .05; if (phase !== 'door') hud(dt, i.boost > .5);
@@ -292,8 +297,9 @@ function alone(b, g) { return b === 'lift' ? 'On the lift' + (g ? ` with ${talk.
 /** Where, when, and what it was like */
 function record(id, kind, name) { const c = context({ ...act.env(), trick: null, crash: false }), m = skyNow?.moon; return { id, kind, name, at: Date.now(), hill: hill(), spot: faceName(face), from: named(), lat: here.world.lat, lon: here.world.lon, face, tz: here.place?.tz, weather: weather().join(', '), moon: m ? m.alt > 0 ? `${Math.round(m.lit * 100)}% lit` : 'Below the horizon' : '', music: state?.beat ? `${c.key}, ${c.bpm} beats a minute` : '', doing: doing() }; }
 /** What was just kept, for a few seconds: the picture, its name, and how many people that makes */
+const FIRE = ['#b5492c', 'M12 3c1 4 5 6 5 10.500a5 5 0 0 1-10 0c0-2 1-3.500 2-4.500 .5 1.500 1.500 2 2 2 .5-3-.5-5.500 1-8'];
 function card(jpg, name, who, first) {
-  const box = $('kept'), n = life.company.friends.length, [dye, d] = INVITES[who].flag; $('k-pic').hidden = !jpg; if (jpg) $('k-pic').src = jpg; $('k-name').textContent = name; $('k-flag').style.background = dye; $('k-flag').querySelector('path').setAttribute('d', d); $('k-count').textContent = `People ${n} of ${ALL}`; $('k-more').textContent = first ? `${who} can join any free ride` : ''; $('k-more').hidden = !first;
+  const box = $('kept'), n = life.company.friends.length, [dye, d] = who ? INVITES[who].flag : FIRE; $('k-pic').hidden = !jpg; if (jpg) $('k-pic').src = jpg; $('k-name').textContent = name; $('k-flag').style.background = dye; $('k-flag').querySelector('path').setAttribute('d', d); $('k-count').textContent = `People ${n} of ${ALL}`; $('k-more').textContent = !first ? '' : !who ? 'At the fire past every finish' : n === ALL ? 'Everyone is at the fire past the finish' : `${who} can join any free ride`; $('k-more').hidden = !first;
   box.hidden = false; box.classList.remove('gone'); box.style.animation = 'none'; box.offsetWidth; box.style.animation = ''; clearTimeout(card.off);
 }
 /** It goes when the ending does, so it is never over the slope while you ride */
@@ -321,7 +327,7 @@ function resume() { kit = save.get('kit', kit); view = Math.max(0, VIEWS.findInd
 
 // ---- Watching. Left alone for a while, the title clears, the music comes in, and someone on their best day rides one location after another until anything is touched.
 const LEFT = 15e3, AWAKE = 18e5, film = new Film({
-  height: (a, b) => G.height(a, b), blocks: () => { const o = []; for (let i = 0, l = trees.list; i < (trees.count || 0) * 4; i += 4) if (Math.abs(l[i] - S.x) < 75 && Math.abs(l[i + 1] - S.z) < 95) o.push([l[i], l[i + 1], .9]); for (const k of scenery.all) if (['house', 'cabin', 'hut', 'tent', 'machine', 'tower', 'crate', 'block', 'logs', 'stall'].includes(k.kind) && Math.abs(k.z - S.z) < 95) o.push([k.x, k.z, Math.max(k.w, k.l) + .7]); return o; },
+  height: (a, b) => G.height(a, b), blocks: bare => { /* after the trees, the list has a shadow for everyone standing about */ const o = []; for (let i = 0, l = trees.list; i < ((bare ? trees.wood : trees.count) || 0) * 4; i += 4) if (Math.abs(l[i] - S.x) < 75 && Math.abs(l[i + 1] - S.z) < 95) o.push([l[i], l[i + 1], .9]); for (const k of scenery.all) if (['house', 'cabin', 'hut', 'tent', 'machine', 'tower', 'crate', 'block', 'logs', 'stall'].includes(k.kind) && Math.abs(k.z - S.z) < 95) o.push([k.x, k.z, Math.max(k.w, k.l) + .7]); return o; },
   line(d) { let on = 0, least = 1e9; for (const l of lanes) { if (l.i && (S.d < l.d0 || S.d > l.d1)) continue; const o = Math.abs(G.lane(l.i, S.d).line - S.x); if (o < least) { least = o; on = l.i; } } const l = lanes[on], q = G.lane(on && d > l.d0 && d < l.d1 ? on : 0, d); return { x: q.line, mid: q.x, w: q.w }; },
 });
 const show = {

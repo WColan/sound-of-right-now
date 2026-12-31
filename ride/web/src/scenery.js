@@ -3,6 +3,7 @@ import { BufferAttribute, BufferGeometry, CanvasTexture, CircleGeometry, Color, 
 import { GLSL, U } from './light.js';
 import { SURFACE } from './ground.js';
 import { figure } from './figure.js';
+import { seats } from './gather.js';
 import { FOLK } from './talk.js';
 
 // aC: colour, light it gives. aK: how much snow settles on it, height above its foot, and what it is (1 lit on the beat, 3 cloth, 4 window, 5 rock or lying snow, 6 boards, 7 plaster, 8 roof tiles, 9 stone, 10 paint)
@@ -107,7 +108,7 @@ const MAKE = {
 };
 
 /** People: one figure, posed by the graphics chip. They face the trail, cheer as you pass and step back if you come too close.
- *  aR: who, sitting, what they are doing (1 talking, 2 hand out, 3 just hit), size */
+ *  aR: who, sitting, what they are doing (1 talking, 2 hand out, 3 just hit, 4 arms up), size */
 const PEOPLE = { v: `attribute vec3 aW;attribute vec4 aQ,aR;varying vec3 vP,vN,vO;varying vec4 vI;uniform vec4 uRider;uniform float uBeat;uniform float uT;
 vec3 spin(vec3 p,float a,int ax){float s=sin(a),c=cos(a);return ax==0?vec3(p.x,p.y*c-p.z*s,p.y*s+p.z*c):vec3(p.x*c-p.y*s,p.x*s+p.y*c,p.z);}
 float ph,ch,wv,sit,talk,five,hit,calm;vec3 swing(vec3 p,float a){float s=sin(a),c=cos(a);return vec3(p.x*c-p.z*s,p.y,p.x*s+p.z*c);}
@@ -117,8 +118,8 @@ vec3 joint(float b,vec3 p,bool n){
   if(mod(b-3.,3.)>.5&&say+five*right>.01){vec3 e=n?vec3(0.):spin(spin(vec3(s*.205,-.19,0.),a,1),say*.75+five*right*.5+lap+hit*1.1,0);p=spin(p-e,say*.95,0)+e;}p+=o;}
  if(b>8.5&&calm>.5){float s=b<11.5?-1.:1.;vec3 h=n?vec3(0.):vec3(s*.1,.92,0.),k=n?vec3(0.):vec3(s*.115,.52,-.01);bool low=mod(b-9.,3.)>.5;vec3 q=swing(spin((low?k:p)-h,1.32,0),s*.80)+h;return low?swing(spin(p-k,1.50,0),-s*(s>0.?1.66:1.28))+q:q;}
  if(b>8.5&&sit>.5){float s=b<11.5?-1.:1.;vec3 h=n?vec3(0.):vec3(s*.1,.92,0.),k=n?vec3(0.):vec3(s*.115,.52,-.01);if(mod(b-9.,3.)>.5)p=spin(p-k,-1.35,0)+k;p=spin(p-h,1.35,0)+h;}return p;}
-void main(){vec3 at=aQ.xyz;float d=distance(at,uRider.xyz);ph=aR.x*40.;sit=min(aR.y,1.);calm=step(1.5,aR.y);talk=step(.5,aR.z)*step(aR.z,1.5);five=step(1.5,aR.z)*step(aR.z,2.5);hit=step(2.5,aR.z);wv=sin(uT*(8.+aR.x*3.)+ph);
- ch=smoothstep(42.,16.,d)*step(.18,aR.x)*(1.-calm)*(1.-sit*.6)*uRider.w*(1.-five)*(1.-talk);ch=clamp(ch*(.75+.35*sin(uT*1.3+ph)),0.,1.);
+void main(){vec3 at=aQ.xyz;float d=distance(at,uRider.xyz);ph=aR.x*40.;sit=min(aR.y,1.);calm=step(1.5,aR.y);talk=step(.5,aR.z)*step(aR.z,1.5);five=step(1.5,aR.z)*step(aR.z,2.5);hit=step(2.5,aR.z)*step(aR.z,3.5);wv=sin(uT*(8.+aR.x*3.)+ph);
+ ch=smoothstep(42.,16.,d)*step(.18,aR.x)*(1.-calm)*(1.-sit*.6)*uRider.w*(1.-five)*(1.-talk);ch=clamp(ch*(.75+.35*sin(uT*1.3+ph)),0.,1.);ch=max(ch,step(3.5,aR.z));
  vec3 a=joint(aW.x,position,false),b=joint(aW.y,position,false),p=mix(a,b,aW.z),n=normalize(mix(joint(aW.x,normal,true),joint(aW.y,normal,true),aW.z));
  p.y-=mix(sit*.50,.79,calm);p.y+=calm*.007*sin(uT*.8+ph)*smoothstep(1.0,1.4,position.y);p.y+=(1.-sit)*(abs(wv)*.13*ch*step(.45,fract(aR.x*13.))+uBeat*.022);p.x+=(.03*(1.-calm)*sin(uT*.9+ph)+talk*.02*sin(uT*2.1))*p.y;p.z+=hit*.10*p.y;p*=aR.w;float c=cos(aQ.w),s=sin(aQ.w);mat2 r=mat2(c,-s,s,c);p.xz=r*p.xz;n.xz=r*n.xz;
  vec2 off=at.xz-uRider.xz;at.xz+=off/max(length(off),.05)*smoothstep(3.4,.8,length(off))*mix(1.9,.55,five)*uRider.w*(1.-calm);vO=position;vI=vec4(aR.x,talk,d,calm);vP=at+p;vN=n;gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`,
@@ -139,7 +140,7 @@ void main(){vec3 v=vP-cameraPosition;float d=length(v);vec3 e=v/d,n=normalize(vN
 const GLOW = { v: `attribute vec4 aG;varying vec4 vG;varying float vD;uniform float uH;uniform float uBeat;void main(){vec4 m=viewMatrix*vec4(position,1.);vD=-m.z;vG=aG;gl_Position=projectionMatrix*m;gl_PointSize=clamp(abs(aG.w)*uH/-m.z,0.,240.);}`, f: `precision highp float;varying vec4 vG;varying float vD;uniform float uBeat;${GLSL}void main(){float r=length(gl_PointCoord*2.-1.),a=pow(max(1.-r,0.),2.4)*uAir.z*(vG.w<0.?.45+.8*uBeat:1.);gl_FragColor=vec4(vG.rgb*a*.75*exp(-vD*uAir.x*.8),0.);}` };
 // aF: where, and how big. Flames and smoke are drawn on upright cards that turn to face you.
 const CARD = `attribute vec4 aF;varying vec2 vQ;varying vec3 vP;varying float vR;uniform float uWide,uTall;void main(){vec3 a=aF.xyz;vec2 d=normalize(cameraPosition.xz-a.xz);vec3 r=vec3(d.y,0.,-d.x);vQ=position.xy;vR=fract(aF.x*.37+aF.z*.71);vP=a+r*position.x*uWide*aF.w+vec3(0.,(position.y*.5+.5)*uTall*aF.w,0.)+vec3(d.x,0.,d.y)*.12;gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`;
-const FLAME = `precision highp float;varying vec2 vQ;varying vec3 vP;varying float vR;${GLSL}void main(){float y=vQ.y*.5+.5,t=uT*1.5+vR*30.;float w1=vn(vec2(vQ.x*1.9+vR*9.,y*2.4-t*1.4))-.5,w2=vn(vec2(vQ.x*5.5,y*5.-t*2.9)+7.)-.5;float x=vQ.x+(w1*.95+w2*.55)*y;float body=(1.-smoothstep(.0,.62*(1.-y*.86)+.05,abs(x)))*smoothstep(0.,.07,y);float f=body*(1.15-y*1.02)+w2*.95*body-w1*.45*y-.10*body*vn(vec2(vQ.x*9.,y*7.-t*4.));float o=smoothstep(.10,.34,f),c=smoothstep(.48,1.05,f)*.85;vec3 k=mix(vec3(1.05,.20,.02),vec3(1.5,.62,.10),smoothstep(.15,.5,f));k=mix(k,vec3(1.7,1.25,.62),c);
+const FLAME = `precision highp float;varying vec2 vQ;varying vec3 vP;varying float vR;${GLSL}void main(){float y=vQ.y*.5+.5,t=uT*1.5+vR*30.;float w1=vn(vec2(vQ.x*1.9+vR*9.,y*2.4-t*1.4))-.5,w2=vn(vec2(vQ.x*5.5,y*5.-t*2.9)+7.)-.5;float x=vQ.x+(w1*.95+w2*.55)*y;float body=(1.-smoothstep(.0,.62*(1.-y*.86)+.05,abs(x)))*smoothstep(0.,.07,y);float f=body*(1.15-y*1.02)+w2*.95*body-w1*.45*y-.10*body*vn(vec2(vQ.x*9.,y*7.-t*4.));f*=smoothstep(1.,.80,y)*smoothstep(1.,.78,abs(vQ.x));float o=smoothstep(.10,.34,f),c=smoothstep(.48,1.05,f)*.85;vec3 k=mix(vec3(1.05,.20,.02),vec3(1.5,.62,.10),smoothstep(.15,.5,f));k=mix(k,vec3(1.7,1.25,.62),c);
  float s=0.;for(int i=0;i<5;i++){float j=float(i),u=fract(t*.23+j*.21+vR);vec2 p=vec2(sin(j*7.+t*.8+u*5.)*.35*(.3+u),u*2.-.9);s+=smoothstep(.022,.0,length((vQ-p)*vec2(1.,1.4)))*(1.-u);}float d=distance(vP,cameraPosition);gl_FragColor=vec4((k*o+vec3(1.6,.6,.12)*s)*exp(-d*uAir.x),o*.62);}`;
 const SMOKE = `precision highp float;varying vec2 vQ;varying vec3 vP;varying float vR;${GLSL}void main(){float y=vQ.y*.5+.5,t=uT*.16+vR*20.;float bend=y*y*.55*sin(vR*40.),x=vQ.x-bend-(vn(vec2(y*2.3-t*1.4,vR*9.))-.5)*.75*y;float w=.05+.30*y,r=smoothstep(w,w*.15,abs(x)),n=vn(vec2(x*4.+vR*7.,y*4.5-t*3.))*.6+vn(vec2(x*9.,y*9.-t*5.))*.4;float a=r*smoothstep(.22,.75,n+.18*(1.-y))*smoothstep(0.,.05,y)*pow(1.-y,1.3)*.55;vec3 v=vP-cameraPosition;float d=length(v);gl_FragColor=vec4(show(air(vec3(.78,.79,.82)*(uKey*.62+uAmb*.95),v,d)),a);}`;
 // A clock that tells the time here
@@ -155,11 +156,11 @@ export class Scenery extends Group {
   }
   clear() { for (const c of [...this.children]) { this.remove(c); c.geometry?.dispose(); c.material?.map?.dispose?.(); c.dispose?.(); } this.lift = this.guest = null; this.near = []; this.hits = new Map(); }
   /** `face`: which of the twelve. `human`: how populated the place is */
-  build(info, face, human, names) {
-    this.clear(); const { core } = this, all = core.things(info), lanes = core.lanes(info), s = { face, earth: info.earth, snowy: info.line > 0 }, size = 320, chunk = new Map(), folk = [], glow = [], dummy = [], shade = [], fires = [], smokes = [], put = (t, a, y, b) => [t.x - t.dz * a + t.dx * b, t.y + y, t.z + t.dx * a + t.dz * b]; MAKE.puff = (t, a, y, b) => { if (!t.top && frac(t.v * 23) < .62) smokes.push(...put(t, a, y, b), 1); }; MAKE.dial = (t, a, y, b, nx, nz) => { const m = new Mesh(new CircleGeometry(1, 40), this.face), p = put(t, a, y, b); m.position.set(...p); m.scale.setScalar(1.05); m.lookAt(p[0] - t.dz * nx + t.dx * nz, p[1], p[2] + t.dx * nx + t.dz * nz); this.add(m); };
+  build(info, face, human, names, party) {
+    this.clear(); const { core } = this, all = this.round(core.things(info), info, party), lanes = core.lanes(info), s = { face, earth: info.earth, snowy: info.line > 0 }, size = 320, chunk = new Map(), folk = [], glow = [], dummy = [], shade = [], fires = [], smokes = [], put = (t, a, y, b) => [t.x - t.dz * a + t.dx * b, t.y + y, t.z + t.dx * a + t.dz * b]; MAKE.puff = (t, a, y, b) => { if (!t.top && frac(t.v * 23) < .62) smokes.push(...put(t, a, y, b), 1); }; MAKE.dial = (t, a, y, b, nx, nz) => { const m = new Mesh(new CircleGeometry(1, 40), this.face), p = put(t, a, y, b); m.position.set(...p); m.scale.setScalar(1.05); m.lookAt(p[0] - t.dz * nx + t.dx * nz, p[1], p[2] + t.dx * nx + t.dz * nz); this.add(m); };
     const mold = z => { const k = Math.floor(-z / size); if (!chunk.has(k)) chunk.set(k, new Mold()); return chunk.get(k); };
     for (const t of all) {
-      t.cap = Math.min(1, Math.max(0, core.snow(t.x, t.z))); if (t.cap < .15) t.cap = 0; const { kind } = t; if (kind === 'person' || kind === 'sitter' || kind === 'calm') folk.push({ calm: kind === 'calm', x: t.x, y: core.height(t.x, t.z) + (kind === 'calm' ? .09 : 0), z: t.z, a: Math.atan2(-t.dx, -t.dz), home: Math.atan2(-t.dx, -t.dz), v: t.v, sit: kind === 'calm' ? 2 : +(kind === 'sitter'), act: 0, till: 0, size: FOLK[Math.floor(t.v * 7919) % FOLK.length].name === 'Pip' ? .64 : .90 + .16 * frac(t.v * 7) }); if (kind === 'dummy') { dummy.push(t); continue; } if (kind === 'person' || kind === 'sitter') shade.push([t.x, t.z, 1.7, 0]); if (kind === 'calm') shade.push([t.x, t.z, 1.05, 2]); if (kind === 'seat' || kind === 'cairn') shade.push([t.x, t.z, kind === 'seat' ? .9 : .7, 2]);
+      t.cap = Math.min(1, Math.max(0, core.snow(t.x, t.z))); if (t.cap < .15) t.cap = 0; const { kind } = t; if (!t.empty && (kind === 'person' || kind === 'sitter' || kind === 'calm')) folk.push({ party: t.party, calm: kind === 'calm', x: t.x, y: core.height(t.x, t.z) + (kind === 'calm' ? .09 : 0), z: t.z, a: Math.atan2(-t.dx, -t.dz), home: Math.atan2(-t.dx, -t.dz), v: t.v, sit: kind === 'calm' ? 2 : +(kind === 'sitter'), act: 0, till: 0, size: FOLK[Math.floor(t.v * 7919) % FOLK.length].name === 'Pip' ? .64 : .90 + .16 * frac(t.v * 7) }); if (kind === 'dummy') { dummy.push(t); continue; } if (!t.empty && (kind === 'person' || kind === 'sitter')) shade.push([t.x, t.z, 1.7, 0]); if (kind === 'calm') shade.push([t.x, t.z, 1.05, 2]); if (kind === 'seat' || kind === 'cairn') shade.push([t.x, t.z, kind === 'seat' ? .9 : .7, 2]);
       MAKE[kind]?.(mold(t.z).at(t), t, s); const up = (a, y, b, c, r) => glow.push([t.x - t.dz * a + t.dx * b, t.y + y, t.z + t.dx * a + t.dz * b, ...c, r]);
       if (kind === 'lamp') up(0, t.h - .1, 0, WARM, 3.4); if (kind === 'fire') { up(0, .7, 0, [1, .45, .12], 6.5); fires.push(t.x, t.y + .04, t.z, 1); smokes.push(t.x, t.y + 1.3, t.z, .8); } if (kind === 'cabin') MAKE.puff(t, -t.w * .5, t.h + 1.1, -t.l * .4); if (kind === 'lights') for (let i = 1; i < 6; i++) { const q = i / 3 - 1; up(q * t.w, t.h - .3 - (1 - q * q) * Math.min(1.1, t.w * .09), 0, WARM, -1.7); } if (kind === 'tower' && face === 11) up(0, t.h - 2.7, 0, [1, .9, .7], 16); if (kind === 'stall') up(0, t.h - .8, t.l, WARM, 2.6);
       if (['house', 'cabin', 'logs', 'machine', 'tent', 'crate', 'tower', 'stall', 'block', 'hut', 'boat'].includes(kind)) shade.push([t.x, t.z, Math.max(Math.min(t.h, 12), Math.max(t.w, t.l) * 1.5), 2]);
@@ -176,6 +177,11 @@ export class Scenery extends Group {
     if (glow.length) { const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array(glow.flatMap(x => x.slice(0, 3))), 3)); g.setAttribute('aG', new BufferAttribute(new Float32Array(glow.flatMap(x => x.slice(3))), 4)); const p = new Points(g, this.glow); p.frustumCulled = false; p.renderOrder = 11; this.add(p); }
     const pool = core.pool(); if (pool && core.snow(pool.x, pool.z) < .5) { const w = new Mesh(new CircleGeometry(1, 72), this.water(1)); w.rotation.x = -Math.PI / 2; w.scale.set(pool.rx * 1.06, pool.rz * 1.06, 1); w.position.set(pool.x, pool.y + .13, pool.z); this.add(w); }
     if (face === 11) { const w = new Mesh(new PlaneGeometry(16000, 9000), this.water(0)); w.rotation.x = -Math.PI / 2; w.position.set(core.lane(0, info.len).x, -1.35, -info.len - 95 - 4500); this.add(w); }
+  }
+  /** Everyone round the fire past the finish, and a log to spare. Whoever was there has moved on. */
+  round(all, info, party) {
+    this.full = !!party; this.look = this.party = null; const t = party && all.find(t => t.kind === 'fire' && -t.z > info.len + 25); if (!t) return all; this.party = t; t.seats = seats(t.x, t.z);
+    return [...all.filter(o => !(o.kind === 'person' || o.kind === 'sitter') || Math.hypot(o.x - t.x, o.z - t.z) > 13), ...t.seats.map((s, k) => ({ ...s, i: -1 - k, kind: 'sitter', y: this.core.height(s.x, s.z), w: .3, l: .3, h: 1.75, tilt: 0, top: 0, party: true, empty: !k, v: party.find(p => p.name === s.name)?.v ?? .5 }))];
   }
   /** Which way is which, where the way splits */
   signs(lanes, names) {
@@ -211,7 +217,7 @@ export class Scenery extends Group {
   }
   /** Those nearby look at whoever has come up to them, and finish what they were doing */
   mind(t, dt, s, close) {
-    if (!this.near) return; for (const [f, k, i] of this.near) { if (f.till && t > f.till) f.act = f.till = 0; const l = Math.hypot(f.x - s.x, f.z - s.z), to = f.act === 1 || close && l < 5.5 ? Math.atan2(f.x - s.x, f.z - s.z) : f.home; let d = to - f.a; d -= Math.round(d / 6.2832) * 6.2832; if (f.sit) { let o = to - f.home; o -= Math.round(o / 6.2832) * 6.2832; d = f.home + Math.max(-.8, Math.min(.8, o)) - f.a; } f.a += d * (1 - Math.exp(-dt / .22)); const g = this.crowds[k].geometry.attributes; g.aQ.array.set([f.x, f.y, f.z, f.a], i * 4); g.aR.array[i * 4 + 2] = f.act; }
+    if (!this.near) return; for (const [f, k, i] of this.near) { if (f.till && t > f.till) f.act = f.till = 0; const l = Math.hypot(f.x - s.x, f.z - s.z), o = f.party && this.look && this.look !== f ? this.look : s, to = f.act === 1 || close && l < 5.8 ? Math.atan2(f.x - o.x, f.z - o.z) : f.home; let d = to - f.a; d -= Math.round(d / 6.2832) * 6.2832; if (f.sit) { let q = to - f.home; q -= Math.round(q / 6.2832) * 6.2832; d = f.home + Math.max(-.8, Math.min(.8, q)) - f.a; } f.a += d * (1 - Math.exp(-dt / .22)); const g = this.crowds[k].geometry.attributes; g.aQ.array.set([f.x, f.y, f.z, f.a], i * 4); g.aR.array[i * 4 + 2] = f.act; }
     for (const k of [0, 1]) { const g = this.crowds[k]?.geometry.attributes; if (g) g.aQ.needsUpdate = g.aR.needsUpdate = true; }
   }
   /** Where a chair is: `k` odd goes up */

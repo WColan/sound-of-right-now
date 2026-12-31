@@ -24,7 +24,7 @@ export class Ending {
   /** Behind a closed curtain: both on your feet, side by side, facing it */
   begin() {
     const { life } = this, { core, company: c, on } = life, p = c.pact; if (!p?.done || p.ended || !c.on) return; if (life.busy) life.leave(); life.asked = life.owed = null; life.talk.clear();
-    let S = on.fresh(); this.p = p; this.note = on.jot(c.name, p.words(p.of.kept)); this.first = c.witness(); on.met(c.had, c.seen); const to = this.toward(p, S), yaw = atan2(to.x, -to.z), rx = cos(yaw), rz = sin(yaw), rel = (c.f.x - S.x) * rx + (c.f.z - S.z) * rz;
+    let S = on.fresh(); this.p = p; this.note = on.jot(c.name, p.words(p.of.kept)); this.first = c.witness(); on.met(c.had, c.seen); on.round(); const to = this.toward(p, S), yaw = atan2(to.x, -to.z), rx = cos(yaw), rz = sin(yaw), rel = (c.f.x - S.x) * rx + (c.f.z - S.z) * rz;
     c.hide(f => this.between(f, S, yaw)); // before anywhere is chosen to stand
     if (Math.abs(S.y - core.height(S.x, S.z)) < .7) { // not on a roof or a bridge, where there may be no room to move
       const x = S.x, z = S.z, here = rel < 0 ? -1 : 1, spot = (s, turn) => { const X = x + cos(yaw + turn) * s * APART, Z = z + sin(yaw + turn) * s * APART; return [X, Z, Math.abs(core.height(X, Z) - S.y) + (on.taken(X, Z, .75) ? 9 : 0) + (s === here ? 0 : .3) + Math.abs(turn) * .5]; }, [X, Z] = [here, -here].flatMap(s => [0, .3, -.3, .6, -.6].map(t => spot(s, t))).sort((a, b) => a[2] - b[2])[0];
@@ -56,6 +56,7 @@ export class Ending {
     if (el > .2) { lens = clamp((el - you) * D / .72, 44, 88); look = max(you + .30 * lens / D, el - .42 * lens / D); }
     aim.set(eye.x + sin(a) * 10, eye.y + Math.tan(look) * 10, eye.z - cos(a) * 10); return { cut, lens };
   }
+  get band() { return this.p?.of.band; }
   /** Which of the lights it is: its name, and the way to it */
   get light() { return this.on && this.p.of.view === 'planet' && this.p.m.planet ? { name: this.p.m.planet, to: this.to } : null; }
   say(f, words, stay) { this.life.utter(f, words, { stay }); }

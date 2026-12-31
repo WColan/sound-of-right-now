@@ -6,6 +6,7 @@ import { TALES } from './tales.js';
 import { Company } from './company.js';
 import { PARTING } from './invite.js';
 import { Ending } from './ending.js';
+import { Circle } from './gather.js';
 const HOME = new Set(['house', 'cabin', 'hut', 'tent']), clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), wrap = a => a - Math.round(a / (2 * Math.PI)) * 2 * Math.PI, WINDS = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'];
 const bearing = az => WINDS[Math.round(((az % 360) + 360) % 360 / 22.5) % 16], BALLS = 12;
 // The lift: metres a second, seconds from getting on to getting off, how long a question waits, and how much there is to say once a conversation is over
@@ -19,9 +20,11 @@ export class Life {
   constructor({ core, scenery, talk, sound, spray, me, sky, scene, animals, on }) {
     Object.assign(this, { core, scenery, talk, sound, spray, me, sky, animals, on }); this.hush = this.deep = 0; this.m = new Matrix4(); this.v = new Vector3();
     this.balls = Array.from({ length: BALLS }, () => ({ live: 0, p: new Vector3(), v: new Vector3(), from: null }));
-    this.mesh = new InstancedMesh(new SphereGeometry(.085, 12, 9), new ShaderMaterial({ uniforms: { ...U, uSnow: { value: 1 } }, vertexShader: `varying vec3 vP,vN;void main(){vec4 w=modelMatrix*instanceMatrix*vec4(position,1.);vP=w.xyz;vN=normal;gl_Position=projectionMatrix*viewMatrix*w;}`, fragmentShader: `precision highp float;varying vec3 vP,vN;uniform float uSnow;uniform vec4 uEarth;${GLSL}void main(){vec3 n=normalize(vN),a=mix(mix(vec3(.16,.12,.06),vec3(.66,.46,.28),uEarth.x)*(1.-.6*uEarth.y),vec3(.94,.96,.98),uSnow);gl_FragColor=vec4(show(a*(uKey*max(dot(n,uSun)*.8+.2,0.)+uAmb*(.7+.3*n.y)+lamp(vP,n)*.5)),1.);}` }), BALLS); this.mesh.frustumCulled = false; scene.add(this.mesh); this.company = new Company({ core, scenery, talk, game: on }); scene.add(this.company.body); this.ending = new Ending(this); this.reset(); this.draw();
+    this.mesh = new InstancedMesh(new SphereGeometry(.085, 12, 9), new ShaderMaterial({ uniforms: { ...U, uSnow: { value: 1 } }, vertexShader: `varying vec3 vP,vN;void main(){vec4 w=modelMatrix*instanceMatrix*vec4(position,1.);vP=w.xyz;vN=normal;gl_Position=projectionMatrix*viewMatrix*w;}`, fragmentShader: `precision highp float;varying vec3 vP,vN;uniform float uSnow;uniform vec4 uEarth;${GLSL}void main(){vec3 n=normalize(vN),a=mix(mix(vec3(.16,.12,.06),vec3(.66,.46,.28),uEarth.x)*(1.-.6*uEarth.y),vec3(.94,.96,.98),uSnow);gl_FragColor=vec4(show(a*(uKey*max(dot(n,uSun)*.8+.2,0.)+uAmb*(.7+.3*n.y)+lamp(vP,n)*.5)),1.);}` }), BALLS); this.mesh.frustumCulled = false; scene.add(this.mesh); this.company = new Company({ core, scenery, talk, game: on }); scene.add(this.company.body); this.ending = new Ending(this); this.circle = new Circle(this); this.reset(); this.draw();
   }
-  reset() { this.ending.cancel(); this.goal = null; this.till = 9; this.stood = 0; this.leave(true); this.hush = this.deep = 0; this.animals.gone(); this.queue = []; this.target = null; this.quiet = 18; this.hum = 9; this.jeer = 14; this.jeered = new Set(); this.balls.forEach(b => b.live = 0); this.trick = this.crash = null; this.trod = 0; this.now = 0; this.eyes = null; this.view = 0; if (this.scenery.folks) for (const f of this.scenery.folks) { f.act = f.till = 0; f.fived = f.passed = false; f.a = f.home; } this.asked = this.owed = null; this.before = null; this.company.hide(); }
+  /** What has the screen to itself, if anything has */
+  get scene() { return this.circle.on ? this.circle : this.ending; }
+  reset() { this.ending.cancel(); this.circle.cancel(); this.goal = null; this.till = 9; this.stood = 0; this.leave(true); this.hush = this.deep = 0; this.animals.gone(); this.queue = []; this.target = null; this.quiet = 18; this.hum = 9; this.jeer = 14; this.jeered = new Set(); this.balls.forEach(b => b.live = 0); this.trick = this.crash = null; this.trod = 0; this.now = 0; this.eyes = null; this.view = 0; if (this.scenery.folks) for (const f of this.scenery.folks) { f.act = f.till = 0; f.fived = f.passed = false; f.a = f.home; } this.asked = this.owed = null; this.before = null; this.company.hide(); }
   later(secs, f) { this.queue.push([this.now + secs, f]); }
   about() { const o = this.on.env(); return context({ ...o, trick: this.trick && this.now - this.trick[1] < 4 ? this.trick[0] : '', crash: this.crash && this.now - this.crash < 5 }); }
   head(f) { return () => ({ x: f.x, y: f.y + (f.sit ? 1.52 : 2.06) * f.size, z: f.z }); }
@@ -61,7 +64,7 @@ export class Life {
     b.due = 0; b.asks = asks ? at : null; b.from = this.now + Math.min(2, .5 + words.length * .016); if (asks) return; b.at = ''; if (b.t < RIDE - 20 && !b.invited && !f.own && c.may(who.name, this.chance(true))) { b.invited = b.inviting = true; b.due = this.now + 4 + words.length * .055; }
   }
   get replies() { const b = this.busy, g = this.scenery.guest; return b?.kind === 'lift' && b.asks && !b.due && g && this.now > b.from && this.talk.speaking(g) ? [b.asks[1], b.asks[3]] : null; }
-  answer(i) { if (this.ending.on) return this.ending.answer(i); const q = this.asked; if (q) { if (!(i in q.replies) || this.now < q.from) return false; this.asked = null; q.then(i); return true; } const b = this.busy, r = this.replies?.[i]; if (!r) return false; const S = this.S; this.talk.say('you', () => S, r, { name: 'You', aside: true, stay: 3 }); this.voice(.31, r, S.x, S.z); b.at = b.asks[i ? 4 : 2]; b.asks = null; if (b.at === 'yes') this.company.agree(this.scenery.guest); if (b.at === 'no') this.company.refuse(this.talk.who(this.scenery.guest.v).name); b.due = this.now + .9 + r.length * .022; return true; }
+  answer(i) { if (this.scene.on) return this.scene.answer(i); const q = this.asked; if (q) { if (!(i in q.replies) || this.now < q.from) return false; this.asked = null; q.then(i); return true; } const b = this.busy, r = this.replies?.[i]; if (!r) return false; const S = this.S; this.talk.say('you', () => S, r, { name: 'You', aside: true, stay: 3 }); this.voice(.31, r, S.x, S.z); b.at = b.asks[i ? 4 : 2]; b.asks = null; if (b.at === 'yes') this.company.agree(this.scenery.guest); if (b.at === 'no') this.company.refuse(this.talk.who(this.scenery.guest.v).name); b.due = this.now + .9 + r.length * .022; return true; }
   /** Whether `o` still has a word for this. Counts it. */
   spare(o, what = 'words') { const n = o[what] || 0; o[what] = n + 1; return n < LINES; }
 
@@ -74,21 +77,21 @@ export class Life {
     for (const [f] of this.scenery.near ?? []) try_('talk', 'Talk', f.x, f.z, foot ? 3.2 : 4.4, f); if (c.on && !(c.f.down > 0)) try_('talk', 'Talk', c.f.x, c.f.z, seat ? 6 : 4.6, c.f, .5); if (seat) return chat ? [chat] : [];
     if (foot) for (const t of this.scenery.all ?? []) {
       if (Math.abs(t.z - S.z) > 16 || Math.abs(t.x - S.x) > 16) continue; const k = t.kind;
-      if (k === 'fire' || k === 'table') try_('sit', 'Sit', t.x, t.z, k === 'fire' ? 4 : 2.6, t); else if (k === 'stall') try_('drink', 'Drink', t.x + t.dx * t.l, t.z + t.dz * t.l, 3, t); else if (k === 'rack') try_('swap', S.kit > .5 ? 'Swap to snowboard' : 'Swap to skis', t.x, t.z, 2.6, t); else if (k === 'scope') try_('look', 'Look', t.x, t.z, 2.2, t); else if (k === 'seat') try_('still', 'Meditate', t.x, t.z, 2.6, t);
+      if (k === 'fire' || k === 'table') try_('sit', 'Sit', t.x, t.z, t.seats ? 5.4 : k === 'fire' ? 4 : 2.6, t); else if (k === 'stall') try_('drink', 'Drink', t.x + t.dx * t.l, t.z + t.dz * t.l, 3, t); else if (k === 'rack') try_('swap', S.kit > .5 ? 'Swap to snowboard' : 'Swap to skis', t.x, t.z, 2.6, t); else if (k === 'scope') try_('look', 'Look', t.x, t.z, 2.2, t); else if (k === 'seat') try_('still', 'Meditate', t.x, t.z, 2.6, t);
       else if (HOME.has(k) && !t.top) try_('knock', 'Knock', t.x + t.dx * (t.l + .1), t.z + t.dz * (t.l + .1), 2.6, t); else if (k === 'machine') try_('horn', 'Horn', t.x, t.z, Math.max(t.w, t.l) + 1.8, t); else if (k === 'tower') try_('ring', 'Ring', t.x, t.z, t.w + 2.4, t);
     }
     const L = this.scenery.lift; if (L) { const p = L.P[0]; if (foot) try_('lift', 'Lift up', p.x + L.fz * L.W, p.z - L.fx * L.W, 10, L); if (!best && over) best = { kind: 'lift', label: 'Lift up', o: L }; } return [chat, best].filter(Boolean);
   }
   /** Buttons for right now: key, controller button, words, what it does */
   chips(S, over) {
-    if (this.ending.on) return (this.ending.asks ?? []).map((label, i) => ({ key: i ? 'F' : 'E', pad: i ? 'B' : 'A', label, act: () => this.ending.answer(i), reply: true }));
+    if (this.scene.on) return (this.scene.asks ?? []).map((label, i) => ({ key: i ? 'F' : 'E', pad: i ? 'B' : 'A', label, act: () => this.scene.answer(i), reply: true }));
     const b = this.busy, c = [], add = (key, pad, label, act, reply) => c.push({ key, pad, label, act, reply }), t = this.target; (t || []).forEach((q, i) => add(i ? 'F' : 'E', i ? 'B' : 'A', q.label, () => this.act(i), q.kind === 'reply'));
     if (b?.kind === 'still' && !b.on) SITS.forEach((m, i) => add(String(i + 1), ['A', 'X', 'B', 'RB'][i], m ? `${m} min` : 'Open', () => this.pick(i)));
     if (b?.kind === 'scope') { if (b.list.length > 1) add('E', 'A', 'Next', () => this.act()); add('Space', 'Y', 'Close', () => this.leave()); } else if (b) add('Space', 'Y', b.kind === 'lift' ? 'Skip' : 'Stand', () => this.leave());
     else if (S.foot > .5) { add('Space', 'Y', 'Ride', () => this.on.ride()); add('J', 'X', 'Throw', () => this.toss()); } else if (S.parked > .5) add('S', '↓', 'Get off', () => this.on.off()); return c;
   }
   act(i = 0) {
-    if (this.ending.on) { this.ending.answer(i); return true; }
+    if (this.scene.on) { this.scene.answer(i); return true; }
     const b = this.busy; if (b?.kind === 'scope') { b.i = (b.i + 1) % b.list.length; this.aim(); return true; } if (b?.kind === 'still') return !b.on && this.pick(i ? 2 : 0); const t = this.target?.[i]; if (!t) return false; const o = t.o, S = this.S;
     if (t.kind === 'talk') { if (b?.kind === 'lift') this.line(o); else this.chat(o); }
     if (t.kind === 'reply') return this.answer(t.i);
@@ -105,14 +108,19 @@ export class Life {
   ring(o) { this.sound.hit(this.on.env().face === 11 ? 13 : 12, this.side(o.x, o.z)); this.stir(o, BELL, 60); }
 
   // ---- Sitting, the lift, the telescope
-  sit(t) {
+  /** With everyone there it is more than somewhere to sit */
+  sit(t) { if (t.seats && this.live) this.on.fade(() => this.circle.begin(t)); else { this.take(t); this.later(.8, () => this.beside(t)); } }
+  take(t) {
     const at = this.place(t, this.S); if (!at) return; const [x, z] = at, { core, scenery } = this, yaw = Math.atan2(t.x - x, -(t.z - z)), y = core.height(x, z) - (t.kind === 'fire' ? .10 : .02); core.sit(x, y, z, yaw); this.me.seat = 'ground'; this.busy = { kind: 'sit', x, y, z, yaw }; this.log(scenery.stool, t, x, y, z, yaw); this.hum = 2.5;
-    this.later(.8, () => { const c = this.company, b = this.busy, p = c.on && b?.x === x && this.place(t, b, b); if (!p) return; const [X, Z] = p, a = Math.atan2(t.x - X, -(t.z - Z)), Y = core.height(X, Z) - (t.kind === 'fire' ? .10 : .02) * c.f.size; c.sit('ground', X, Y, Z, a); this.log(scenery.stool2, t, X, Y, Z, a); });
   }
-  log(o, t, x, y, z, yaw) { o.visible = t.kind === 'fire'; o.position.set(x, y + .10, z); o.rotation.y = -yaw; }
+  /** Whoever came with you */
+  beside(t) {
+    const { core, scenery } = this, c = this.company, b = this.busy, p = c.on && b?.kind === 'sit' && Math.hypot(b.x - t.x, b.z - t.z) < 4 && this.place(t, b, b); if (!p) return; const [X, Z] = p, a = Math.atan2(t.x - X, -(t.z - Z)), Y = core.height(X, Z) - (t.kind === 'fire' ? .10 : .02) * c.f.size; c.sit('ground', X, Y, Z, a); this.log(scenery.stool2, t, X, Y, Z, a);
+  }
+  log(o, t, x, y, z, yaw) { o.visible = t.kind === 'fire' && !t.seats; o.position.set(x, y + .10, z); o.rotation.y = -yaw; }
   /** The nearest free place at a fire or a table */
   place(t, S, taken) {
-    const { scenery } = this, free = (x, z, r) => scenery.folks.every(f => f.left || Math.hypot(f.x - x, f.z - z) > r) && !(taken && Math.hypot(taken.x - x, taken.z - z) < r); let at = null, least = 1e9;
+    const { scenery } = this, free = (x, z, r) => scenery.folks.every(f => f.left || Math.hypot(f.x - x, f.z - z) > r) && !(taken && Math.hypot(taken.x - x, taken.z - z) < r); let at = null, least = 1e9; if (t.seats) { const s = t.seats.find(s => free(s.x, s.z, .6)); return s ? [s.x, s.z] : null; }
     if (t.kind === 'fire') for (let i = 0; i < 24; i++) { const a = i / 24 * 6.2832, x = t.x + Math.sin(a) * 2.5, z = t.z + Math.cos(a) * 2.5, l = Math.hypot(x - S.x, z - S.z); if (l < least && free(x, z, 1.05)) { least = l; at = [x, z]; } } else for (const e of [-.45, .45]) for (const s of [-1, 1]) { const x = t.x - t.dz * e + t.dx * s * .72, z = t.z + t.dx * e + t.dz * s * .72, l = Math.hypot(x - S.x, z - S.z); if (l < least && free(x, z, .8)) { least = l; at = [x, z]; } } return at;
   }
   // ---- Meditation: a flat stone, a length of time or none, and a bell at each end. Getting up early is only getting up.
@@ -121,7 +129,7 @@ export class Life {
     this.me.seat = 'floor'; this.busy = { kind: 'still', x: t.x, y, z: t.z, yaw, v: t.v, on: false, over: false, ran: 0, mark: performance.now(), moved: 0 }; this.target = null; this.talk.clear(); this.on.settled(); }
   /** How a board lies on the ground beside someone: how far off, how high and which way it tips */
   lay(x, y, z, yaw, e, k = 1) { const c = Math.cos(yaw), s = Math.sin(yaw), h = (a, b) => this.core.height(x + (c * a - s * b) * k, z + (s * a + c * b) * k); return { x: e, y: (h(e, .05) - y) / k, n: new Vector3((h(e - .42, .05) - h(e + .42, .05)) / .84 / k, 1, (h(e, -.8) - h(e, .9)) / 1.7 / k).normalize() }; }
-  pick(i) { const b = this.busy; if (b?.kind === 'lift' || this.asked || this.ending.on) return this.answer(i); if (b?.kind !== 'still' || b.on || !(i in SITS)) return false; Object.assign(b, { on: true, long: SITS[i] * 60, ran: 0, mark: performance.now() }); this.sound.hit(19, 1); this.animals.begin(b, this.on.around()); return true; }
+  pick(i) { const b = this.busy; if (b?.kind === 'lift' || this.asked || this.scene.on) return this.answer(i); if (b?.kind !== 'still' || b.on || !(i in SITS)) return false; Object.assign(b, { on: true, long: SITS[i] * 60, ran: 0, mark: performance.now() }); this.sound.hit(19, 1); this.animals.begin(b, this.on.around()); return true; }
   /** Time by the clock, not by frames. It stops while the game is paused. */
   breathe(dt, i) {
     const b = this.busy, sat = b?.kind === 'still' && b.on, at = performance.now(), to = (k, x, s) => { this[k] += (x - this[k]) * (1 - Math.exp(-dt / s)); if (Math.abs(this[k] - x) < .001) this[k] = x; };
@@ -179,9 +187,9 @@ export class Life {
   // ---- People and passers-by
   tick(dt, now, S, { live, over, mode, rivals = [], view, tilt, glance = {} }) {
     this.now = now; this.S = S; this.view = view; this.tilt = tilt; this.live = live && mode === 'free'; const foot = S.foot > .5, close = this.close = foot || S.parked > .5 || !!this.busy, sp = S.speed; if (!close && sp > 3) this.talk.hush(); this.scenery.mind(now, dt, S, close && !(this.busy?.kind === 'lift'));
-    const due = this.queue.filter(q => q[0] <= now); this.queue = this.queue.filter(q => q[0] > now); due.forEach(q => q[1]()); if (live && !this.ending.on) this.call(S); this.ending.tick(live ? dt : 0); if (this.ending.on) { this.target = null; this.flight(dt); return; } this.target = live && close && this.busy?.kind !== 'scope' ? this.find(S, over && !foot) : live && over && sp < 6 && !this.busy ? this.find(S, true) : null; this.flight(dt);
+    const due = this.queue.filter(q => q[0] <= now); this.queue = this.queue.filter(q => q[0] > now); due.forEach(q => q[1]()); if (live && !this.scene.on) this.call(S); this.ending.tick(live ? dt : 0); this.circle.tick(live ? dt : 0); if (this.scene.on) { this.target = null; this.flight(dt); return; } this.target = live && close && this.busy?.kind !== 'scope' ? this.find(S, over && !foot) : live && over && sp < 6 && !this.busy ? this.find(S, true) : null; this.flight(dt);
     if (this.busy?.kind === 'scope') { const b = this.busy; b.zoom += (1 - b.zoom) * (1 - Math.exp(-dt / .5)); this.sky.zoom = b.list[b.i].land ? 0 : clamp(b.zoom * 1.6 - .5); }
-    if (!live) return; this.along(dt, S, glance, over); if (foot && sp > .4) { this.trod += sp * dt; const step = (.9 + .4 * Math.min(sp, 8)) / 2; if (this.trod > step) { this.trod -= step; this.sound.hit(16, clamp(sp / 7), S.snow); } }
+    if (!live) return; this.along(dt, S, glance, over); if (!this.company.on || this.company.pact.ended) this.goal = this.circle.aim(S, this.on.env().info, over); if (foot && sp > .4) { this.trod += sp * dt; const step = (.9 + .4 * Math.min(sp, 8)) / 2; if (this.trod > step) { this.trod -= step; this.sound.hit(16, clamp(sp / 7), S.snow); } }
     if (close) this.murmur(dt, S); else if (sp > 3 && !(S.down > 0)) this.shout(dt, S); if (mode === 'race' && !close && (this.jeer -= dt) < 0) {
       // Each of the others once at most
       const q = rivals.find(r => !this.jeered.has(r.id) && Math.hypot(r.x - S.x, r.z - S.z) < 10 && !(r.down > 0)); if (!q) { this.jeer = .6; return; } this.jeered.add(q.id); const words = this.talk.deck(RIVALS).draw(this.about()); this.talk.say(q.id, () => this.on.rival(q.id), words, { stay: 2.4, aside: true }); this.voice(q.id / 6, words, q.x, q.z); this.jeer = 32 + 20 * Math.random(); this.rest(); }

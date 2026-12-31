@@ -1,6 +1,7 @@
 // Whoever has come along: what they look like, where they are, and what was agreed. How they ride and walk is in the core (mate.rs).
 import { Vector3 } from 'three';
-import { INVITES, Pact, can, friends } from './invite.js';
+import { ALL, INVITES, Pact, can, friends } from './invite.js';
+import { ORDER } from './gather.js';
 import { FOLK } from './talk.js';
 import { Rider } from './rider.js';
 const frac = x => x - Math.floor(x), mix = (a, b, t) => a + (b - a) * t, hue = h => { const q = [0, .33, .67].map(o => .5 + .5 * Math.cos(6.2832 * (h + o))), m = q.reduce((a, b) => a + b * .33, 0); return q.map(x => mix(m, x, .8)); };
@@ -20,6 +21,10 @@ export class Company {
   /** For the pause menu */
   get label() { return this.on ? `With ${this.name}${this.pact.done ? '' : `: ${this.pact.of.plain}`}` : ''; }
   get friends() { return friends(this.had); }
+  /** As they were last time, or someone to be met anywhere */
+  like(name) { const v = this.seen[name]; return v > 0 && v < 1 && this.talk.who(v).name === name ? v : fresh(name); }
+  /** All ten, once there has been an ending with each */
+  get party() { return this.friends.length === ALL ? ORDER.map(name => ({ name, v: this.like(name) })) : null; }
   /** One person at a time, once a day each, and only what could be done right now */
   may(name, c) { return (!this.pact || this.away || this.pact.ended) && INVITES[name] && !this.refused.has(name) && !(this.had[name] === this.game.day() && this.seen[name]) && can(name, c); }
   ask(name) { const o = INVITES[name]; return { ...o, ask: o.ask[this.had[name] ? 1 : 0] }; }
@@ -33,7 +38,7 @@ export class Company {
   /** The ending has been seen: what they had on, so they look the same next time. True the first time. */
   witness() { const first = !this.seen[this.name]; this.seen = { ...this.seen, [this.name]: this.f.v }; return first; }
   /** Someone you know, asked along from the menu */
-  summon(S, foot) { const name = this.wish; if (this.here) this.drop(); this.pact = new Pact(name, true); const v = this.seen[name], ok = v > 0 && v < 1 && this.talk.who(v).name === name; this.dress({ x: S.x, y: S.y, z: S.z, a: 0, v: ok ? v : fresh(name) }); this.again(S, foot); }
+  summon(S, foot) { const name = this.wish; if (this.here) this.drop(); this.pact = new Pact(name, true); this.dress({ x: S.x, y: S.y, z: S.z, a: 0, v: this.like(name) }); this.again(S, foot); }
   dress(f) { this.away = false; this.f = { x: f.x, y: f.y, z: f.z, a: f.a, home: f.a, v: f.v, size: this.name === 'Pip' ? .64 : .90 + .16 * frac(f.v * 7), sit: 0, act: 0, till: 0, own: true }; }
   /** There can't be two of anybody */
   hide(also) { for (const f of this.scenery.folks ?? []) f.left = this.here && this.talk.who(f.v).name === this.name || !!also?.(f); this.scenery.seen = 1e9; }

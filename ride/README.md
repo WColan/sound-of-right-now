@@ -140,6 +140,12 @@ The spot is chosen, not fixed: the most open view near straight down, level enou
 
 It counts as soon as it has happened, seen to its end or not. Two devices put their lists together, so neither can lose anyone. Each person asks again another day. Someone who is told no asks again the next time the game is opened.
 
+### Everyone at the fire
+
+After an ending with all ten, they are at the fire past the finish of every location, in what they had on when you last saw them, with one log left free. The corner reads `Everyone is at the fire` until you have been.
+
+Sit, and they talk to each other. There is one place for you to say something, or not. It ends with a picture of all eleven, kept in Moments once a day in each place, and you are still sitting there: Talk to anyone, or Stand. Any move ends it early, and the same conversation comes round again. The first time is a conversation of its own. After that there are four that take turns. Anyone who came down with you sits on their own log (`web/src/gather.js`).
+
 Companions ride a little ahead and to one side, wait when you stop, walk when you walk, and sit when you sit, at a fire, on the lift or meditating. They stay from run to run in the same location until you say goodbye: Talk, then "I'll go on alone", or "Go on alone" on the menu. Changing location or mode calls off an invitation still under way.
 
 A companion takes no part in anything: a run comes out the same to the last figure with one and without.
@@ -251,7 +257,7 @@ Small hooks were added to `now/core` for this: separate levels for each instrume
 | `web/src/figure.js` `rider.js` | The rider's body, movement and gear |
 | `web/src/names.js` | What each mountain is called |
 | `web/src/life.js` `talk.js` `tales.js` | People, things to do, snowballs, the lift; what everyone says; conversations on the lift |
-| `web/src/invite.js` `company.js` `ending.js` | What each person would like to do, when it has happened and where it stands; whoever has come along; how it ends |
+| `web/src/invite.js` `company.js` `ending.js` `gather.js` | What each person would like to do, when it has happened and where it stands; whoever has come along; how it ends; everyone at the fire |
 | `web/src/moments.js` `album.js` | What there is to meet and when it counts; the page of Moments |
 | `web/src/save.js` | The save: device, database, copies, and putting them together |
 | `web/src/animals.js` | Hare, fox and deer |
@@ -265,4 +271,4 @@ Downhill faces the equator, as the listener does in Sound of Now, so the Sun, th
 
 ## Tests
 
-`npm test` plays back orders of touches, cancels and lost fingers that have gone wrong on a phone, puts saves together from two devices with a database that is slow, stale or away, looks for fields that would silently replace a method, checks Moments against known dates and positions, runs each invitation both ways, and makes sure no view is held long or cuts away in mid-air. `cd core && cargo test --release`. These ride every location and every trail to the finish at a set of places, run whole races, and check turns, spins, flips, falls, that rails keep speed, that every rail ramp leads onto its rail, and that a companion stays close without changing the run. `PLACES=30` sets how many places, and `WHY=1` prints why a course was laid out again.
+`npm test` plays back orders of touches, cancels and lost fingers that have gone wrong on a phone, puts saves together from two devices with a database that is slow, stale or away, looks for fields that would silently replace a method, checks Moments against known dates and positions, runs each invitation both ways, plays the first time at the fire answered both ways and not at all, and makes sure no view is held long or cuts away in mid-air. `cd core && cargo test --release`. These ride every location and every trail to the finish at a set of places, run whole races, and check turns, spins, flips, falls, that rails keep speed, that every rail ramp leads onto its rail, and that a companion stays close without changing the run. `PLACES=30` sets how many places, and `WHY=1` prints why a course was laid out again.
