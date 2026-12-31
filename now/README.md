@@ -20,6 +20,7 @@ Generative music and visuals for a place at the current moment. A Rust engine co
 - Time cannot be changed. After a pause or sleep, playback rejoins the present.
 - Coordinates are rounded to 0.1° before any request.
 - If a source fails, playback continues from climate data and astronomy.
+- Text is white or dark, whichever reads better on the picture at that moment, including while it fades up from black.
 
 ## Claude artifact
 
