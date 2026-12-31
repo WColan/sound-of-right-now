@@ -152,6 +152,7 @@ venv/bin/python data/bake.py src look    # Writes the two files, and pictures to
 | `web/src/amos.js` | Amos |
 | `web/src/here.js` | Sugarloaf's conditions |
 | `web/src/game.js` | Modes, camera and display |
+| `web/public/preview.jpg` | The picture shown with a shared link, 1200 × 630. Its description is in `web/index.html` |
 
 The rest is described in [SNOW's README](../ride/README.md).
 
