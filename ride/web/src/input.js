@@ -2,12 +2,12 @@
 const KEYS = { ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r', ArrowUp: 'u', KeyW: 'u', ArrowDown: 'd', KeyS: 'd', Space: 'j', ShiftLeft: 'b', ShiftRight: 'b', KeyE: 'x', KeyF: 'f', KeyJ: 1, KeyK: 2, KeyL: 3, KeyU: 4, KeyI: 5, KeyO: 6 }, DIGIT = /^(?:Digit|Numpad)([1-4])$/;
 export const GUIDE = {
   Keyboard: { Steer: 'A D or ← →', 'Tuck for speed': 'W or ↑', 'Slow, stop': 'S or ↓', Jump: 'Hold Space, let go', 'Spin, flip': 'A D W S while holding Space', Grab: 'J K L U I O', Boost: 'E', 'Get off': 'Stop, then hold S', 'Look around': 'Drag, or two fingers', 'Change view': 'V', Restart: 'R', Pause: 'Esc' },
-  Controller: { Steer: 'Left stick', 'Tuck for speed': 'Stick up', 'Slow, stop': 'Stick down', Jump: 'Hold A / ✕, let go', 'Spin, flip': 'Left stick while holding A / ✕', Grab: 'X Y B, with LB / L1 for more', Boost: 'Right trigger', 'Get off': 'Stop, then hold stick down', 'Look around': 'Right stick', 'Change view': 'Click right stick', Restart: 'View / Create', Pause: 'Menu / Options' },
+  Controller: { Steer: 'Left stick', 'Tuck for speed': 'Stick up', 'Slow, stop': 'Stick down', Jump: 'Hold A / ✕, let go', 'Spin, flip': 'Left stick while holding A / ✕', 'Stop left, right': 'Left trigger, right trigger', Grab: 'X Y B, with LB / L1 for more', Boost: 'RB / R1', 'Get off': 'Stop, then hold stick down', 'Look around': 'Right stick', 'Change view': 'Click right stick', Restart: 'View / Create', Pause: 'Menu / Options' },
   Touch: { Steer: 'Left thumb', 'Tuck for speed': 'Left thumb up', 'Slow, stop': 'Left thumb down', Jump: 'Hold right side, let go', 'Spin, flip': 'Left thumb while holding', Grab: 'Swipe while holding', Boost: 'Button', 'Get off': 'Stop, then keep thumb down', 'Look around': 'Drag, top of screen' },
 };
 export const WALK = {
   Keyboard: { Walk: 'W A S D', Run: 'Shift', 'Talk, use': 'E', Invite: 'G', 'Throw a snowball': 'J', 'Look around': 'Drag, or two fingers', Ride: 'Space', Pause: 'Esc' },
-  Controller: { Walk: 'Left stick', Run: 'Right trigger', 'Talk, use': 'A / ✕', Invite: 'RB / R1', 'Throw a snowball': 'X / □', 'Look around': 'Right stick', Ride: 'Y / △', Pause: 'Menu / Options' },
+  Controller: { Walk: 'Left stick', Run: 'Either trigger', 'Talk, use': 'A / ✕', Invite: 'RB / R1', 'Throw a snowball': 'X / □', 'Look around': 'Right stick', Ride: 'Y / △', Pause: 'Menu / Options' },
   Touch: { Walk: 'Left thumb', Run: 'Thumb further', 'Look around': 'Drag, right side' },
 };
 const dead = v => Math.abs(v) < .12 ? 0 : Math.sign(v) * (Math.abs(v) - .12) / .88, smooth = (a, b, x) => { x = Math.min(1, Math.max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
@@ -90,7 +90,7 @@ export class Input {
   }
   read(dt) {
     this.pace = smooth(6, 30, this.speed || 0);
-    const k = c => this.keys.has(c) ? 1 : 0, ease = t => 1 - Math.exp(-dt / t), i = { steer: 0, pitch: k('d') - k('u'), jump: k('j'), brake: k('b'), boost: k('x'), grab: [1, 2, 3, 4, 5, 6].find(n => this.keys.has(n)) || 0 }, f = [...this.right.values()];
+    const k = c => this.keys.has(c) ? 1 : 0, ease = t => 1 - Math.exp(-dt / t), i = { steer: 0, pitch: k('d') - k('u'), jump: k('j'), brake: k('b'), edge: 0, boost: k('x'), grab: [1, 2, 3, 4, 5, 6].find(n => this.keys.has(n)) || 0 }, f = [...this.right.values()];
     if (f.length && !this.walk) i.jump = 1; if (this.thumb !== false) i.boost = 1;
     // Keys are all or nothing, so ease them into something like a thumb: gently into a turn, sooner out of it
     const trick = this.air || i.jump > 0, x = k('r') - k('l'); this.kx += (x - this.kx) * ease(trick || this.walk ? .05 : x && Math.abs(x) >= Math.abs(this.kx) && x * this.kx >= 0 ? .13 + .05 * this.pace : .09); i.steer = Math.abs(this.kx) < .01 ? 0 : this.kx;
@@ -103,10 +103,11 @@ export class Input {
       const b = n => p.buttons[n]?.value || (p.buttons[n]?.pressed ? 1 : 0), x = clamp(dead(p.axes[0] || 0) + b(15) - b(14)), y = clamp(dead(p.axes[1] || 0) + b(13) - b(12));
       if (x || y || p.buttons.some(q => q.pressed)) { this.last = 'Controller'; this.live = p; }
       const u = dead(p.axes[2] || 0), w = dead(p.axes[3] || 0); if (u || w) { this.rs = [u, w]; this.last = 'Controller'; this.live = p; }
-      if (x) px = x; if (y) i.pitch = y; i.jump = Math.max(i.jump, this.walk ? b(3) : b(0)); i.brake = Math.max(i.brake, b(6)); i.boost = Math.max(i.boost, b(7)); const g = this.walk ? 0 : b(2) > .5 ? 1 : b(3) > .5 ? 2 : b(1) > .5 ? 5 : 0; if (g) i.grab = b(4) > .5 || b(5) > .5 ? { 1: 3, 2: 4, 5: 6 }[g] : g;
-      const hit = (id, v, f, ...a) => { id = p.index + '/' + id; if (v && !this.was[id]) this.on[f]?.(...a); this.was[id] = v; }; hit(0, b(0) > .5, this.playing && this.walk ? 'act' : 'press', 0); hit(2, b(2) > .5 && this.walk, 'toss'); hit(1, b(1) > .5, this.playing && this.walk ? 'act' : 'back', 1); hit(9, b(9) > .5, 'pause'); hit(8, b(8) > .5, 'again'); hit(4, b(4) > .5 && this.over, 'next'); hit(5, b(5) > .5 && this.playing && (this.walk || this.stay), 'invite'); hit(11, b(11) > .5, 'view'); hit('l', x < -.6, 'nav', -1, 0); hit('r', x > .6, 'nav', 1, 0); hit('u', y < -.6, 'nav', 0, -1); hit('d', y > .6, 'nav', 0, 1);
+      if (x) px = x; if (y) i.pitch = y; i.jump = Math.max(i.jump, this.walk ? b(3) : b(0)); { const l = b(6), r = b(7); i.brake = Math.max(i.brake, l, r); if (Math.abs(r - l) > .06) i.edge = Math.sign(r - l); } const g = this.walk ? 0 : b(2) > .5 ? 1 : b(3) > .5 ? 2 : b(1) > .5 ? 5 : 0; if (g) i.grab = b(4) > .5 || b(5) > .5 ? { 1: 3, 2: 4, 5: 6 }[g] : g;
+      const hit = (id, v, f, ...a) => { id = p.index + '/' + id; if (v && !this.was[id]) this.on[f]?.(...a); this.was[id] = v; }; hit(0, b(0) > .5, this.playing && this.walk ? 'act' : 'press', 0); hit(2, b(2) > .5 && this.walk, 'toss'); hit(1, b(1) > .5, this.playing && this.walk ? 'act' : 'back', 1); hit(9, b(9) > .5, 'pause'); hit(8, b(8) > .5, 'again'); hit(4, b(4) > .5 && this.over, 'next'); { const id = p.index + '/5', v = b(5) > .5; if (v && !this.was[id]) this.taken = this.playing && (this.walk || this.stay) && !!this.on.invite?.(); this.was[id] = v; if (v && !this.walk && !g && !this.taken) i.boost = 1; } // RB asks someone along if there is anyone to ask, picks a grab with another button, and otherwise is boost
+      hit(11, b(11) > .5, 'view'); hit('l', x < -.6, 'nav', -1, 0); hit('r', x > .6, 'nav', 1, 0); hit('u', y < -.6, 'nav', 0, -1); hit('d', y > .6, 'nav', 0, 1);
     }
-    const quick = this.air || i.jump > 0 || this.walk; this.px += ((quick ? px : soft(px, this.pace)) - this.px) * ease(quick ? .03 : .045); if (Math.abs(this.px) > .01) i.steer = this.px; if (this.walk) { i.boost = Math.max(i.boost, i.brake); i.brake = 0; }
+    const quick = this.air || i.jump > 0 || this.walk; this.px += ((quick ? px : soft(px, this.pace)) - this.px) * ease(quick ? .03 : .045); if (Math.abs(this.px) > .01) i.steer = this.px; if (this.walk) { i.boost = Math.max(i.boost, i.brake); i.brake = i.edge = 0; }
     this.pushed = !!(i.steer || i.pitch || i.jump || this.rs[0] || this.rs[1]); return i;
   }
   rumble(strong, weak, ms) { if (this.last !== 'Controller') return; try { this.live?.vibrationActuator?.playEffect?.('dual-rumble', { duration: ms, strongMagnitude: Math.min(1, strong), weakMagnitude: Math.min(1, weak) })?.catch?.(() => {}); } catch {} }

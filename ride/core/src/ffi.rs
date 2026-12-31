@@ -41,7 +41,7 @@ pub unsafe extern "C" fn ride_restart(g: *mut Game, kit: i32, rivals: i32, open:
 }
 /// Let everyone go
 #[no_mangle] pub unsafe extern "C" fn ride_go(g: *mut Game) { (*g).going = true; }
-#[no_mangle] pub unsafe extern "C" fn ride_input(g: *mut Game, steer: f32, pitch: f32, jump: f32, brake: f32, boost: f32, grab: i32, beat: f32, view: f32) { (*g).auto = 0; (*g).i = Input { steer, pitch, jump, brake, boost, grab: grab as u8, beat, view }; }
+#[no_mangle] pub unsafe extern "C" fn ride_input(g: *mut Game, steer: f32, pitch: f32, jump: f32, brake: f32, boost: f32, grab: i32, beat: f32, view: f32, edge: f32) { (*g).auto = 0; (*g).i = Input { steer, pitch, jump, brake, boost, grab: grab as u8, beat, view, edge }; }
 /// Let the rider follow the day's line by themself.
 #[no_mangle] pub unsafe extern "C" fn ride_auto(g: *mut Game) { (*g).auto = 1; }
 /// From the top, let them show what can be done with it. `seed` decides which ways down and which tricks. The same input always gives the same run, so
@@ -78,7 +78,7 @@ fn tell(st: &mut [f32], a: &Rider, b: &Rider, t: f32, m: &Mountain) {
     let (p, f, u) = (a.p.lerp(b.p, t), if a.fwd.dot(b.fwd) < 0.0 { b.fwd } else { a.fwd.lerp(b.fwd, t).unit() }, a.up.lerp(b.up, t).unit()); let flip = if (a.flip - b.flip).abs() > 1.0 { b.flip } else { a.flip + (b.flip - a.flip) * t };
     let s = [p.x, p.y, p.z, f.x, f.y, f.z, u.x, u.y, u.z, b.v.x, b.v.y, b.v.z, b.lean, b.crouch, b.air as u8 as f32, b.air_time, b.spin, b.slip, b.load, b.landed, b.finished as u8 as f32, b.turned, -p.z, p.y - m.height(p.x, p.z),
         flip, b.grab as f32, (b.rail >= 0) as u8 as f32, b.down, b.meter, b.boosting as u8 as f32, b.score, b.chain as f32, b.chain_left, b.kit as f32, b.t, b.top, b.best, b.falls as f32, m.snow(p.x, p.z), b.eta];
-    st[..s.len()].copy_from_slice(&s); st[44..48].copy_from_slice(&[b.rise, b.calm, b.wet, b.fell]); st[48..57].copy_from_slice(&[b.tuck, b.skid, b.wind.0, b.wind.1, b.parked as u8 as f32, b.foot as u8 as f32, a.gait + (b.gait - a.gait) * t, b.hold, b.aim as f32]);
+    st[..s.len()].copy_from_slice(&s); st[44..48].copy_from_slice(&[b.rise, b.calm, b.wet, b.fell]); st[48..57].copy_from_slice(&[b.tuck, b.skid, b.wind.0, b.wind.1, b.parked as u8 as f32, b.foot as u8 as f32, a.gait + (b.gait - a.gait) * t, b.hold, b.aim as f32]); st[57] = b.cross.signum();
 }
 
 /// How far to either side a light is drawn in from: further at speed, when it is hardest to line up. Also in web/src/effects.js.
@@ -189,14 +189,14 @@ mod tests {
     #[test]
     fn places_to_sit_can_be_walked_to() { unsafe {
         let w = world(); let (mut all, mut got) = (0, 0); for face in 0..12 { let g = ride_new(w.as_ptr(), 1798380000.0, 20814, face); ride_restart(g, 0, 0, 0); ride_go(g); let seats: Vec<(f32, f32)> = (*g).c.m.things.iter().filter(|t| t.kind == Kit::Seat).map(|t| (t.x, t.z)).collect();
-            for (x, z) in seats { let m = &(*g).c.m; let (lane, _) = m.nearest(x, -z); let l = m.lane_at(lane, -z); let s = (x - l[0]).signum(); let from = l[0] + s * (l[1] - 1.0); ride_sit(g, from, m.height(from, z), z, 0.0); ride_stand(g, from, z); all += 1; let mut near = 1e9f32; for _ in 0..60 * 60 { let p = (*g).r.p; let (dx, dz) = (x - p.x, z - p.z); near = near.min(dx.hypot(dz)); if near < 1.2 { break; } ride_input(g, 0.0, -1.0, 0.0, 0.0, 0.0, 0, 9.0, dx.atan2(-dz)); ride_step(g, 1.0 / 60.0); ride_events(g); } if near < 1.2 { got += 1; } else { println!("location {face}: {near:.1} m short, {:.0} m out", m.nearest(x, -z).1); } }
+            for (x, z) in seats { let m = &(*g).c.m; let (lane, _) = m.nearest(x, -z); let l = m.lane_at(lane, -z); let s = (x - l[0]).signum(); let from = l[0] + s * (l[1] - 1.0); ride_sit(g, from, m.height(from, z), z, 0.0); ride_stand(g, from, z); all += 1; let mut near = 1e9f32; for _ in 0..60 * 60 { let p = (*g).r.p; let (dx, dz) = (x - p.x, z - p.z); near = near.min(dx.hypot(dz)); if near < 1.2 { break; } ride_input(g, 0.0, -1.0, 0.0, 0.0, 0.0, 0, 9.0, dx.atan2(-dz), 0.0); ride_step(g, 1.0 / 60.0); ride_events(g); } if near < 1.2 { got += 1; } else { println!("location {face}: {near:.1} m short, {:.0} m out", m.nearest(x, -z).1); } }
             ride_free(g); }
         println!("reached {got} of {all}"); assert!(got as f32 > 0.93 * all as f32);
     } }
     #[test]
     fn a_whole_race_runs() { unsafe {
         let w = world(); for face in 0..12 { let g = ride_new(w.as_ptr(), 1798380000.0, 20814, face); ride_restart(g, 0, 5, 0); ride_go(g); let mut places = vec![]; let mut notes = 0;
-        for k in 0..60 * 220 { let gm = &mut *g; let mut i = follow(&gm.c.m, &gm.r, &Style { flair: 0.6, pick: 6, ..Style::plain() }); i.boost = 1.0; ride_input(g, i.steer, i.pitch, i.jump, i.brake, i.boost, i.grab as i32, 9.0, 0.0); ride_step(g, 1.0 / 60.0); let n = ride_events(g); for e in 0..n as usize { if (&(*g).out)[e * 9] == Kind::Note as u8 as f32 { notes += 1; } } if k % 1500 == 0 { places.push((*g).st[43]); } if (*g).r.finished { break; } }
+        for k in 0..60 * 220 { let gm = &mut *g; let mut i = follow(&gm.c.m, &gm.r, &Style { flair: 0.6, pick: 6, ..Style::plain() }); i.boost = 1.0; ride_input(g, i.steer, i.pitch, i.jump, i.brake, i.boost, i.grab as i32, 9.0, 0.0, 0.0); ride_step(g, 1.0 / 60.0); let n = ride_events(g); for e in 0..n as usize { if (&(*g).out)[e * 9] == Kind::Note as u8 as f32 { notes += 1; } } if k % 1500 == 0 { places.push((*g).st[43]); } if (*g).r.finished { break; } }
         let gm = &*g; assert!(gm.r.finished); let ends: Vec<f32> = gm.rivals.iter().map(|q| q.r.d() - gm.r.d()).collect(); println!("face {face}: {:.0} s, {} notes of {}, {} whole, score {:.0}, falls {}, places {places:?}, rivals at the line {ends:.0?}", gm.r.t, notes, gm.c.notes.len(), gm.whole, gm.r.score, gm.r.falls); assert!(notes * 4 > gm.c.count); ride_free(g); }
     } }
     /// Someone who rides cleanly ends up among the others, boost earned on the way gets them near the front, and a slow first try is still a race
@@ -205,7 +205,7 @@ mod tests {
         let w = world(); let mut mean = [0.0f32; 3]; for (who, sum) in mean.iter_mut().enumerate() { let mut all = vec![]; for face in 0..12 { let g = ride_new(w.as_ptr(), 1798380000.0, 20815, face); ride_restart(g, 0, 5, 0); ride_go(g);
             for f in 0..60 * 400 { let gm = &mut *g; let t = f as f32 / 60.0; let r = &gm.r; let mut i = follow(&gm.c.m, r, &Style::plain());
                 if who == 0 { i.pitch = 0.0; i.steer = (i.steer + 0.45 * (t * 1.7).sin()).clamp(-1.0, 1.0); if (t * 0.5).sin() > 0.55 && r.v.len() > 11.0 && !r.air { i.brake = 0.6; } } if who == 2 && (r.meter > 0.35 || r.boosting && r.meter > 0.02) { i.boost = 1.0; }
-                ride_input(g, i.steer, i.pitch, i.jump, i.brake, i.boost, 0, 9.0, 0.0); ride_step(g, 1.0 / 60.0); ride_events(g); if (*g).r.finished { break; } }
+                ride_input(g, i.steer, i.pitch, i.jump, i.brake, i.boost, 0, 9.0, 0.0, 0.0); ride_step(g, 1.0 / 60.0); ride_events(g); if (*g).r.finished { break; } }
             assert!((*g).r.finished); all.push((*g).st[43] as i32); ride_free(g); } *sum = all.iter().sum::<i32>() as f32 / 12.0; println!("{}: {all:?}, {sum:.1}", ["slow and wobbling", "clean, no boost", "clean, with boost"][who]); }
         assert!(mean[0] > 4.0 && mean[0] < 5.6 && mean[1] > 2.8 && mean[1] < 4.2 && mean[2] < 2.9, "{mean:?}");
     } }
@@ -214,7 +214,7 @@ mod tests {
     fn the_place_is_the_order_over_the_line() { unsafe {
         let w = world(); let mut seen = [0; 7]; for face in 0..12 { for pace in 0..3 { let g = ride_new(w.as_ptr(), 1798380000.0, 20814, face); ride_restart(g, 0, 5, 0); ride_go(g); let (mut over, mut mine, mut before) = (0, 0, 0.0);
             for _ in 0..60 * 400 { let gm = &mut *g; let mut i = follow(&gm.c.m, &gm.r, &Style::plain()); if pace == 0 { i.boost = 1.0; gm.r.meter = 1.0; } if pace == 2 && gm.r.v.len() > 13.0 { i.brake = 0.4; } if !gm.r.finished { before = gm.st[43]; }
-                ride_input(g, i.steer, i.pitch, i.jump, i.brake, i.boost, 0, 9.0, 0.0); ride_step(g, 1.0 / 60.0); ride_events(g); let gm = &*g;
+                ride_input(g, i.steer, i.pitch, i.jump, i.brake, i.boost, 0, 9.0, 0.0, 0.0); ride_step(g, 1.0 / 60.0); ride_events(g); let gm = &*g;
                 if gm.r.finished && mine == 0 { mine = gm.st[43] as i32; let most = gm.rivals.iter().filter(|q| q.r.finished).count() as i32; assert!(mine > over && mine <= 1 + most, "face {face} pace {pace}: given {mine}, shown {before} on the way, {over} already over the line"); seen[mine as usize] += 1; } over = gm.rivals.iter().filter(|q| q.r.finished).count() as i32; if mine > 0 { assert_eq!(gm.st[43] as i32, mine, "changed after the finish"); if over == 5 { break; } } }
             let gm = &*g; println!("face {face} pace {pace}: {mine} of 6 in {:.0} s, others {:.0?}", gm.r.ended, gm.rivals.iter().map(|q| q.r.ended).collect::<Vec<_>>()); assert!(mine > 0); ride_free(g); } }
         println!("places {seen:?}"); assert!(seen[1] > 0 && seen[6] > 0);
@@ -239,7 +239,7 @@ mod tests {
     #[test]
     fn riding_off_the_line_still_plays_the_tune() { unsafe {
         let w = world(); for off in [0.0f32, 2.0, 3.0, 4.0, 6.0] { let (mut got, mut all) = (0, 0); for face in [0, 5, 8, 10] { let g = ride_new(w.as_ptr(), 1798380000.0, 20814, face); ride_restart(g, 0, 0, 0); ride_go(g);
-            for _ in 0..60 * 220 { let gm = &mut *g; let i = follow(&gm.c.m, &gm.r, &Style { lane: off, ..Style::plain() }); ride_input(g, i.steer, i.pitch, i.jump, i.brake, 0.0, 0, 9.0, 0.0); ride_step(g, 1.0 / 60.0); ride_events(g); if (*g).r.finished { break; } } got += (*g).got; all += (*g).c.count; ride_free(g); }
+            for _ in 0..60 * 220 { let gm = &mut *g; let i = follow(&gm.c.m, &gm.r, &Style { lane: off, ..Style::plain() }); ride_input(g, i.steer, i.pitch, i.jump, i.brake, 0.0, 0, 9.0, 0.0, 0.0); ride_step(g, 1.0 / 60.0); ride_events(g); if (*g).r.finished { break; } } got += (*g).got; all += (*g).c.count; ride_free(g); }
             println!("{off} m to one side: {:.0}% of the lights", 100.0 * got as f32 / all as f32); if off == 0.0 { assert!(got as f32 > 0.6 * all as f32); } }
     } }
 }

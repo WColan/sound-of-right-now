@@ -232,7 +232,8 @@ Each star belongs to one of the twelve notes and flares when it plays. Aurora gr
 | Jump | Hold and release Space | Right side, hold and release | A / ✕ |
 | Spin, flip | A D W S while holding Space, or in the air | Left thumb while holding | Left stick while holding |
 | Grab | J K L U I O | Swipe while holding | X Y B, with LB / L1 for more |
-| Boost | E | Button | Right trigger |
+| Boost | E | Button | RB / R1 |
+| Stop on the left edge, the right edge |  |  | Left trigger, right trigger |
 | Get off | Stop, then hold S | Stop, then keep thumb down | Stop, then hold stick down |
 | Look around | Click and drag, or two fingers | Drag, top of screen | Right stick |
 | Change view | V | View button | Click right stick |
@@ -242,13 +243,15 @@ Each star belongs to one of the twelve notes and flares when it plays. Aurora gr
 | On foot | Keyboard and trackpad | Touch | Controller |
 |---|---|---|---|
 | Walk | W A S D | Left thumb | Left stick |
-| Run | Shift | Thumb further | Right trigger |
+| Run | Shift | Thumb further | Either trigger |
 | Talk, use | E, F | Buttons | A / ✕, B / ○ |
 | Invite | G | Button | RB / R1 |
 | Throw a snowball | J | Button | X / □ |
 | Look around | Click and drag, or two fingers | Drag, right side | Right stick |
 | Ride, stand up | Space | Button | Y / △ |
 | Length of a meditation | 1, 2, 3, 4 | Buttons | A, X, B, RB / ✕, □, ○, R1 |
+
+The triggers go by how far they are pressed: a little holds a skid that takes off some speed, all the way is a hockey stop. From one to the other swings the board across to the other edge. The stick still steers. With the stick or keys, or both triggers, the board turns to whichever side the turn was already going.
 
 A small thumb movement is a slight lean. A still or shaky thumb is smoothed, a quick one is not, and coming back from a lean takes less travel than going into it. Turns are sharp when slow and longer at speed, for every kind of control.
 
