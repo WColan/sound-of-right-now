@@ -7,9 +7,9 @@ export const GUIDE = {
   Touch: { Steer: 'Left thumb', 'Tuck for speed': 'Left thumb up', 'Slow, stop': 'Left thumb down', Jump: 'Hold right side, let go', 'Spin, flip': 'Left thumb while holding', Grab: 'Swipe while holding', Boost: 'Button', 'Get off': 'Stop, then keep thumb down', 'Look around': 'Drag, top of screen' },
 };
 export const WALK = {
-  Keyboard: { Walk: 'W A S D', Run: 'Shift', 'Faster lift': 'Hold Shift', 'Talk, use': 'E', 'Throw a snowball': 'J', 'Look around': 'Drag, or two fingers', Ride: 'Space', Lifts: 'C', 'Trail map': 'M', Pause: 'Esc' },
-  Controller: { Walk: 'Left stick', Run: 'Right trigger', 'Faster lift': 'Hold left trigger', 'Talk, use': 'A / ✕', 'Throw a snowball': 'X / □', 'Look around': 'Right stick', Ride: 'Y / △', Lifts: 'LB / L1', 'Trail map': 'View / Create', Pause: 'Menu / Options' },
-  Nintendo: { Walk: 'Left stick', Run: 'ZL or ZR', 'Faster lift': 'Hold ZL', 'Talk, use': 'A', 'Throw a snowball': 'Y', 'Look around': 'Right stick', Ride: 'X', Lifts: 'L', 'Trail map': '−', Pause: '+' },
+  Keyboard: { Walk: 'W A S D', Run: 'Shift', 'Faster lift': 'Hold Shift', 'Talk, use': 'E', 'Throw a snowball': 'J', 'Look around': 'Drag, or two fingers', Ride: 'Space', 'Skins on, off': 'T', Lifts: 'C', 'Trail map': 'M', Pause: 'Esc' },
+  Controller: { Walk: 'Left stick', Run: 'Right trigger', 'Faster lift': 'Hold left trigger', 'Talk, use': 'A / ✕', 'Throw a snowball': 'X / □', 'Look around': 'Right stick', Ride: 'Y / △', 'Skins on, off': 'B / ○, or X / □ when stopped', Lifts: 'LB / L1', 'Trail map': 'View / Create', Pause: 'Menu / Options' },
+  Nintendo: { Walk: 'Left stick', Run: 'ZL or ZR', 'Faster lift': 'Hold ZL', 'Talk, use': 'A', 'Throw a snowball': 'Y', 'Look around': 'Right stick', Ride: 'X', 'Skins on, off': 'B, or Y when stopped', Lifts: 'L', 'Trail map': '−', Pause: '+' },
   Touch: { Walk: 'Left thumb', Run: 'Thumb further', 'Look around': 'Drag, right side' },
 };
 // Nintendo's letters sit the other way round: A is on the right and B at the bottom, X at the top and Y on the left
@@ -20,14 +20,18 @@ const soft = (x, f) => { const k = .74 - .10 * f; return x * (k + (1 - k) * x * 
 const clamp = v => Math.max(-1, Math.min(1, v)), wrap = a => a - Math.round(a / (2 * Math.PI)) * 2 * Math.PI;
 // Thumb travel for a full turn when slow, how much more when fast, and for a full wind-up
 const LONG = 62, MORE = 12, SHORT = 54;
+/** Looking round: how far a stick or a drag goes, for each choice of speed, and how many seconds until the view comes back round behind */
+const SENSE = [.62, 1, 1.5], BACK = [1.2, 3.5, Infinity];
+// A stick pushed any way at all, not one way or the other: gentle near the middle, for small looks aside, and quick at the rim
+const round = (x, y) => { const l = Math.hypot(x, y); if (l < .17) return [0, 0]; const k = Math.min(1, (l - .17) / .79); return [x / l * (.30 * k + .70 * k ** 2.4), y / l * (.30 * k + .70 * k ** 2.4)]; };
 export class Input {
   constructor(el, boost) {
-    this.keys = new Set(); this.on = {}; this.pad = ''; this.last = matchMedia('(pointer:coarse)').matches ? 'Touch' : 'Keyboard'; this.was = {}; this.stick = null; this.right = new Map(); this.thumb = false; this.drag = null; this.rs = [0, 0]; this.push = [0, 0]; this.walk = this.air = this.stay = false; this.eta = 9; this.lost = this.fingers = 0; this.clear();
+    this.keys = new Set(); this.on = {}; this.pad = ''; this.last = matchMedia('(pointer:coarse)').matches ? 'Touch' : 'Keyboard'; this.was = {}; this.stick = null; this.right = new Map(); this.thumb = false; this.drag = null; this.rs = [0, 0]; this.push = [0, 0]; this.walk = this.air = this.stay = false; this.eta = 9; this.lost = this.fingers = 0; this.sense = 1; this.back = 0; this.clear();
     addEventListener('keydown', e => {
       if (e.target.closest?.('input,dialog') || e.metaKey || e.ctrlKey) return; const k = KEYS[e.code];
       if (k && this.playing) { if (e.target.closest?.('button')) e.target.blur(); this.last = 'Keyboard'; e.preventDefault(); if (k === 'x' && !e.repeat && this.on.act?.(0)) return; if (k === 'f') { if (!e.repeat) this.on.act?.(1); return; } if (k > 0 && this.walk) { if (!e.repeat) this.on.toss?.(); return; } this.keys.add(k); }
       if (this.playing && !e.repeat && DIGIT.test(e.code)) this.on.pick?.(e.code.slice(-1) - 1);
-      if (!e.repeat) { if (e.code === 'KeyR') this.on.again?.(); if (e.code === 'KeyV') this.on.view?.(); if (e.code === 'KeyN') this.on.next?.(); if (e.code === 'Escape' || e.code === 'KeyP') this.on.pause?.(); if (!this.playing && (e.code === 'Space' || e.code === 'Enter') && !e.target.closest?.('button')) { this.last = 'Keyboard'; this.on.any?.(); e.preventDefault(); } }
+      if (!e.repeat) { if (e.code === 'KeyR') this.on.again?.(); if (e.code === 'KeyV') this.on.view?.(); if (e.code === 'KeyN') this.on.next?.(); if (this.playing && e.code === 'KeyT') this.on.skins?.(); if (this.playing && e.code === 'KeyQ') this.on.quiet?.(); if (e.code === 'Escape' || e.code === 'KeyP') this.on.pause?.(); if (!this.playing && (e.code === 'Space' || e.code === 'Enter') && !e.target.closest?.('button')) { this.last = 'Keyboard'; this.on.any?.(); e.preventDefault(); } }
       if (!this.playing && /^Arrow/.test(e.code)) { this.on.nav?.((k === 'r') - (k === 'l'), (k === 'd') - (k === 'u')); e.preventDefault(); }
     });
     addEventListener('keyup', e => this.keys.delete(KEYS[e.code])); for (const n of ['blur', 'orientationchange']) addEventListener(n, () => this.clear());
@@ -65,7 +69,7 @@ export class Input {
     for (const n of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(n, e => e.preventDefault(), { passive: false });
     addEventListener('pagehide', () => this.clear()); document.addEventListener('visibilitychange', () => this.clear());
     // Two fingers on a trackpad, without a click
-    el.addEventListener('wheel', e => { e.preventDefault(); if (!this.playing || e.ctrlKey) return; const k = e.deltaMode ? 16 : 1; this.swing(e.deltaX * k * .8, -e.deltaY * k * .8); this.held = .7; }, { passive: false });
+    el.addEventListener('wheel', e => { e.preventDefault(); if (!this.playing || e.ctrlKey) return; const k = e.deltaMode ? 16 : 1; this.swing(e.deltaX * k * .8, -e.deltaY * k * .8); }, { passive: false });
     addEventListener('gamepadconnected', e => { this.pad = e.gamepad.id; });
   }
   /** What is being played with, by the names on it */
@@ -74,13 +78,17 @@ export class Input {
   look(e) { const g = this.drag, x = e.clientX - g.x, y = e.clientY - g.y; g.far += Math.hypot(x, y); this.swing(-x, y); g.x = e.clientX; g.y = e.clientY; }
   /** One finger, or the mouse button, is no longer down */
   lift(id) { if (this.stick?.id === id) this.stick = null; if (this.drag?.id === id) this.drag = null; this.right.delete(id); this.old.delete(id); if (this.thumb === id) { this.thumb = false; this.boost?.classList.remove('held'); } }
-  clear() { this.old = new Set(); this.boost?.classList.remove('held'); this.drag = null; this.turn = this.tilt = this.held = 0; this.rs = [0, 0]; this.keys.clear(); this.stick = null; this.right.clear(); this.thumb = false; this.kx = this.ky = this.tx = this.ty = this.px = this.kept = this.flown = 0; this.winding = this.tall = false; this.looked = 0; }
-  swing(x, y) { const k = 3.4 / Math.min(innerWidth, 700); this.turn = wrap(this.turn + x * k); this.tilt = clamp(this.tilt + y * k * .8); this.looked = performance.now(); }
-  /** Where the player is looking: turn in radians, tilt -1 (up) to 1 (from above). Lets go by itself soon after they do, unless they have stopped to look. */
+  clear() { this.old = new Set(); this.boost?.classList.remove('held'); this.drag = null; this.turn = this.tilt = this.held = this.dx = this.dy = this.wx = this.wy = this.home = 0; this.rs = [0, 0]; this.keys.clear(); this.stick = null; this.right.clear(); this.thumb = false; this.kx = this.ky = this.tx = this.ty = this.px = this.kept = this.flown = 0; this.winding = this.tall = false; this.looked = 0; }
+  swing(x, y) { const k = 3.4 / Math.min(innerWidth, 700) * SENSE[this.sense]; this.dx += x * k; this.dy += y * k * .8; this.looked = performance.now(); }
+  /** Being turned right now, or only just let go */
+  get looking() { return this.held > 0 || !!this.drag; }
+  /** Where the player is looking: turn in radians, tilt -1 (up) to 1 (from above). The stick sets how fast the view goes round, not where it ends up, and a drag is followed a moment behind the hand, so neither ever jerks.
+   * It stays where it was put for a while and then comes back round, slowly at first, unless they have stopped to look or have asked it not to. */
   gaze(dt) {
-    const [x, y] = this.rs, ease = s => 1 - Math.exp(-dt / s); if (x || y) this.looked = performance.now();
-    if (this.stay) { this.turn += x * 2.3 * dt; this.tilt = clamp(this.tilt + y * 1.5 * dt); this.held = .5; return; }
-    if (x || y) { this.turn += wrap(x * 2.6 - this.turn) * ease(.10); this.tilt += (y - this.tilt) * ease(.10); this.held = 0; } else if (this.drag) this.held = .5; else if ((this.held -= dt) < 0) { this.turn -= this.turn * ease(.22); this.tilt -= this.tilt * ease(.22); }
+    const [x, y] = this.rs, ease = s => 1 - Math.exp(-dt / s), k = SENSE[this.sense], px = this.dx * ease(.045), py = this.dy * ease(.045); this.dx -= px; this.dy -= py;
+    this.wx += (x * 3.3 * k - this.wx) * ease(x ? .09 : .07); this.wy += (y * 1.9 * k - this.wy) * ease(y ? .09 : .07); this.turn = wrap(this.turn + this.wx * dt + px); this.tilt = clamp(this.tilt + this.wy * dt + py);
+    if (x || y || Math.abs(px) + Math.abs(py) > 2e-4) this.looked = performance.now(); if (x || y || this.drag || Math.abs(this.dx) + Math.abs(this.dy) > .004) { this.held = this.stay ? .5 : BACK[this.back]; this.home = 0; } else if (this.stay) { this.held = .5; this.home = 0; }
+    else if ((this.held -= dt) < 0) { this.home = Math.min(1, this.home + dt / .8); const h = ease(.38) * this.home * this.home; this.turn -= this.turn * h; this.tilt -= this.tilt * h; }
   }
   /** The thumb as a stick. Riding: steady for a still hand, quick for a quick one, up and down only when meant. Winding up or in the air: short, from wherever it was. */
   touch(dt, trick) {
@@ -109,9 +117,9 @@ export class Input {
     for (const p of pads) {
       const b = n => p.buttons[n]?.value || (p.buttons[n]?.pressed ? 1 : 0), x = clamp(dead(p.axes[0] || 0) + b(15) - b(14)), y = clamp(dead(p.axes[1] || 0) + b(13) - b(12));
       if (x || y || p.buttons.some(q => q.pressed)) { this.last = 'Controller'; this.live = p; }
-      const u = dead(p.axes[2] || 0), w = dead(p.axes[3] || 0); if (u || w) { this.rs = [u, w]; this.last = 'Controller'; this.live = p; }
+      const [u, w] = round(p.axes[2] || 0, p.axes[3] || 0); if (u || w) { this.rs = [u, w]; this.last = 'Controller'; this.live = p; }
       if (x) px = x; if (y) i.pitch = y; if (x || y || u || w) this.push = [x || u, y || w]; i.jump = Math.max(i.jump, this.walk ? b(3) : b(0)); i.brake = Math.max(i.brake, b(6)); i.boost = Math.max(i.boost, b(7)); const g = this.walk ? 0 : b(2) > .5 ? 1 : b(3) > .5 ? 2 : b(1) > .5 ? 5 : 0; if (g) i.grab = b(4) > .5 || b(5) > .5 ? { 1: 3, 2: 4, 5: 6 }[g] : g;
-      const [yes, no] = NINTENDO.test(p.id) ? [1, 0] : [0, 1], hit = (id, v, f, ...a) => { id = p.index + '/' + id; if (v && !this.was[id]) this.on[f]?.(...a); this.was[id] = v; }; hit(0, b(yes) > .5, this.playing && this.walk ? 'act' : 'press', 0); hit(2, b(2) > .5 && this.walk, 'toss'); hit(1, b(no) > .5, this.playing && this.walk ? 'act' : 'back', 1); hit(9, b(9) > .5, 'pause'); hit(8, b(8) > .5, 'chart'); hit(4, b(4) > .5 && this.over, 'next'); hit(5, b(5) > .5 && this.walk, 'pick', 3); hit(11, b(11) > .5, 'view'); hit('l', x < -.6, 'nav', -1, 0); hit('r', x > .6, 'nav', 1, 0); hit('u', y < -.6, 'nav', 0, -1); hit('d', y > .6, 'nav', 0, 1);
+      const [yes, no] = NINTENDO.test(p.id) ? [1, 0] : [0, 1], hit = (id, v, f, ...a) => { id = p.index + '/' + id; if (v && !this.was[id]) this.on[f]?.(...a); this.was[id] = v; }; hit(0, b(yes) > .5, this.playing && this.walk ? 'act' : 'press', 0); hit(2, b(2) > .5 && this.walk, 'toss'); hit('s', b(2) > .5 && this.playing && this.stay && !this.walk, 'skins'); hit(1, b(no) > .5, this.playing && this.walk ? 'act' : 'back', 1); hit(9, b(9) > .5, 'pause'); hit(8, b(8) > .5, 'chart'); hit(4, b(4) > .5 && this.over, 'next'); hit(5, b(5) > .5 && this.walk, 'pick', 3); hit(11, b(11) > .5, 'view'); hit('l', x < -.6, 'nav', -1, 0); hit('r', x > .6, 'nav', 1, 0); hit('u', y < -.6, 'nav', 0, -1); hit('d', y > .6, 'nav', 0, 1);
     }
     const quick = this.air || i.jump > 0 || this.walk; this.px += ((quick ? px : soft(px, this.pace)) - this.px) * ease(quick ? .03 : .045); if (Math.abs(this.px) > .01) i.steer = this.px; if (this.walk) { i.boost = Math.max(i.boost, i.brake); i.brake = 0; }
     this.pushed = !!(i.steer || i.pitch || i.jump || this.rs[0] || this.rs[1]); return i;

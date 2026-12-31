@@ -48,6 +48,12 @@ pub struct Rider {
     pub aim: i32, brushed: f32,
     /// No finish: the ride goes on past the line for as long as there is room
     pub open: bool, over: bool,
+    /// Climbing on skins, skis or split board on the feet; seconds left of putting them on or taking them off
+    pub skins: bool, pub fit: f32,
+    /// Ran out of speed going up, and not yet asked to go again; and how far the board still has to swing round to where it points
+    stalled: bool, swing: f32,
+    /// How far the board turns to stop, right of the way it is going or, below nothing, left: to whichever side the rider is turning already
+    pub cross: f32,
     /// Metres along the run chosen and how far outside it, and the nearest trail of all
     pub along: f32, pub off_run: f32, pub at: Near,
 }
@@ -61,7 +67,7 @@ impl Rider {
         let q = m.lanes[0].side(0.0, lane); let go = m.lanes[0].way(4.0);
         Rider { p: v3(q.x, m.height(q.x, q.z), q.z), v: go * 5.0, yaw: go.x.atan2(-go.z), up: UP, fwd: go, along: 0.0, off_run: 0.0, at: Near { lane: 0, d: 0.0, u: lane, out: 0.0 }, lean: 0.0, crouch: 0.0, air: false, air_time: 0.0, eta: 0.0, look: 0.0, spin: 0.0, turned: 0.0, flip: 0.0, flipv: 0.0, grab: 0, grabbed: 0, grab_time: 0.0,
             rail: -1, rail_time: 0.0, rail_way: 0.0, off_rail: 0.0, down: 0.0, fell: 0.0, rise: 0.0, roll: (0.0, 0.0, 0.5), calm: 0.0, wet: 0.0, smashed: vec![], far: 0.0, safe: 1.0, still: 0.0, slip: 0.0, load: 1.0, landed: 0.0, finished: false, ended: f32::INFINITY, held: false, meter: 0.25, boosting: false, score: 0.0, chain: 0, chain_left: 0.0, best: 0.0, falls: 0, near: 0.0, kit, t: 0.0, top: 0.0,
-            leanv: 0.0, tuck: 0.0, wind: (0.0, 0.0), wound: (0.0, 0.0), free: (false, false), popped: false, skid: 0.0, parked: false, hold: 0.0, foot: false, gait: 0.0, aim: -1, brushed: 0.0, open: false, over: false }
+            leanv: 0.0, tuck: 0.0, wind: (0.0, 0.0), wound: (0.0, 0.0), free: (false, false), popped: false, skid: 0.0, parked: false, hold: 0.0, foot: false, gait: 0.0, aim: -1, brushed: 0.0, open: false, over: false, skins: false, fit: 0.0, stalled: false, swing: 0.0, cross: -1.45 }
     }
     pub fn d(&self) -> f32 { self.along }
     /// Put somewhere else on the mountain
@@ -74,7 +80,7 @@ impl Rider {
     fn going(&self) -> f32 { self.v.x.atan2(-self.v.z) }
     /// Seconds until the ground, if nothing changes
     fn flight(&self, m: &Mountain) -> f32 { let (mut p, mut v, mut t) = (self.p, self.v, 0.0); while t < 6.0 { v.y -= GA * 0.06; p += v * 0.06; t += 0.06; if p.y < m.floor_height(p) { break; } } t }
-    fn take_off(&mut self, spin: f32, ev: &mut Vec<Event>) { self.air = true; self.air_time = 0.0; self.turned = 0.0; self.flip = 0.0; self.flipv = 0.0; self.spin = spin; self.grabbed = 0; self.grab_time = 0.0; self.look = 0.0; self.eta = 1.0; self.aim = -1; self.parked = false; self.wound = (0.0, 0.0); self.free = (false, false); self.popped = false; ev.push((Kind::Jump, [self.crouch, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0])); }
+    fn take_off(&mut self, spin: f32, ev: &mut Vec<Event>) { self.air = true; self.air_time = 0.0; self.turned = 0.0; self.flip = 0.0; self.flipv = 0.0; self.spin = spin; self.grabbed = 0; self.grab_time = 0.0; self.look = 0.0; self.eta = 1.0; self.aim = -1; self.parked = false; self.swing = 0.0; self.wound = (0.0, 0.0); self.free = (false, false); self.popped = false; ev.push((Kind::Jump, [self.crouch, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0])); }
     /// One roll at most, and none at all when slow
     fn fall_over(&mut self, how: f32, ev: &mut Vec<Event>) { let from = wrap(self.flip, TAU); let over = self.v.len() > 11.0; self.down = 1.0; self.fell = 0.0; self.rise = 0.0; self.roll = (from, if over { -TAU } else { 0.0 }, if over { 1.0 } else { 0.55 }); self.air = false; self.rail = -1; self.flip = from; self.flipv = 0.0; self.spin = 0.0; self.chain = 0; self.chain_left = 0.0; self.falls += 1; self.meter = (self.meter - 0.15).max(0.0); self.grab = 0; self.boosting = false; self.parked = false; self.skid = 0.0; self.wind = (0.0, 0.0); self.aim = -1; ev.push((Kind::Crash, [self.v.len(), how, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0])); }
     /// Back on the nearest way down, upright and moving
@@ -94,7 +100,18 @@ impl Rider {
     }
 
     /// The way the board points, turned across when stopping
-    fn face(&self) -> V3 { let a = self.yaw - 1.45 * self.skid; v3(a.sin(), 0.0, -a.cos()) }
+    fn face(&self) -> V3 { let a = self.yaw + self.cross * self.skid + self.swing; v3(a.sin(), 0.0, -a.cos()) }
+    /// Which way to throw the board across for a stop: on into the turn being made, or with no turn, further across the way they are already heading. Then as far as it takes to be square to the slope.
+    fn side(&mut self, m: &Mountain, steer: f32) {
+        let off = wrap(self.yaw - self.downhill(m), TAU); if self.skid < 0.12 { let turn = self.lean + 0.7 * steer; let way = if off.abs() > 1.0 { off } else if turn.abs() > 0.12 { turn } else if off.abs() > 0.10 { off } else { self.cross }; self.cross = 1.45 * way.signum(); }
+        let s = self.cross.signum(); self.cross = ease(self.cross, s * (1.5 - off * s).clamp(0.15, 1.6), 0.14, DT);
+    }
+    /// Point another way, and let the board swing round to it instead of being there at once
+    fn turn_to(&mut self, yaw: f32) { let was = self.yaw + self.swing; self.yaw = wrap(yaw, TAU); self.swing = wrap(was - self.yaw, TAU); }
+    /// No speed left to go up with: swing across the slope and stand on the edges
+    fn stall(&mut self, m: &Mountain, ev: &mut Vec<Event>) { let was = self.yaw + self.swing + self.cross * self.skid; self.yaw = self.downhill(m); let off = wrap(was - self.yaw, TAU); self.cross = if off < 0.0 { -1.45 } else { 1.45 }; self.swing = off - self.cross * self.skid; self.parked = true; self.stalled = true; self.hold = 0.0; self.v = V3::default(); ev.push((Kind::Stop, [1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0])); }
+    /// Skins on or off, for someone standing still
+    pub fn skin(&mut self, on: bool) { if self.air || self.down > 0.0 || !(self.foot || self.parked) || on == self.skins { return; } if self.parked { let f = self.face(); self.yaw = f.x.atan2(-f.z); self.parked = false; self.skid = 0.0; self.swing = 0.0; self.foot = true; self.gait = 0.0; } self.skins = on; self.fit = if on { 1.5 } else { 1.0 }; self.v = V3::default(); }
     fn downhill(&self, m: &Mountain) -> f32 { let n = m.ground(self.p.x, self.p.z).1; if n.x * n.x + n.z * n.z > 0.004 { n.x.atan2(-n.z) } else { let g = m.toward(self.at.d, self.at.lane); g.x.atan2(-g.z) } }
 
     /// Too far away to go on. Riding freely, only the end of the measured ground is; otherwise the run is what counts.
@@ -104,7 +121,7 @@ impl Rider {
         self.landed *= (-dt / 0.35f32).exp(); if !self.air && self.rail < 0 && self.chain_left > 0.0 { self.chain_left -= dt; if self.chain_left <= 0.0 { self.chain = 0; } }
         self.find(m); self.calm = m.rest(self.p.x, self.p.z); self.wet = if self.air { 0.0 } else { m.wet(self.p.x, self.p.z) }; if self.down > 0.0 { self.foot = false; return self.tumble(m, dt, ev); }
         let ground = !self.air && self.rail < 0; let released = self.held && i.jump < 0.5; self.held = i.jump > 0.5;
-        if self.foot { return self.walk(m, i, released, dt, ev); }
+        if self.foot { return self.walk(m, i, released, dt, ev); } self.skins = false; self.fit = 0.0; self.swing *= (-dt / 0.16f32).exp();
         // Crouched for a jump, the line is locked, and the stick winds up the trick instead of steering
         let ready = i.jump > 0.5; self.crouch = ease(self.crouch, if ready && !self.air { 1.0 } else { 0.0 }, if ready { 0.24 } else { 0.12 }, dt);
         if ready && !self.air { self.wind = (ease(self.wind.0, steer, 0.12, dt), ease(self.wind.1, i.pitch.clamp(-1.0, 1.0), 0.12, dt)); } else if !ready && !released { self.wind = (ease(self.wind.0, 0.0, 0.10, dt), ease(self.wind.1, 0.0, 0.10, dt)); }
@@ -118,8 +135,8 @@ impl Rider {
         self.bump_into(m, ev);
         self.line(m, ev);
         let lost = self.lost(m); self.still = if self.v.len() < 0.9 && !self.finished && self.calm < 0.3 && i.brake < 0.1 && !self.parked && !(self.open && self.over) { self.still + dt } else { 0.0 };
-        // Out in the woods, coming to a halt is only that: stay there
-        if self.still > 3.0 && self.open && !lost && !self.air && self.at.out > 12.0 { self.still = 0.0; self.parked = true; self.hold = 0.0; self.v = V3::default(); ev.push((Kind::Stop, [0.0; 8])); }
+        // Riding freely, coming to a halt is only that: stay there
+        if self.still > 1.5 && self.open && !lost && !self.air { self.still = 0.0; self.parked = true; self.hold = 0.0; self.v = V3::default(); ev.push((Kind::Stop, [0.0; 8])); }
         if (lost || self.still > 3.0) && self.down <= 0.0 { self.recover(m, ev); }
     }
     /// Over the finish
@@ -127,12 +144,13 @@ impl Rider {
 
     fn carve(&mut self, m: &Mountain, i: Input, steer: f32, released: bool, ski: bool, dt: f32, ev: &mut Vec<Event>) {
         let (_, n) = m.floor(self.p); let (grip, roll) = m.feel(self.p.x, self.p.z, self.at.out); let speed = self.v.len(); let ready = i.jump > 0.5;
-        let brake = i.brake.max(if ready { 0.0 } else { smooth(0.35, 0.85, i.pitch) }); self.skid = ease(self.skid, if self.parked { 1.0 } else { smooth(0.1, 0.8, brake) }, if brake > 0.1 { 0.20 } else { 0.28 }, dt);
+        let brake = i.brake.max(if ready { 0.0 } else { smooth(0.35, 0.85, i.pitch) }); if brake > 0.1 && !self.parked { self.side(m, steer); } self.skid = ease(self.skid, if self.parked { 1.0 } else { smooth(0.1, 0.8, brake) }, if brake > 0.1 { 0.20 } else { 0.28 }, dt);
         if self.parked {
             // Standing still, board across the slope, until asked to go. Keep holding down to step off it.
             self.v = V3::default(); self.slip = 0.0; self.load = 1.0; self.p.y = m.floor_height(self.p); self.up = self.up.lerp(n, 0.08).unit(); self.fwd = self.face().flat(n).unit(); self.hold = if brake > 0.5 { self.hold + dt } else { 0.0 };
             if self.hold > 0.8 { self.foot = true; self.parked = false; self.skid = 0.0; self.yaw = self.fwd.x.atan2(-self.fwd.z); self.gait = 0.0; ev.push((Kind::Foot, [1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0])); return; }
-            if i.pitch < -0.3 || i.boost > 0.5 || steer.abs() > 0.5 && !ready || released { self.parked = false; self.yaw = self.downhill(m) + if ready || released { 0.0 } else { steer * 0.9 }; self.v = self.heading().flat(n).unit() * 2.2; self.still = 0.0; if !released { return; } } else { return; }
+            if self.stalled && i.pitch > -0.2 && i.boost < 0.5 && steer.abs() < 0.3 { self.stalled = false; }
+            if (i.pitch < -0.3 || i.boost > 0.5 || steer.abs() > 0.5 && !ready) && !self.stalled || released { self.parked = false; self.stalled = false; let to = self.downhill(m) + if ready || released { 0.0 } else { steer * 0.9 }; self.turn_to(to); self.v = self.heading().flat(n).unit() * 2.2; self.still = 0.0; if !released { return; } } else { return; }
         }
         // Carving: a tighter arc when slow, a longer one at speed. The arc turns the board; the edge turns the rider.
         // Holding a turn ends in a traverse across the slope, never a circle.
@@ -141,23 +159,26 @@ impl Rider {
         self.yaw += across * self.lean * (2.45 - 1.32 * smooth(5.0, 32.0, speed)) * if ski { 1.06 } else { 1.0 } * (0.35 + 0.65 * smooth(0.5, 6.0, speed)) * (1.0 + 0.45 * brake) * (1.0 - 0.30 * self.tuck) * dt;
         if let Some((want, pull)) = self.drawn(m, steer, ready) { self.yaw += wrap(want - self.yaw, TAU) * (1.0 - (-dt * 5.5 * pull).exp()); }
         let f = self.heading().flat(n).unit(); let s = f.cross(n);
+        // Skating and poling only work where it is nearly level. Uphill it is the speed brought along that counts. A timed run goes the way it goes, rises and all, so there they always help.
+        let (level, shove) = if self.open { (1.0 - smooth(0.0, if ski { 0.11 } else { 0.07 }, f.y), 1.0 - smooth(0.02, 0.12, f.y) * (1.0 - 0.3 * smooth(5.0, 12.0, speed))) } else { (1.0, 1.0) };
         let v = self.v.flat(n) + v3(0.0, -G, 0.0).flat(n) * dt; let (vf, vs) = (v.dot(f), v.dot(s));
         // The edge resists sliding sideways up to a limit; beyond it the board skids and sheds speed.
         let hold = G * grip * (1.9 + 1.3 * self.lean.abs()) * dt; let give = (vs * (9.0 * dt)).clamp(-hold, hold); let vs2 = vs - give;
         self.slip = ease(self.slip, vs.abs().max(speed * 0.45 * self.skid), 0.05, dt); self.load = ease(self.load, 1.0 + (give / dt).abs() / G, 0.06, dt);
         let idle = self.calm > 0.4 && steer.abs() < 0.15 && !ready && i.boost < 0.5 && speed < 4.5 && self.tuck < 0.1; let end = if self.finished { 5.0 } else if idle { 3.2 } else { 0.0 };
         let low = self.tuck.max(self.crouch * 0.6); let drag = (0.0051 - 0.0020 * low - if ski { 0.0002 } else { 0.0 }) * vf * vf + roll * G + vs.abs() * 0.32 + brake * (3.0 + 11.0 * self.skid) + end;
-        let vf2 = vf - vf.signum() * (drag * dt).min(vf.abs()) + if self.boosting { 5.2 * dt } else { 0.0 } + if self.tuck > 0.2 && speed < 8.0 { 2.6 * self.tuck * dt } else { 0.0 } + give.abs() * 0.30 * if vf > 0.0 { 1.0 } else { 0.0 };
+        let vf2 = vf - vf.signum() * (drag * dt).min(vf.abs()) + if self.boosting { 5.2 * shove * dt } else { 0.0 } + if self.tuck > 0.2 && speed < 8.0 { 2.6 * self.tuck * level * dt } else { 0.0 } + give.abs() * (0.06 + 0.24 * level) * if vf > 0.0 { 1.0 } else { 0.0 };
         self.v = f * vf2 + s * vs2; self.fwd = self.face().flat(n).unit(); self.up = self.up.lerp(n, 1.0 - (-dt / 0.07f32).exp()).unit();
         if brake > 0.4 && speed < 0.8 && !self.finished { self.parked = true; self.hold = 0.0; self.v = V3::default(); ev.push((Kind::Stop, [0.0; 8])); return; }
-        if speed < 3.0 && !self.finished && !idle && brake < 0.1 { self.v += f * (1.8 * dt); }
+        if speed < 3.0 && !self.finished && !idle && brake < 0.1 { self.v += f * (1.8 * level * dt); }
+        if self.open && speed < 1.3 && vf2 < 0.6 && !ready && !released && f.y > 0.02 && 1.8 * level < G * (f.y + roll) { return self.stall(m, ev); }
         let ramp = m.ramp(self.p.x, self.p.z); if released { self.pop(m, n, ramp, ski, ev); }
         self.p += self.v * dt; let (h, n2) = m.floor(self.p); let gap = self.p.y - h;
         // The end of a rail's own ramp is the start of the rail
         if !self.air { if let Some(k) = ramp { let r = m.kickers[k].rail; if r >= 0 && self.reach(m, r as usize, 1.9) { return self.mount(m, r as usize, i.beat, ev); } } }
         // Stay down over small bumps; leave the ground when it truly drops away.
         if !self.air { if gap > 0.0 && (gap > 0.12 || self.v.dot(n2) > 2.1) { self.take_off(self.lean * 0.4, ev); self.free.0 = ramp.is_some(); self.lure(m, 1.6); } else { self.p.y = h; } }
-        if !self.air && self.v.dot(f) < -1.0 { self.yaw += PI; self.fwd = -self.fwd; } // riding backwards is riding: call the leading end the front
+        if !self.air && self.v.dot(f) < -1.0 { if ski && speed < 4.0 { self.turn_to(self.yaw + PI); } else { self.yaw += PI; self.fwd = -self.fwd; } } // riding backwards is riding: call the leading end the front
     }
     /// Let go of the crouch. A ramp gives far more than flat ground does, and what was wound up is let loose.
     fn pop(&mut self, m: &Mountain, n: V3, ramp: Option<usize>, ski: bool, ev: &mut Vec<Event>) {
@@ -226,17 +247,23 @@ impl Rider {
     fn grabbed_long(&self) -> u8 { if self.grab_time > 0.16 { self.grabbed } else { 0 } }
 
     /// On foot, board on your back. The stick is read as the camera sees it.
+    /// On foot, or on skins with the skis or the two halves of the board on the feet. Going up, it is height gained each second that a person is limited to,
+    /// so the steeper it is the slower they go. Boots kick steps up almost anything but sink in off the trails. Skins float, but slip where it is too steep, so the way up is across and back.
     fn walk(&mut self, m: &Mountain, i: Input, released: bool, dt: f32, ev: &mut Vec<Event>) {
         self.crouch = 0.0; self.lean = 0.0; self.leanv = 0.0; self.tuck = 0.0; self.boosting = false; self.slip = 0.0; self.load = 1.0; self.still = 0.0;
-        if released && !self.air { self.foot = false; self.held = false; let down = self.downhill(m); if (self.yaw - down).cos() < 0.25 { self.yaw = down; } let n = m.floor(self.p).1; self.v = self.heading().flat(n).unit() * 2.6; self.skid = 0.0; self.hold = 0.0; ev.push((Kind::Foot, [0.0; 8])); return; }
+        if released && !self.air { self.foot = false; self.skins = false; self.fit = 0.0; self.stalled = false; self.swing = 0.0; self.held = false; let down = self.downhill(m); if (self.yaw - down).cos() < 0.25 { self.yaw = down; } let n = m.floor(self.p).1; self.v = self.heading().flat(n).unit() * 2.6; self.skid = 0.0; self.hold = 0.0; ev.push((Kind::Foot, [0.0; 8])); return; }
         let (s, c) = i.view.sin_cos(); let want = v3(s, 0.0, -c) * -i.pitch + v3(c, 0.0, s) * i.steer; let l = want.len(); let push = ((l - 0.15) / 0.75).clamp(0.0, 1.0); let dir = if l > 0.01 { want * (1.0 / l) } else { V3::default() };
-        let (_, n) = m.floor(self.p); let grade = -(n.x * dir.x + n.z * dir.z) / n.y; let top = if i.boost > 0.5 { 7.0 } else { 3.6 } * if grade > 1.25 { 0.0 } else if grade > 0.0 { 1.0 / (1.0 + 1.1 * grade) } else { 1.0 }; let v = dir * (top * push);
-        let k = 1.0 - (-dt / if self.air { 0.6 } else { 0.11f32 }).exp(); let vy = self.v.y; self.v.y = 0.0; self.v = self.v.lerp(v, k); let was = self.p; let mut p = self.p + self.v * dt;
+        self.fit = (self.fit - dt).max(0.0); let push = if self.fit > 0.0 { 0.0 } else { push }; let quick = i.boost > 0.5; let deep = smooth(2.0, 14.0, self.at.out) * m.snow(self.p.x, self.p.z);
+        // Skis go the way they point, and take a moment to be stepped round
+        let dir = if self.skins { if push > 0.0 { let to = wrap(dir.x.atan2(-dir.z) - self.yaw, TAU); self.yaw = wrap(self.yaw + (to * (1.0 - (-dt / 0.22f32).exp())).clamp(-1.9 * dt, 1.9 * dt), TAU); self.heading() * to.cos().max(0.0) } else { self.heading() } } else { dir };
+        let (_, n) = m.floor(self.p); let grade = -(n.x * dir.x + n.z * dir.z) / n.y; let (flat, up, most) = if self.skins { (if quick { 3.2 } else { 2.1 }, if quick { 0.48 } else { 0.30 }, 0.52 * (1.0 - 0.45 * self.wet)) } else { (if quick { 7.0 } else { 3.6 } * (1.0 - 0.40 * deep), if quick { 0.25 } else { 0.15 } * (1.0 - 0.45 * deep), 1.1) };
+        let hold = 1.0 - smooth(most, most + 0.14, grade); let top = flat / (1.0 + (grade - 0.05).max(0.0) * flat / up) * hold; let v = dir * (top * push - if self.skins && hold < 0.15 && push > 0.0 { 0.15 } else { 0.0 });
+        let k = 1.0 - (-dt / if self.air { 0.6 } else if self.skins { 0.18 } else { 0.11f32 }).exp(); let vy = self.v.y; self.v.y = 0.0; self.v = self.v.lerp(v, k); let was = self.p; let mut p = self.p + self.v * dt;
         for (gap, to) in [m.obstacle(p).map(|o| (o.0, o.1)), m.wall(p)].into_iter().flatten() { if gap < 0.32 { p = p - to * (0.32 - gap).min(0.12); } }
         for (_, t) in m.things_near(p) { if matches!(t.kind, Kit::Person | Kit::Sitter | Kit::Fire | Kit::Table | Kit::Dummy | Kit::Scope | Kit::Rack | Kit::Calm | Kit::Cairn) { let r = match t.kind { Kit::Fire => 1.0, Kit::Table => 0.95, _ => 0.62 }; let q = v3(p.x - t.x, 0.0, p.z - t.z); let l = q.len(); if l < r && l > 0.01 { p += q * ((r - l) / l); } } }
         let far = if self.open { let e = m.edge(p.x, p.z); e < EDGE + 20.0 && e < m.edge(was.x, was.z) } else { self.at.out > 220.0 && m.nearest(p.x, p.z).out > self.at.out }; if far { p = v3(was.x, p.y, was.z); self.v = V3::default(); }
         let h = m.floor_height(p); if p.y > h + 0.45 || self.air { let vy = (if self.air { vy } else { 0.0 }) - GA * dt; p.y += vy * dt; self.v.y = vy; self.air = p.y > h; if !self.air { self.landed = (-vy / 11.0).clamp(0.0, 1.0); p.y = h; self.v.y = 0.0; } } else { p.y = h; self.v.y = 0.0; }
-        self.air_time = if self.air { self.air_time + dt } else { 0.0 }; let go = v3(p.x - was.x, 0.0, p.z - was.z).len(); self.gait += go; self.p = p; let sp = v3(self.v.x, 0.0, self.v.z).len(); if sp > 0.3 { let to = self.v.x.atan2(-self.v.z); self.yaw += wrap(to - self.yaw, TAU) * (1.0 - (-dt / 0.10f32).exp()); } self.fwd = self.heading(); self.up = self.up.lerp(UP, 0.10).unit();
+        self.air_time = if self.air { self.air_time + dt } else { 0.0 }; let go = v3(p.x - was.x, 0.0, p.z - was.z).len(); self.gait += go; self.p = p; let sp = v3(self.v.x, 0.0, self.v.z).len(); if sp > 0.05 && !self.skins { let to = self.v.x.atan2(-self.v.z); self.yaw += wrap(to - self.yaw, TAU) * (1.0 - (-dt / 0.10f32).exp()); } self.fwd = self.heading(); self.up = self.up.lerp(UP, 0.10).unit();
         self.line(m, ev);
     }
 
@@ -406,6 +433,40 @@ mod tests {
         let p = r.p; for _ in 0..1200 { r.step(&m, Input::default(), &mut ev); } assert!((r.p - p).len() < 0.05 && r.parked, "should stay stopped"); while !r.foot { r.step(&m, down, &mut ev); assert!(r.t - t < 24.0); }
         let up = m.fall(r.p.x, r.p.z).0 * -1.0; let y = r.p.y; for _ in 0..(20.0 / DT) as usize { r.step(&m, Input { pitch: -1.0, view: up.x.atan2(-up.z), ..Default::default() }, &mut ev); } println!("walked {:.0} m, {:.0} m up", r.gait, r.p.y - y); assert!(r.p.y > y + 2.0 && r.foot);
         for k in 0..60 { r.step(&m, Input { jump: (k < 20) as u8 as f32, ..Default::default() }, &mut ev); } assert!(!r.foot); for _ in 0..600 { r.step(&m, Input::default(), &mut ev); } assert!(r.v.len() > 3.0, "back on the board and moving");
+    }
+    /// A stop goes the way the rider is turning, or is already heading, and ends square to the slope on that side
+    #[test]
+    fn stops_go_the_way_of_the_turn() {
+        let m = bare(like(1, 14.0)); for (x, z, up) in slopes(&m, 0.2, 0.34, 6).into_iter().step_by(7) { for kit in [0, 1] { for (steer, tilt, want) in [(0.8, 0.0, 1.0), (-0.8, 0.0, -1.0), (0.0, 0.5, 1.0), (0.0, -0.5, -1.0)] {
+            let down = up * -1.0; let a = down.x.atan2(-down.z) + tilt; let mut r = at(&m, x, z, v3(a.sin(), 0.0, -a.cos()), 12.0, kit); let mut ev = vec![]; for _ in 0..30 { r.step(&m, Input { steer, ..Default::default() }, &mut ev); } let mut most = 0f32; let mut last = r.fwd; while !r.parked && r.t < 9.0 { r.step(&m, Input { steer: steer * 0.6, pitch: 0.95, ..Default::default() }, &mut ev); most = most.max(r.fwd.dot(last).clamp(-1.0, 1.0).acos()); last = r.fwd; }
+            for _ in 0..120 { r.step(&m, Input::default(), &mut ev); } let d = r.downhill(&m); let off = wrap(r.fwd.x.atan2(-r.fwd.z) - d, TAU); assert!(r.falls > 0 || r.parked && off * want > 1.1 && off * want < 2.0, "steer {steer}, heading {tilt}, kit {kit}: ended {off:.2} from downhill at {x}, {z}"); assert!(most < 0.2, "jumped {most}"); } } }
+    }
+    /// Places on the open mountain where the ground rises evenly by about this much for a good way
+    fn slopes(m: &Mountain, from: f32, to: f32, long: i32) -> Vec<(f32, f32, V3)> { let mut l = vec![]; let mut x = -900.0; while x < 1500.0 { let mut z = -2300.0; while z < -300.0 { let up = m.fall(x, z).0 * -1.0; if (0..long).all(|k| { let p = v3(x, 0.0, z) + up * (k as f32 * 12.0); let (d, s) = m.fall(p.x, p.z); s > from && s < to && -d.dot(up) > 0.93 && (from > 0.5 || m.tree_gap(p)) }) { l.push((x, z, up)); } z += 45.0; } x += 45.0; } l }
+    impl Mountain { fn tree_gap(&self, p: V3) -> bool { let q = v3(p.x, self.height(p.x, p.z), p.z); self.obstacle(q).map_or(true, |o| o.0 > 3.0) && self.wet(p.x, p.z) < 0.1 } }
+    fn at(m: &Mountain, x: f32, z: f32, way: V3, v: f32, kit: u8) -> Rider { let mut r = Rider::start(m, 0.0, kit); r.open = true; r.place(m, x, z); r.yaw = way.x.atan2(-way.z); r.v = way * v; r }
+    #[test]
+    fn uphill_takes_speed() {
+        let m = bare(like(1, 14.0)); for (lo, hi) in [(0.12, 0.20), (0.22, 0.34)] { let all = slopes(&m, lo, hi, 6); assert!(all.len() > 5, "{} slopes", all.len()); for kit in [0, 1] { for v in [0.0, 3.0, 8.0, 15.0] {
+            let (mut most, mut least, mut n) = (0f32, 1e9f32, 0); for &(x, z, up) in all.iter().step_by(1 + all.len() / 12) { let mut r = at(&m, x, z, up, v, kit); let y = r.p.y; let mut ev = vec![]; let mut high = 0f32; r.meter = if v < 5.0 { 1.0 } else { 0.0 }; while r.t < 14.0 { r.step(&m, Input { pitch: -1.0, boost: 1.0, ..Default::default() }, &mut ev); high = high.max(r.p.y - y); if r.down > 0.0 { break; } } if r.falls == 0 { most = most.max(high); least = least.min(high); n += 1; } }
+            let full = v * v / (2.0 * G); println!("grade {lo} to {hi}, kit {kit}, {:.0} km/h: up {least:.1} to {most:.1} m of {full:.1}", v * 3.6); assert!(n > 3 && most < full + 1.6, "{most} m from {v} m/s"); if v > 10.0 { assert!(least > full * 0.35, "{least} of {full}"); } } } }
+    }
+    /// Every named trail ridden from top to bottom by itself with no push uphill: where it stops, and what is there
+    #[test]
+    fn trails_can_be_ridden_without_climbing() {
+        let w = world(); let m = bare(like(1, 14.0)); let (mut stuck, mut n) = (0, 0); for lane in 1..m.lanes.len() { let l = &m.lanes[lane]; if l.len() < 120.0 { continue; } n += 1; let mut worst = (0f32, 0f32); let mut low = f32::MAX; let mut from = 0.0; let mut d = 0.0; while d < l.len() { let p = l.spot(d); let y = m.w.land(p.x, p.z); if y < low { low = y; from = d; } else if y - low > worst.0 { worst = (y - low, from); } d += 4.0; }
+            let p = l.spot(2.0); let t = l.toward(4.0); let mut r = at(&m, p.x, p.z, t, 4.0, 1); let mut ev = vec![]; let mut far = 0f32; while r.t < 400.0 && !r.parked { let q = l.project(r.p.x, r.p.z, 0, l.t.len()); far = far.max(q.1); if far > l.len() - 25.0 { break; } let v = r.v.len(); let to = l.spot(q.1 + 8.0 + v * 0.6); let a = wrap((to.x - r.p.x).atan2(r.p.z - to.z) - r.yaw, TAU); r.step(&m, Input { steer: (a * 2.4).clamp(-1.0, 1.0), pitch: if v < 13.0 { -0.8 } else { 0.0 }, brake: ((v - 16.0) * 0.16).clamp(0.0, 0.6), ..Default::default() }, &mut ev); }
+            if far < l.len() - 25.0 { stuck += 1; println!("trail {}: {far:.0} of {:.0} m, falls {}; highest rise {:.1} m at {:.0}", lane - 1, l.len(), r.falls, worst.0, worst.1); } } println!("{stuck} of {n} stop short, {} trails", w.trails.len()); assert!(stuck * 5 < n);
+    }
+    #[test]
+    fn level_ground_can_be_crossed() { let m = bare(like(1, 14.0)); let mut r = at(&m, 384.0, -2306.0, v3(0.0, 0.0, -1.0), 0.0, 1); let mut ev = vec![]; let d = m.fall(384.0, -2306.0).0; r.yaw = d.x.atan2(-d.z); while r.t < 4.0 { r.step(&m, Input { pitch: -1.0, ..Default::default() }, &mut ev); } println!("{:.1} m/s after 4 s", r.v.len()); assert!(r.v.len() > 3.0); }
+    /// Metres of height gained in a minute, going `off` radians to one side of straight up and changing sides every so often
+    fn hike(m: &Mountain, x: f32, z: f32, skins: bool, off: f32, quick: bool) -> f32 { let up = m.fall(x, z).0 * -1.0; let mut r = at(m, x, z, up, 0.0, 1); r.foot = true; let mut ev = vec![]; if skins { r.skin(true); while r.fit > 0.0 { r.step(m, Input::default(), &mut ev); } } let (y, t) = (r.p.y, r.t); while r.t - t < 60.0 { let up = m.fall(r.p.x, r.p.z).0 * -1.0; let side = if ((r.t - t) / 15.0) as i32 % 2 == 0 { off } else { -off }; r.step(m, Input { pitch: -1.0, boost: quick as u8 as f32, view: up.x.atan2(-up.z) + side, ..Default::default() }, &mut ev); } assert!(r.foot && r.skins == skins); r.p.y - y }
+    #[test]
+    fn skins_climb_at_the_pace_of_a_person() {
+        let m = bare(like(1, 14.0)); let mean = |l: &[(f32, f32, V3)], f: &dyn Fn(f32, f32) -> f32| { let q: Vec<f32> = l.iter().step_by(1 + l.len() / 10).map(|s| f(s.0, s.1)).collect(); q.iter().sum::<f32>() / q.len() as f32 };
+        let easy = slopes(&m, 0.18, 0.32, 6); let steep = slopes(&m, 0.62, 1.1, 2); assert!(easy.len() > 5 && steep.len() > 1, "{} {}", easy.len(), steep.len()); let (boots, skins, fast) = (mean(&easy, &|x, z| hike(&m, x, z, false, 0.0, false)), mean(&easy, &|x, z| hike(&m, x, z, true, 0.0, false)), mean(&easy, &|x, z| hike(&m, x, z, true, 0.0, true))); let (up, zig) = (mean(&steep, &|x, z| hike(&m, x, z, true, 0.0, false)), mean(&steep, &|x, z| hike(&m, x, z, true, 1.05, false)));
+        println!("metres up in a minute: boots {boots:.1}, skins {skins:.1}, hurrying {fast:.1}; where it is steep, straight up {up:.1}, across and back {zig:.1}"); assert!(skins > boots * 1.2 && fast > skins * 1.2 && (9.0..19.0).contains(&skins)); assert!(zig > 6.0 && zig > up + 4.0);
     }
     #[test]
     fn hitting_a_tree_hurts() { let m = bare(like(2, 9.0)); let mut hit = 0; for k in 0..20 { let mut r = Rider::start(&m, 0.0, 0); r.open = true; let mut ev = vec![]; while r.t < 40.0 { let mut i = follow(&m, &r, &Style::plain()); if r.t > 10.0 { i.steer = if (r.t * 0.4 + k as f32) % 2.0 < 1.0 { 0.7 } else { -0.35 }; } r.step(&m, i, &mut ev); } hit += r.falls; } println!("{hit} falls in 20 careless runs"); assert!(hit > 5); }

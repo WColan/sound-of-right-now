@@ -34,10 +34,24 @@ Kickers, rails, notes and people are added by the game and laid out again each l
 
 A free ride starts on foot at the base, facing the summit. Every trail and all the woods between them are open, and one ride goes on for as long as you like. The only limit is the edge of the measured ground, shown as `Edge of map` from 160 m away.
 
-- **Lifts** (C) lists all 15, nearest first. Choosing one goes to its foot and onto the next chair. The ride takes as long as the real one, and Skip goes straight to the top.
+- **Lifts** (C) lists all 15, nearest first. Choosing one goes to its foot and onto the next chair. The ride takes as long as the real one. Holding Shift, the left trigger (ZL) or the button on screen speeds it up, and Skip goes straight to the top. On a lift, top right is its name, seats, heights and time left.
 - **Trail map** (M) shows every trail, every lift, and where you are. Choosing a trail starts at its top.
 - **The trail you are on** and its rating are always top right. Off the trails it is the nearest one, with how far away. Tapping it opens the trail map.
 - Start, in the menu, can be Base or Top of a trail.
+
+## Uphill
+
+In free ride, going up takes speed. From 54 km/h a rider climbs 7 to 8 m, from 29 km/h about 2.5 m, and from walking pace almost nothing. Tucking and boosting add little on a slope. Out of speed, the rider comes to a stop across the slope.
+
+Skins are for climbing: `Put on skins`, standing or stopped on snow. The skis stay on the snow and slide, the heels lift, and the poles are used in turn. A snowboard comes apart into two halves. Straight up they hold to about 28°, less on ice. Steeper slopes need crossing back and forth. Skins climb about 13 m a minute and boots about 9 m. Riding takes them off.
+
+Timed runs start at the top and keep SNOW's handling.
+
+## Summit
+
+The radio towers stand where they do on the mountain. They have one surprise.
+
+## Modes
 
 Time trial, race and tricks run from the top of one trail to the bottom, by way of the trails it leads into.
 
@@ -61,6 +75,9 @@ Always Sugarloaf's, wherever the player is. The device's location is never asked
 | Grab | J K L U I O | Swipe while holding | X Y B, with LB / L1 for more | Y X A, with L or R for more |
 | Boost | E | Button | Right trigger | ZR |
 | Brake |  |  | Left trigger | ZL |
+| Skins on, off | T, when stopped | Button | X / □, when stopped | Y, when stopped |
+| Radio off | Q | Button | Menu | Menu |
+| Speed up a lift | Hold Shift | Hold button | Left trigger | ZL |
 | Get off | Stop, then hold S | Stop, then keep thumb down | Stop, then hold stick down | Stop, then hold stick down |
 | Look around | Click and drag, or two fingers | Drag, top of screen | Right stick | Right stick |
 | Change view | V | View button | Click right stick | Click right stick |
@@ -74,6 +91,7 @@ Always Sugarloaf's, wherever the player is. The device's location is never asked
 | Walk | W A S D | Left thumb | Left stick | Left stick |
 | Run | Shift | Thumb further | Right trigger | ZL or ZR |
 | Talk, use | E, F | Buttons | A / ✕, B / ○ | A, B |
+| Skins on, off | T | Button | B / ○ | B |
 | Throw a snowball | J | Button | X / □ | Y |
 | Look around | Click and drag, or two fingers | Drag, right side | Right stick | Right stick |
 | Ride, stand up | Space | Button | Y / △ | X |
@@ -81,7 +99,9 @@ Always Sugarloaf's, wherever the player is. The device's location is never asked
 
 A small thumb movement is a slight lean. A still or shaky thumb is smoothed, a quick one is not, and coming back from a lean takes less travel than going into it. Turns are sharp when slow and longer at speed, for every kind of control.
 
-The camera keeps its height above the slope, so the way ahead stays in sight on steep ground. Looking around lasts while held, then the view returns by itself. The views are Standard, High and Close, and the choice is saved.
+The camera keeps its height above the slope, so the way ahead stays in sight on steep ground. The right stick sets how fast the view turns: a small push for a small look, a full push to go round in about two seconds. After letting go the view stays for a moment and then returns gently. `Camera speed` (Slow, Normal, Fast) and `Camera returns` (Soon, Later, Never) are in the menu. The views are Standard, High and Close. All three choices are saved.
+
+Stopping throws the skis or board across on the side already being turned to, or on the side the rider is heading.
 
 A controller is found once one of its buttons is pressed with the page in front. A Switch Pro Controller works by USB. Its buttons are shown by their own names, and in menus A chooses and B goes back. On the trail map a stick moves the ring, A rides or boards what is chosen, and B closes.
 
@@ -107,6 +127,7 @@ venv/bin/python data/bake.py src look    # Writes the two files, and pictures to
 | `core/src/ride.rs` | Riding, as in SNOW, with the whole mountain open |
 | `web/src/ground.js` `plants.js` `village.js` | Snow and distance, trees, buildings |
 | `web/src/lifts.js` `signs.js` `map.js` | Lifts, trail signs, trail map |
+| `web/src/radio.js` | The radio at the summit |
 | `web/src/amos.js` | Amos |
 | `web/src/here.js` | Sugarloaf's conditions |
 | `web/src/game.js` | Modes, camera and display |
@@ -115,7 +136,7 @@ The rest is described in [SNOW's README](../ride/README.md).
 
 ## Tests
 
-`npm test` checks that every script can be read, that conditions are only ever Sugarloaf's, and touch controls and saves. `cd core && cargo test --release` rides the trails, and wanders far from them.
+`npm test` checks that every script can be read, that conditions are only ever Sugarloaf's, touch and controller input, the camera, the radio and saves. `cd core && cargo test --release` rides the trails, and wanders far from them.
 
 ## Sources
 

@@ -1,18 +1,22 @@
-// WTOS, "Top of Sugarloaf", 105.1 FM. Its transmitter is the big tower on the summit, and it can be tuned in from beside it.
-export const WTOS = Object.freeze({ name: 'WTOS 105.1 FM', x: -3.7, z: 14.6,
+// WTOS, "Top of Sugarloaf", 105.1 FM. It is sent out from the summit, and can be tuned in by standing among its towers. Nothing says so: it is there to be found.
+export const WTOS = Object.freeze({ name: 'WTOS 105.1 FM',
   /** The station's own public stream, as its player on wtosfm.com uses. Nothing is asked of it until someone turns the radio on. */
   url: 'https://live.amperwave.net/direct/blueberry-wtosfmmp3-ibc1' });
-/** How near the tower counts as beside it, and how near is worth a mention, in metres. How long a silent radio stays tuned, in seconds. */
-export const REACH = 60, NOTICE = 160; const IDLE = 60, LOUD = .8;
+/** The three big towers, as in course.rs, going round */
+export const TOWERS = [[-3.7, 14.6], [-39.3, 74.5], [-68.7, 27.6]];
+/** Whether a place is between them, or no more than `room` metres outside */
+export const between = (x, z, room = 3) => TOWERS.every(([ax, az], i) => { const [bx, bz] = TOWERS[(i + 1) % 3], dx = bx - ax, dz = bz - az; return ((z - az) * dx - (x - ax) * dz) / Math.hypot(dx, dz) > -room; });
+/** How long a silent radio stays tuned, in seconds */
+const IDLE = 60, LOUD = .8;
 export class Radio {
-  /** `say` tells the player something short */
-  constructor(say, make = () => new Audio()) { this.say = say; this.make = make; this.on = false; this.quiet = false; this.idle = 0; this.near = false; }
+  /** `say` tells the player something short; `changed` hears when it goes on or off */
+  constructor(say, changed = () => {}, make = () => new Audio()) { this.say = say; this.changed = changed; this.make = make; this.on = false; this.quiet = false; this.idle = 0; }
   /** From a press, as browsers want one before they play anything */
-  toggle() { this.on ? this.stop() : this.start(); }
-  start() { this.on = true; this.quiet = false; this.tune(true); }
-  stop() { this.on = false; this.drop(); }
+  start() { if (this.on) return; this.on = true; this.quiet = false; this.tune(true); this.changed(true); }
+  /** Off, from anywhere, and the game's own music comes back */
+  stop() { if (!this.on) return; this.on = false; this.drop(); this.changed(false); }
   tune(told) {
-    this.drop(); const a = this.a = this.make(), lost = () => { if (this.a !== a) return; this.on = false; this.drop(); this.say('No signal', WTOS.name); }; a.preload = 'none'; a.volume = this.quiet ? 0 : LOUD; a.src = WTOS.url; a.addEventListener('error', lost); a.addEventListener('ended', lost);
+    this.drop(); const a = this.a = this.make(), lost = () => { if (this.a !== a) return; this.stop(); this.say('No signal', WTOS.name); }; a.preload = 'none'; a.volume = this.quiet ? 0 : LOUD; a.src = WTOS.url; a.addEventListener('error', lost); a.addEventListener('ended', lost);
     if (told) a.addEventListener('playing', () => this.a === a && this.say(WTOS.name, 'Radio on'), { once: true }); a.play().catch(lost);
   }
   /** Live radio can't be paused: let go of the stream, and pick it up again where it has got to */
@@ -21,6 +25,4 @@ export class Radio {
   hush(quiet, dt) { if (!this.on) return; if (quiet !== this.quiet) { this.quiet = quiet; if (!quiet && !this.a) this.tune(); if (this.a) this.a.volume = quiet ? 0 : LOUD; } if (quiet && this.a && (this.idle += dt) > IDLE) this.drop(); if (!quiet) this.idle = 0; }
   /** The page has been put away */
   away() { if (this.on) { this.quiet = true; this.drop(); } }
-  /** True once each time the tower comes near */
-  passing(S) { const l = Math.hypot(S.x - WTOS.x, S.z - WTOS.z), was = this.near; this.near = l < (was ? NOTICE * 1.6 : NOTICE); return this.near && !was; }
 }

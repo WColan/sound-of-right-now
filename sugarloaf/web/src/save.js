@@ -3,7 +3,7 @@
 import { best, better, keep, old } from './store.js';
 const ID = /^[\w.~:@+-]{1,150}$/, JPG = /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/, TEXT = ['kind', 'name', 'hill', 'spot', 'from', 'tz', 'weather', 'moon', 'music', 'doing'], NUMS = ['at', 'lat', 'lon', 'face'], thing = v => typeof v === 'object' && !Array.isArray(v);
 /** What is remembered between visits, and what each may look like */
-const SETS = { kit: v => v === 0 || v === 1, face: v => Number.isInteger(v) && v >= 0 && v < 159, view: v => typeof v === 'string', seen: thing, heard: thing };
+const SETS = { kit: v => v === 0 || v === 1, face: v => Number.isInteger(v) && v >= 0 && v < 159, view: v => typeof v === 'string', sense: v => [0, 1, 2].includes(v), back: v => [0, 1, 2].includes(v), seen: thing, heard: thing };
 const get = (k, or) => { try { return JSON.parse(localStorage.getItem(k)) ?? or; } catch { return or; } }, put = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } }, wait = ms => new Promise(r => setTimeout(r, ms)), same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 /** Pictures are too big for the small store, so they have one of their own. Memory stands in where a browser won't allow it. */

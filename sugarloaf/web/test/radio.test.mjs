@@ -1,0 +1,11 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { Radio, TOWERS, between } from '../src/radio.js';
+class Sound { constructor() { this.heard = {}; this.volume = 1; this.playing = false; } addEventListener(n, f) { this.heard[n] = f; } play() { this.playing = true; return Promise.resolve(); } pause() { this.playing = false; } removeAttribute() { this.src = ''; } load() {} }
+const make = () => { const made = [], said = [], changes = [], r = new Radio((...a) => said.push(a), on => changes.push(on), () => { const s = new Sound(); made.push(s); return s; }); return { r, made, said, changes }; };
+test('it can be found between the towers, and nowhere else', () => { const [x, z] = [0, 1].map(k => TOWERS.reduce((a, t) => a + t[k], 0) / 3); assert.ok(between(x, z)); for (const [a, b] of TOWERS) { assert.ok(between(a, b), 'at a tower'); assert.ok(!between(x + (a - x) * 1.6, z + (b - z) * 1.6), 'past it'); } assert.ok(!between(10, 60) && !between(384, -2306)); });
+test('the towers are where the mountain has them', () => { const rs = readFileSync(new URL('../../core/src/course.rs', import.meta.url), 'utf8').match(/MASTS[^=]*= (.*);/)[1]; for (const [x, z] of TOWERS) assert.ok(rs.includes(`(${x.toFixed(1)}, ${z.toFixed(1)},`), `${x}, ${z}`); });
+test('nothing is asked of the station until it is turned on, and stopping lets go of it', () => { const { r, made, changes } = make(); assert.equal(made.length, 0); r.start(); r.start(); assert.equal(made.length, 1); assert.ok(made[0].playing && r.on); r.stop(); r.stop(); assert.ok(!made[0].playing && !made[0].src && !r.on); assert.deepEqual(changes, [true, false]); });
+test('it goes quiet with the game, and comes back', () => { const { r, made } = make(); r.start(); r.hush(true, .1); assert.equal(made[0].volume, 0); r.hush(false, .1); assert.ok(made[0].volume > 0); r.hush(true, .1); r.hush(true, 61); assert.equal(r.a, null); r.hush(false, .1); assert.equal(made.length, 2); assert.ok(r.on && made[1].playing); });
+test('a lost signal gives the game its music back', () => { const { r, made, said, changes } = make(); r.start(); made[0].heard.error(); assert.ok(!r.on); assert.deepEqual(changes, [true, false]); assert.equal(said.at(-1)[0], 'No signal'); });

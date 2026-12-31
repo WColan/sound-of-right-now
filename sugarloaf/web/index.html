@@ -33,7 +33,7 @@
 <div id="sight" hidden><div><b></b><dl></dl></div></div>
 <div id="timer" role="timer" aria-label="Meditation"></div>
 <div id="chips"></div>
-<button id="b-stop">Menu</button><button id="trail"></button><button id="b-view">View</button><button id="t-boost" aria-label="Boost"><span>Boost</span><span id="t-pct">0%</span></button>
+<button id="b-stop">Menu</button><button id="trail"></button><button id="tuner" hidden>WTOS 105.1 FM<small>Stop</small></button><button id="b-view">View</button><button id="t-boost" aria-label="Boost"><span>Boost</span><span id="t-pct">0%</span></button>
 <section id="stop" class="panel" aria-label="Menu" hidden>
   <h2 id="s-place">&nbsp;</h2><p id="s-now">&nbsp;</p>
   <div class="row"><button id="b-on" class="big">Resume</button><button id="b-again" class="big">Restart</button></div>
@@ -42,6 +42,9 @@
   <div class="set" id="trail-set"><span id="trail-word">Trail</span><div class="step"><button id="f-prev" aria-label="Previous trail">‹</button><div><b id="f-name"></b><small id="f-more"></small></div><button id="f-next" aria-label="Next trail">›</button></div><button id="b-map">Trail map</button></div>
   <div class="set"><span>Equipment</span><div class="pick" id="kits" role="group" aria-label="Equipment"></div></div>
   <div class="set"><span>View</span><div class="pick" id="views" role="group" aria-label="View"></div></div>
+  <div class="set"><span>Camera speed</span><div class="pick" id="senses" role="group" aria-label="Camera speed"></div></div>
+  <div class="set"><span>Camera returns</span><div class="pick" id="backs" role="group" aria-label="Camera returns"></div></div>
+  <div class="set" id="radio-set" hidden><span>WTOS 105.1 FM</span><div class="pick"><button id="b-radio">Stop</button></div></div>
   <details><summary>Controls</summary><dl id="keys"></dl></details>
   <div class="row"><button id="b-moments">Moments</button><button id="b-data" aria-controls="data">Details</button><button id="b-menu" hidden>Title</button><button id="b-close">Close</button></div>
   <small><a id="b-sources" href="sources.html" target="_blank" rel="noopener">Sources</a></small>

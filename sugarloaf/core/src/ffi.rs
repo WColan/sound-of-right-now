@@ -54,7 +54,9 @@ pub unsafe extern "C" fn ride_restart(g: *mut Game, kit: i32, rivals: i32, open:
 /// Sit somewhere, facing a way. Nothing moves the rider until they get up.
 #[no_mangle] pub unsafe extern "C" fn ride_sit(g: *mut Game, x: f32, y: f32, z: f32, yaw: f32) { (*g).seat = Some((v3(x, y, z), yaw)); }
 /// Stand up, on foot, on the ground at a point
-#[no_mangle] pub unsafe extern "C" fn ride_stand(g: *mut Game, x: f32, z: f32) { let g = &mut *g; let Some((_, yaw)) = g.seat.take() else { return }; let r = &mut g.r; r.place(&g.c.m, x, z); r.yaw = yaw; r.fwd = v3(yaw.sin(), 0.0, -yaw.cos()); r.v = V3::default(); r.foot = true; r.parked = false; r.air = false; g.was = r.clone(); }
+#[no_mangle] pub unsafe extern "C" fn ride_stand(g: *mut Game, x: f32, z: f32) { let g = &mut *g; let Some((_, yaw)) = g.seat.take() else { return }; let r = &mut g.r; r.place(&g.c.m, x, z); r.yaw = yaw; r.fwd = v3(yaw.sin(), 0.0, -yaw.cos()); r.v = V3::default(); r.foot = true; r.skins = false; r.fit = 0.0; r.parked = false; r.air = false; g.was = r.clone(); }
+/// Climbing skins on or off, standing still
+#[no_mangle] pub unsafe extern "C" fn ride_skins(g: *mut Game, on: i32) { let g = &mut *g; if g.seat.is_none() { g.r.skin(on != 0); } }
 /// Every light back, and the finish ahead again, without moving the rider
 #[no_mangle] pub unsafe extern "C" fn ride_renew(g: *mut Game) { let g = &mut *g; g.taken.fill(0); g.next = 0; g.streak = 0; g.got = 0; g.whole = 0; g.splits = 0; g.r.renew(); g.was = g.r.clone(); }
 /// Fill some of the boost
@@ -64,7 +66,7 @@ fn tell(st: &mut [f32], a: &Rider, b: &Rider, t: f32, m: &Mountain) {
     let (p, f, u) = (a.p.lerp(b.p, t), if a.fwd.dot(b.fwd) < 0.0 { b.fwd } else { a.fwd.lerp(b.fwd, t).unit() }, a.up.lerp(b.up, t).unit()); let flip = if (a.flip - b.flip).abs() > 1.0 { b.flip } else { a.flip + (b.flip - a.flip) * t };
     let s = [p.x, p.y, p.z, f.x, f.y, f.z, u.x, u.y, u.z, b.v.x, b.v.y, b.v.z, b.lean, b.crouch, b.air as u8 as f32, b.air_time, b.spin, b.slip, b.load, b.landed, b.finished as u8 as f32, b.turned, a.along + (b.along - a.along) * t, p.y - m.height(p.x, p.z),
         flip, b.grab as f32, (b.rail >= 0) as u8 as f32, b.down, b.meter, b.boosting as u8 as f32, b.score, b.chain as f32, b.chain_left, b.kit as f32, b.t, b.top, b.best, b.falls as f32, m.snow(p.x, p.z), b.eta];
-    st[..s.len()].copy_from_slice(&s); st[44..48].copy_from_slice(&[b.rise, b.calm, b.wet, b.fell]); st[48..57].copy_from_slice(&[b.tuck, b.skid, b.wind.0, b.wind.1, b.parked as u8 as f32, b.foot as u8 as f32, a.gait + (b.gait - a.gait) * t, b.hold, b.aim as f32]); st[59] = b.off_run;
+    st[..s.len()].copy_from_slice(&s); st[44..48].copy_from_slice(&[b.rise, b.calm, b.wet, b.fell]); st[48..57].copy_from_slice(&[b.tuck, b.skid, b.wind.0, b.wind.1, b.parked as u8 as f32, b.foot as u8 as f32, a.gait + (b.gait - a.gait) * t, b.hold, b.aim as f32]); st[59] = b.off_run; st[61] = b.skins as u8 as f32; st[62] = b.fit; st[63] = b.cross.signum();
 }
 
 /// How far to either side a light is drawn in from: further at speed, when it is hardest to line up. Also in web/src/effects.js.
@@ -80,7 +82,7 @@ impl Game {
     fn top(&mut self, open: bool) { let g = self; g.seat = None; g.r = Rider::start(&g.c.m, 0.0, g.kit); g.r.open = open; g.was = g.r.clone(); g.left = 0.0; g.taken.fill(0); g.next = 0; g.streak = 0; g.got = 0; g.whole = 0; g.ev.clear(); g.out.clear(); g.going = false; g.splits = 0; }
     fn tick(&mut self) {
         let Game { c, r, was, i, rivals, ev, taken, .. } = self; let m = &c.m; *was = r.clone(); if !self.going { return; }
-        if let Some((p, yaw)) = self.seat { r.place(m, p.x, p.z); r.p = p; r.v = V3::default(); r.yaw = yaw; r.fwd = v3(yaw.sin(), 0.0, -yaw.cos()); r.up = UP; r.t += DT; return Self::others(m, r, rivals); }
+        if let Some((p, yaw)) = self.seat { r.place(m, p.x, p.z); r.p = p; r.v = V3::default(); r.yaw = yaw; r.fwd = v3(yaw.sin(), 0.0, -yaw.cos()); r.up = UP; r.skins = false; r.t += DT; return Self::others(m, r, rivals); }
         let inp = if self.auto == 2 && !r.finished { let d = r.d(); while self.next < c.count && c.notes[self.next].d < d + 2.0 { self.next += 1; } let on = (self.next < c.count).then(|| c.notes[self.next].off); self.ace.ride(m, r, on) } else if self.auto > 0 || r.finished { let mut a = follow(m, r, &Style::plain()); if r.finished { a.brake = 0.5; } a } else { *i }; r.step(m, inp, ev);
         if self.auto == 1 && !r.finished { return Self::others(m, r, rivals); }
         // Lights along the way: touch one and it sounds. One is missed once it is behind and was near enough to have been meant.
@@ -110,7 +112,7 @@ impl Game {
 }
 /// Advance by some seconds and describe the player. See `STATE` in web/src/core.js.
 #[no_mangle]
-pub unsafe extern "C" fn ride_step(g: *mut Game, secs: f32) -> *const f32 { let g = &mut *g; g.left = (g.left + secs).min(0.12); while g.left >= DT { g.tick(); g.left -= DT; } let t = if g.going { g.left / DT } else { 1.0 }; let Game { st, was, r, c, .. } = g; tell(st, was, r, t, &c.m); st[40] = g.got as f32; st[41] = g.streak as f32; st[42] = g.whole as f32; let q = c.m.w.nearest(r.p.x, r.p.z); st[57] = q.lane as f32 - 1.0; st[58] = q.out; st[60] = q.d; st[43] = 1.0 + g.rivals.iter().filter(|q| if q.r.finished || g.r.finished { q.r.ended < g.r.ended } else { q.r.d() > g.r.d() }).count() as f32; g.st.as_ptr() }
+pub unsafe extern "C" fn ride_step(g: *mut Game, secs: f32) -> *const f32 { let g = &mut *g; g.left = (g.left + secs).min(0.12); while g.left >= DT { g.tick(); g.left -= DT; } if let (Some((p, _)), true) = (g.seat, g.going) { g.r.p = p; g.was.p = p; } /* carried: exactly where the page has put them, not between two ticks */ let t = if g.going { g.left / DT } else { 1.0 }; let Game { st, was, r, c, .. } = g; tell(st, was, r, t, &c.m); st[40] = g.got as f32; st[41] = g.streak as f32; st[42] = g.whole as f32; let q = c.m.w.nearest(r.p.x, r.p.z); st[57] = q.lane as f32 - 1.0; st[58] = q.out; st[60] = q.d; st[43] = 1.0 + g.rivals.iter().filter(|q| if q.r.finished || g.r.finished { q.r.ended < g.r.ended } else { q.r.d() > g.r.d() }).count() as f32; g.st.as_ptr() }
 #[no_mangle] pub unsafe extern "C" fn ride_rival(g: *mut Game, k: i32) -> *const f32 { let g = &mut *g; let t = if g.going { g.left / DT } else { 1.0 }; let q = &g.rivals[k as usize]; g.list.clear(); g.list.resize(RIDER, 0.0); tell(&mut g.list, &q.was, &q.r, t, &g.c.m); g.list.as_ptr() }
 /// What happened since the last call: nine numbers each
 #[no_mangle] pub unsafe extern "C" fn ride_events(g: *mut Game) -> i32 { let g = &mut *g; g.out.clear(); for (k, a) in g.ev.drain(..) { g.out.push(k as u8 as f32); g.out.extend(a); } (g.out.len() / 9) as i32 }

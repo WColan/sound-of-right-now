@@ -3,7 +3,7 @@ import { InstancedMesh, Matrix4, ShaderMaterial, SphereGeometry, Vector3 } from 
 import { GLSL, U } from './light.js';
 import { GARY, HIT, RIVALS, SHOUTS, context } from './talk.js';
 import { TALES } from './tales.js';
-import { REACH, WTOS } from './radio.js';
+import { WTOS, between } from './radio.js';
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), wrap = a => a - Math.round(a / (2 * Math.PI)) * 2 * Math.PI, WINDS = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'];
 const bearing = az => WINDS[Math.round(((az % 360) + 360) % 360 / 22.5) % 16], BALLS = 12;
 // How long a question waits, and how much there is to say once a conversation is over, with one more for each minute up
@@ -54,7 +54,7 @@ export class Life {
       if (Math.abs(t.z - S.z) > 16 || Math.abs(t.x - S.x) > 16) continue; const k = t.kind;
       if (k === 'fire' || k === 'table') try_('sit', 'Sit', t.x, t.z, k === 'fire' ? 4 : 2.6, t); else if (k === 'rack') try_('swap', S.kit > .5 ? 'Swap to snowboard' : 'Swap to skis', t.x, t.z, 2.6, t); else if (k === 'scope') try_('look', 'Look', t.x, t.z, 2.2, t); else if (k === 'seat') try_('still', 'Meditate', t.x, t.z, 2.6, t);
     }
-    { const r = this.on.radio; if (this.close || r.on) try_('radio', `${r.on ? 'Turn off' : 'Listen to'} ${WTOS.name}`, WTOS.x, WTOS.z, REACH, r, 4); }
+    if (foot && !this.on.radio.on && between(S.x, S.z)) try_('radio', `Listen to ${WTOS.name}`, S.x, S.z, 1, this.on.radio, 3);
     // Any lift can be boarded from its foot, and once a run is over the nearest one can be from anywhere
     const [L, far] = this.lifts.nearest(S.x, S.z); if (far < 18) try_('lift', L.name, L.ax - L.fz * L.W, L.az + L.fx * L.W, 24, L); if (!best && over) best = { kind: 'lift', label: L.name, o: L }; return [chat, best].filter(Boolean);
   }
@@ -63,13 +63,15 @@ export class Life {
     const b = this.busy, c = [], add = (key, pad, label, act, reply) => c.push({ key, pad, label, act, reply }), t = this.target; (t || []).forEach((q, i) => add(i ? 'F' : 'E', i ? 'B' : 'A', q.label, () => this.act(i), q.kind === 'reply'));
     if (b?.kind === 'still' && !b.on) SITS.forEach((m, i) => add(String(i + 1), ['A', 'X', 'B', 'RB'][i], m ? `${m} min` : 'Open', () => this.pick(i)));
     if (b?.kind === 'scope') { if (b.list.length > 1) add('E', 'A', 'Next', () => this.act()); add('Space', 'Y', 'Close', () => this.leave()); } else if (b) { if (b.kind === 'lift' && !b.done) c.push({ key: 'Shift', pad: 'LT', label: 'Hold for speed', hold: on => { this.held = on; } }); add('Space', 'Y', b.kind === 'lift' ? 'Skip' : 'Stand', () => this.leave()); }
-    else if (S.foot > .5) { add('Space', 'Y', 'Ride', () => this.on.ride()); add('J', 'X', 'Throw', () => this.toss()); } else if (S.parked > .5) add('S', '↓', 'Get off', () => this.on.off()); return c;
+    else if (S.foot > .5) { add('Space', 'Y', 'Ride', () => this.on.ride()); if (S.skins < .5) add('J', 'X', 'Throw', () => this.toss()); if (this.climbs(S) && !(t?.length > 1)) add('T', 'B', S.skins > .5 ? 'Take off skins' : 'Put on skins', () => this.on.skins()); } else if (S.parked > .5) { add('S', '↓', 'Get off', () => this.on.off()); if (this.climbs(S)) add('T', 'X', 'Put on skins', () => this.on.skins()); } return c;
   }
+  /** Whether skins are any use here: on snow, with nothing else going on */
+  climbs(S) { return !this.busy && S.snow > .3 && !S.air && !(S.down > 0) && (S.foot > .5 || S.parked > .5); }
   act(i = 0) {
-    const b = this.busy; if (b?.kind === 'scope') { b.i = (b.i + 1) % b.list.length; this.aim(); return true; } if (b?.kind === 'still') return !b.on && this.pick(i ? 2 : 0); const t = this.target?.[i]; if (!t) return false; const o = t.o, S = this.S;
+    const b = this.busy; if (b?.kind === 'scope') { b.i = (b.i + 1) % b.list.length; this.aim(); return true; } if (b?.kind === 'still') return !b.on && this.pick(i ? 2 : 0); const t = this.target?.[i]; if (!t) { if (i !== 1 || b || !(this.S?.foot > .5) || !this.climbs(this.S)) return false; this.on.skins(); return true; } const o = t.o, S = this.S;
     if (t.kind === 'talk') { if (b?.kind === 'lift') this.line(o); else this.chat(o); }
     if (t.kind === 'reply') return this.answer(t.i);
-    if (t.kind === 'sit') this.sit(o); if (t.kind === 'radio') o.toggle();
+    if (t.kind === 'sit') this.sit(o); if (t.kind === 'radio') o.start();
     if (t.kind === 'swap') { this.on.kit(S.kit > .5 ? 0 : 1); this.sound.hit(14, this.side(o.x, o.z)); }
     if (t.kind === 'look') this.scope(o); if (t.kind === 'still') this.settle(o); if (t.kind === 'lift') this.board(o); return true;
   }
@@ -157,7 +159,7 @@ export class Life {
     this.now = now; this.S = S; this.view = view; this.tilt = tilt; const foot = S.foot > .5, close = this.close = foot || S.parked > .5 || !!this.busy, sp = S.speed; if (!close && sp > 3) this.talk.hush(); this.scenery.mind(now, dt, S, close && !(this.busy?.kind === 'lift'));
     const due = this.queue.filter(q => q[0] <= now); this.queue = this.queue.filter(q => q[0] > now); due.forEach(q => q[1]()); this.target = live && close && this.busy?.kind !== 'scope' ? this.find(S, over && !foot) : live && mode === 'free' && sp < 6 && !S.air && !(S.down > 0) && !this.busy ? this.find(S, over) : null; this.flight(dt);
     if (this.busy?.kind === 'scope') { const b = this.busy; b.zoom += (1 - b.zoom) * (1 - Math.exp(-dt / .5)); this.sky.zoom = b.list[b.i].land ? 0 : clamp(b.zoom * 1.6 - .5); }
-    if (!live) return; if (foot && sp > .4) { this.trod += sp * dt; const step = (.9 + .4 * Math.min(sp, 8)) / 2; if (this.trod > step) { this.trod -= step; this.sound.hit(16, clamp(sp / 7), S.snow); } }
+    if (!live) return; if (foot && sp > .4) { this.trod += sp * dt; const skins = S.skins > .5, step = skins ? (.62 + .42 * Math.min(sp, 3.2)) / 2 : (.9 + .4 * Math.min(sp, 8)) / 2; if (this.trod > step) { this.trod -= step; this.sound.hit(16, skins ? .05 : clamp(sp / 7), S.snow); } }
     if (close) this.murmur(dt, S); else if (sp > 3 && !(S.down > 0)) this.shout(dt, S); if (mode === 'race' && !close && (this.jeer -= dt) < 0) {
       // Each of the others once at most
       const q = rivals.find(r => !this.jeered.has(r.id) && Math.hypot(r.x - S.x, r.z - S.z) < 10 && !(r.down > 0)); if (!q) { this.jeer = .6; return; } this.jeered.add(q.id); const words = this.talk.deck(RIVALS).draw(this.about()); this.talk.say(q.id, () => this.on.rival(q.id), words, { stay: 2.4, aside: true }); this.voice(q.id / 6, words, q.x, q.z); this.jeer = 32 + 20 * Math.random(); this.rest(); }

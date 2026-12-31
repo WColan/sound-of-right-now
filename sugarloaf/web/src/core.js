@@ -1,7 +1,7 @@
 // The game half of the engine, on the page's own thread, and the measured mountain it rides on.
 import { engineBytes, pack } from '../../../now/web/src/audio.js';
 export const N = 32, POINT = 10;
-const STATE = ['x', 'y', 'z', 'fx', 'fy', 'fz', 'ux', 'uy', 'uz', 'vx', 'vy', 'vz', 'lean', 'crouch', 'air', 'airTime', 'spin', 'slip', 'load', 'landed', 'finished', 'turned', 'd', 'above', 'flip', 'grab', 'rail', 'down', 'meter', 'boost', 'score', 'chain', 'chainLeft', 'kit', 't', 'top', 'best', 'falls', 'snow', 'eta', 'got', 'streak', 'whole', 'place', 'rise', 'calm', 'wet', 'fell', 'tuck', 'skid', 'windx', 'windy', 'parked', 'foot', 'gait', 'hold', 'aim', /** Trail underfoot, metres outside it, metres outside the run, metres along that trail */ 'trail', 'out', 'off', 'at'];
+const STATE = ['x', 'y', 'z', 'fx', 'fy', 'fz', 'ux', 'uy', 'uz', 'vx', 'vy', 'vz', 'lean', 'crouch', 'air', 'airTime', 'spin', 'slip', 'load', 'landed', 'finished', 'turned', 'd', 'above', 'flip', 'grab', 'rail', 'down', 'meter', 'boost', 'score', 'chain', 'chainLeft', 'kit', 't', 'top', 'best', 'falls', 'snow', 'eta', 'got', 'streak', 'whole', 'place', 'rise', 'calm', 'wet', 'fell', 'tuck', 'skid', 'windx', 'windy', 'parked', 'foot', 'gait', 'hold', 'aim', /** Trail underfoot, metres outside it, metres outside the run, metres along that trail */ 'trail', 'out', 'off', 'at', /** Climbing on skins, and seconds left of putting them on or off */ 'skins', 'fit', /** Which way the board is thrown across to stop: 1 right, -1 left */ 'cross'];
 const INFO = ['len', 'drop', 'par', 'points', 'notes', 'jumps', 'rails', 'tones', 'lanes', 'things', 'marks'];
 /** What can stand on the mountain, in the order of `Kit` in mountain.rs */
 export const KIT = ['house', 'cabin', 'logs', 'person', 'sitter', 'fire', 'table', 'lamp', 'flag', 'dummy', 'machine', 'tent', 'crate', 'fence', 'arch', 'boat', 'tower', 'stall', 'rack', 'lights', 'block', 'hut', 'scope', 'calm', 'seat', 'cairn', 'pylon', 'mast'];
@@ -27,7 +27,7 @@ export async function core() {
     open(world, day, run) { const p = place(world); if (g) x.ride_free(g); g = x.ride_new(p, Date.now() / 1000, day, run); return info(g); },
     restart: (kit, rivals, open) => x.ride_restart(g, kit, rivals, +!!open), go: () => x.ride_go(g), input: i => x.ride_input(g, i.steer, i.pitch, i.jump, i.brake, i.boost, i.grab, i.beat, i.view || 0), auto: () => x.ride_auto(g), /** On their best day, from the top. Gives back how often they will fall. */ ace: seed => x.ride_ace(g, seed), recover: () => x.ride_recover(g),
     /** Carried on something, set down on foot, everything ahead again, and boost given */
-    sit: (a, b, c, yaw) => x.ride_sit(g, a, b, c, yaw), stand: (a, b) => x.ride_stand(g, a, b), renew: () => x.ride_renew(g), treat: k => x.ride_treat(g, k), kit: k => x.ride_kit(g, k),
+    sit: (a, b, c, yaw) => x.ride_sit(g, a, b, c, yaw), stand: (a, b) => x.ride_stand(g, a, b), skins: on => x.ride_skins(g, +on), renew: () => x.ride_renew(g), treat: k => x.ride_treat(g, k), kit: k => x.ride_kit(g, k),
     step: s => named(STATE, f(x.ride_step(g, s), STATE.length)), rival: k => named(STATE, f(x.ride_rival(g, k), STATE.length)),
     events() { const c = x.ride_events(g), a = f(x.ride_out(g), c * 9), o = []; for (let i = 0; i < c; i++) o.push([EVENT[a[i * 9]], ...a.slice(i * 9 + 1, i * 9 + 9)]); return o; },
     height: (a, b) => x.ride_height(g, a, b), snow: (a, b) => x.ride_snow(g, a, b),

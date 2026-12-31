@@ -11,7 +11,7 @@ import { Lifts } from './lifts.js';
 import { Signs, mark } from './signs.js';
 import { Amos } from './amos.js';
 import { LIFT, RATES, TrailMap, about, sort } from './map.js';
-import { Radio, WTOS } from './radio.js';
+import { Radio } from './radio.js';
 import { Falling, Notes, Spray, Track } from './effects.js';
 import { Sky, lights } from './sky.js';
 import { Life } from './life.js';
@@ -65,7 +65,7 @@ function today() { const tz = here.place?.tz; let d; try { d = new Date().toLoca
 // ---- Choosing
 function picks() {
   const fill = (id, list, at, set) => { const box = $(id); while (box.children.length < list.length) { const b = document.createElement('button'), i = box.children.length; b.onclick = () => set(i); box.append(b); } list.forEach((t, i) => { const b = box.children[i]; b.textContent = t; b.setAttribute('aria-pressed', i === at); }); }, M = Object.keys(MODES), b = save.best(key());
-  fill('modes', M.map(m => MODES[m]), M.indexOf(mode), i => { mode = M[i]; if (mode === 'tricks' && !trails[face].park) aimAt(trails.findIndex(t => t.name === 'Haywire')); dirty = true; picks(); }); fill('kits', KITS, kit, i => { swap(i); picks(); }); fill('views', VIEWS.map(v => v.name), view, i => { see(i); picks(); });
+  fill('modes', M.map(m => MODES[m]), M.indexOf(mode), i => { mode = M[i]; if (mode === 'tricks' && !trails[face].park) aimAt(trails.findIndex(t => t.name === 'Haywire')); dirty = true; picks(); }); fill('kits', KITS, kit, i => { swap(i); picks(); }); fill('views', VIEWS.map(v => v.name), view, i => { see(i); picks(); }); fill('senses', ['Slow', 'Normal', 'Fast'], input.sense, i => { save.put('sense', input.sense = i); picks(); }); fill('backs', ['Soon', 'Later', 'Never'], input.back, i => { save.put('back', input.back = i); picks(); });
   $('start-set').hidden = mode !== 'free'; $('trail-set').querySelector('.step').hidden = atBase(); $('trail-word').hidden = atBase(); fill('starts', ['Base', 'Top of a trail'], +(from !== 'base'), i => { from = i ? 'trail' : 'base'; dirty = true; picks(); line(); });
   $('f-name').replaceChildren(sign(face), document.createTextNode(faceName(face))); $('f-more').textContent = about(G.map, face) + (mode === 'free' || !b ? '' : ` · best ${timed(mode) ? clock(b.v) : count(b.v)}`); $('b-on').textContent = phase === 'door' || dirty ? 'Ride' : 'Resume'; $('b-again').hidden = $('b-menu').hidden = phase === 'door' || dirty; 
 }
@@ -136,7 +136,8 @@ const where = { on: -2, was: -2, wait: 0, text: '', reset() { this.on = this.was
   const off = S.out > (this.off ? 3 : 9), hard = RATES[RATE[trails[i].rate]], more = off ? `${hard} · ${count(Math.max(1, Math.round(S.out / 10)) * 10)} m away` : hard; this.off = off; if (!off && S.out < 2 && trails[i].name && run && !run.ways.includes(trails[i].name)) run.ways.push(trails[i].name);
   if (this.text === i + more) return; this.text = i + more; this.put(sign(i), faceName(i), more);
 }, put(mark, name, more) { const s = document.createElement('small'); s.textContent = more; $('trail').replaceChildren(mark, document.createTextNode(name), s); } };
-const radio = new Radio((...a) => call(...a, true));
+/** On until it is turned off, which can be done from anywhere */
+const radio = new Radio((...a) => call(...a, true), on => { $('tuner').hidden = $('radio-set').hidden = !on; }); $('tuner').onclick = $('b-radio').onclick = () => { document.activeElement?.blur?.(); radio.stop(); if (paused) $('b-on').focus({ focusVisible: false }); };
 $('trail').onclick = () => { $('trail').blur(); chart.open(); };
 const plus = n => mode === 'free' ? '' : ` +${n}`;
 function happen([what, a, b, c, d, e, f, g, h]) {
@@ -159,13 +160,18 @@ function counting(dt) {
 const VIEWS = [{ name: 'Standard', back: 5.4, up: 2.75, ahead: 1 }, { name: 'High', back: 9.5, up: 5.4, ahead: 1.25 }, { name: 'Close', back: 3.7, up: 1.75, ahead: .8 }];
 let view = Math.max(0, VIEWS.findIndex(x => x.name === save.get('view')));
 function see(i) { view = i; save.put('view', VIEWS[view].name); }
+input.sense = save.get('sense', 1); input.back = save.get('back', 0);
 function change() { if (phase !== 'ride' && phase !== 'count' || paused || calm()) return; see((view + 1) % VIEWS.length); call(`${VIEWS[view].name} view`, '', true); }
-const eye = new Vector3(), aim = new Vector3(), v = new Vector3(), t = new Vector3(), w = new Vector3(), to = new Vector3(), wrap = a => a - Math.round(a / (2 * Math.PI)) * 2 * Math.PI; let jolt = 0, fov = 60, orbit = 0, way = 0, near = 0, idle = 0;
+const eye = new Vector3(), aim = new Vector3(), v = new Vector3(), t = new Vector3(), w = new Vector3(), to = new Vector3(), wrap = a => a - Math.round(a / (2 * Math.PI)) * 2 * Math.PI; let jolt = 0, fov = 60, orbit = 0, way = 0, near = 0, idle = 0, /** How fast `way` is turning, how much of the view's turn has been made, and how fast the rider is rising */ wayv = 0, turned = 0, rise = 0; const step = new Vector3(), was = new Vector3();
+/** Round the rider, by an angle */
+const spin = (p, a) => { const s = Math.sin(a), c = Math.cos(a), x = p.x - S.x, z = p.z - S.z; p.x = S.x + x * c - z * s; p.z = S.z + x * s + z * c; };
 /** Stopped, on foot, sitting or being carried: the view is the player's to turn */
 const calm = () => phase === 'ride' && (S.foot > .5 || S.parked > .5 || !!life.busy);
 function look(dt, jump) {
-  v.set(S.vx, S.vy, S.vz); const sp = v.length(), free = calm(), flat = Math.hypot(S.vx, S.vz), scope = life.busy?.kind === 'scope' ? life.busy : null; input.gaze(dt); near += ((free ? 1 : 0) - near) * (jump ? 1 : ease(dt, .45)); me.visible = !scope;
-  if (jump && life.busy?.kind !== 'lift') way = flat > 1 ? Math.atan2(S.vx, -S.vz) : Math.atan2(S.fx, -S.fz); else if (!free && flat > 2 && !(S.down > 0)) way += wrap(Math.atan2(S.vx, -S.vz) - way) * ease(dt, .20);
+  v.set(S.vx, S.vy, S.vz); const sp = v.length(), free = calm(), flat = Math.hypot(S.vx, S.vz), scope = life.busy?.kind === 'scope' ? life.busy : null; input.gaze(dt); const up = life.busy?.kind === 'lift';
+  // How far the rider has really been moved since the last picture. The camera goes exactly as far, so nothing shakes between them. Bumps are left out of it.
+  step.set(S.x, S.y, S.z).sub(was); was.set(S.x, S.y, S.z); if (jump || step.lengthSq() > 25) { step.set(0, 0, 0); rise = 0; } if (!up && dt > 0) { rise += (step.y / dt - rise) * ease(dt, .10); step.y = rise * dt; } near += ((free ? 1 : 0) - near) * (jump ? 1 : ease(dt, .45)); me.visible = !scope;
+  if (jump && life.busy?.kind !== 'lift') way = flat > 1 ? Math.atan2(S.vx, -S.vz) : Math.atan2(S.fx, -S.fz); else if (!free && flat > 2 && !(S.down > 0)) { const k = input.looking ? 4.5 : 8.5; wayv += (wrap(Math.atan2(S.vx, -S.vz) - way) * k - 2 * wayv) * k * dt; way = wrap(way + wayv * dt); } else wayv *= Math.exp(-dt / .15); if (jump) wayv = 0;
   if (free) { // turning the view turns which way is forward, and walking slowly brings it round behind
     way = wrap(way + input.turn); input.turn = 0; const still = performance.now() - input.looked, f = life.eyes; if (f && (!talk.speaking(f) || Math.hypot(f.x - S.x, f.z - S.z) > 6)) life.eyes = null; if (life.eyes && still > 900 && sp < .5 && !scope) { const a = wrap(Math.atan2(f.x - S.x, -(f.z - S.z)) - way); way += wrap(a + (a > 0 ? -.62 : .62)) * ease(dt, .55); } else if (S.foot > .5 && sp > .6 && still > 900) { const d = wrap(Math.atan2(S.vx, -S.vz) - way); way += d * ease(dt, 1.5) * Math.max(0, Math.cos(d * .5) - .25); } else if (life.busy?.kind === 'still') { if (still > 9000 && !sky.gentle) way += wrap(life.busy.yaw + .34 * Math.sin(life.busy.ran * .042) - way) * ease(dt, 7); } else if (!scope && life.busy?.kind !== 'lift' && sp < .3 && still > 7000 && idle > 7) way += dt * .045; }
   idle = free && sp < .3 ? idle + dt : 0; const wide = canvas.clientWidth / canvas.clientHeight, cine = phase === 'door' || phase === 'done', reel = show.on && show.staged ? film.shoot(S, way, dt, wide > 1, w, t) : null, land = (a, b) => G.height(a, b);
@@ -177,7 +183,7 @@ function look(dt, jump) {
     const pair = life.busy?.kind === 'lift' && scenery.guest, px = pair ? (S.x + pair.x) / 2 : S.x, pz = pair ? (S.z + pair.z) / 2 : S.z;
     // Round whoever has stopped, near or low enough to look up past them at the sky
     const k = input.tilt, f = .20 + (k > 0 ? k * 1.0 : k * 1.15), sat = life.busy?.kind === 'still' ? life.busy : null, R = pair ? wide > 1 ? 3.9 : 5 : sat ? 4.4 + 1.1 * life.deep : 4.3, c = Math.cos(f), side = !pair ? .55 : wide > 1 ? .7 : 0; to.set(Math.sin(way), 0, -Math.cos(way)); const cx = px - to.z * side, cz = pz + to.x * side, cy = S.y + (life.busy?.kind === 'sit' ? 1.05 : sat ? .72 : 1.45); w.set(cx - to.x * c * R, cy + Math.sin(f) * R, cz - to.z * c * R);
-    const low = Math.max(land(w.x, w.z), land((w.x + cx) / 2, (w.z + cz) / 2) - .2) + .42; w.y = Math.max(w.y, low); if (!jump) eye.addScaledVector(v, dt); eye.lerp(w, jump || pair ? 1 : ease(dt, .05 + .22 * (1 - near))); eye.y = Math.max(eye.y, land(eye.x, eye.z) + .35); w.set(eye.x + to.x * c * R, eye.y - Math.sin(f) * R, eye.z + to.z * c * R);
+    const low = Math.max(land(w.x, w.z), land((w.x + cx) / 2, (w.z + cz) / 2) - .2) + .42; w.y = Math.max(w.y, low); if (!jump) eye.add(step); eye.lerp(w, jump || pair ? 1 : ease(dt, .05 + .22 * (1 - near))); eye.y = Math.max(eye.y, land(eye.x, eye.z) + .35); w.set(eye.x + to.x * c * R, eye.y - Math.sin(f) * R, eye.z + to.z * c * R);
   } else if (cine) {
     orbit += dt * .10; const a = phase === 'door' ? 2.5 + Math.sin(orbit * .9) * .55 : orbit * 2 + 2.6, r = (phase === 'door' ? 5.2 : 7) * (wide > 1 ? 1 : 1.15); w.set(S.x + Math.sin(a) * r, 0, S.z + Math.cos(a) * r); w.y = Math.max(land(w.x, w.z) + .75, S.y - .6);
     if (!jump) eye.addScaledVector(v, dt); eye.lerp(w, jump ? 1 : ease(dt, .5)); eye.y = Math.max(eye.y, land(eye.x, eye.z) + .7);
@@ -185,14 +191,15 @@ function look(dt, jump) {
   } else {
     const V = VIEWS[view], a = way + input.turn, k = input.tilt, back = V.back + sp * .028 + (S.air ? .7 : 0), up = V.up * (1 + Math.max(0, k) * 1.9 + Math.min(0, k) * .45) - S.crouch * .2 - S.tuck * .12; to.set(Math.sin(a), 0, -Math.cos(a));
     w.set(S.x - to.x * back, 0, S.z - to.z * back); w.y = Math.max((land(w.x, w.z) + land(w.x + to.x * 1.6, w.z + to.z * 1.6) - (S.air ? 9 : 0)) / 2 + up, S.y + up * (S.air ? 1 : .55));
-    if (!jump) eye.addScaledVector(v, dt); eye.lerp(w, jump ? 1 : ease(dt, .13));
+    // Turned by the player it swings round the rider at once, keeping its distance. Everything else is followed a moment late, up and down latest.
+    if (!jump) { const by = wrap(input.turn - turned); eye.add(step); spin(eye, by); spin(aim, by); } const y0 = eye.y; eye.lerp(w, jump ? 1 : ease(dt, .13)); if (!jump) eye.y = y0 + (w.y - y0) * ease(dt, .17);
     // Over anything between here and the rider
-    const chest = S.y + 1; eye.y = Math.max(eye.y, land(eye.x, eye.z) + 1.1, chest + (land((eye.x + S.x) / 2, (eye.z + S.z) / 2) + .5 - chest) * 2);
+    const chest = S.y + 1, low = Math.max(land(eye.x, eye.z) + 1.1, chest + (land((eye.x + S.x) / 2, (eye.z + S.z) / 2) + .5 - chest) * 2); if (eye.y < low) eye.y = Math.max(jump ? low : eye.y + (low - eye.y) * ease(dt, .06), low - .5);
     // Look at the ground some way ahead, averaged so bumps don't nod the view
     const A = Math.min(22, 11 + sp * .32) * V.ahead; let y = 0; for (const m of [.6, 1, 1.4]) y += land(S.x + to.x * A * m, S.z + to.z * A * m) / 3; const rise = Math.atan2(S.y + 1 - eye.y, back) - .13; w.set(S.x + to.x * A, Math.max(y + 1.1, eye.y + Math.tan(rise) * (back + A)) - Math.min(0, k) * A * .42 - Math.max(0, k) * A * .25, S.z + to.z * A); // and keep the rider below the upper third
   }
   if (village && !cine && !reel && !scope && life.busy?.kind !== 'lift') { const k = village.clear(S, eye); if (k < 1) { eye.x = S.x + (eye.x - S.x) * k; eye.z = S.z + (eye.z - S.z) * k; eye.y = Math.max(eye.y, land(eye.x, eye.z) + .5, S.y + 1.2); } }
-  v.set(S.vx, S.vy, S.vz); if (!jump) aim.addScaledVector(v, dt); aim.lerp(w, jump ? 1 : ease(dt, reel ? .10 : scope ? .02 : free ? .04 + .16 * (1 - near) : cine ? .09 : .15));
+  turned = input.turn; if (!jump) aim.add(step); aim.lerp(w, jump ? 1 : ease(dt, reel ? .10 : scope ? .02 : free ? .04 + .16 * (1 - near) : cine ? .09 : .15));
   jolt *= Math.exp(-dt / .16); const shake = (jolt * .10 + clamp((sp - 24) / 40) * .018 + S.boost * .016) * (cine || scope ? 0 : 1), n = (a, b) => Math.sin(now * a) * Math.sin(now * b + a); cam.position.set(eye.x + n(47, 31) * shake, eye.y + n(53, 37) * shake - jolt * .10 * (cine ? 0 : 1), eye.z + n(41, 29) * shake);
   cam.up.set(0, 1, 0); cam.lookAt(aim); if (!cine && !free) cam.rotateZ(-S.lean * .05); const lens = reel ? reel.lens : scope ? 48 + ((scope.list[scope.i].land ? 9 : scope.list[scope.i].k ? 2.4 : 3) - 48) * (1 - (1 - scope.zoom) ** 3) : cine ? 44 : free ? 56 - 5 * life.deep : 58 + Math.min(15, sp * .40) + S.boost * 8 + S.tuck * 2; fov += (lens - fov) * (jump ? 1 : ease(dt, scope ? .10 : .28)); cam.fov = wide > 1 || scope ? fov : Math.min(86, fov * 1.14); cam.aspect = wide; cam.updateProjectionMatrix();
 }
@@ -241,7 +248,7 @@ $('lifts-close').onclick = () => board.close();
 const rim = { near: false, tick() { const g = G.cover[0], far = (g.n - 1) * g.step, l = Math.min(S.x - g.x0, g.x0 + far - S.x, S.z - g.z0, g.z0 + far - S.z); if (l < 160 && !this.near) call('Edge of map', `${Math.max(10, Math.round((l - 40) / 10) * 10)} m`); this.near = l < (this.near ? 260 : 160); } };
 const next = () => fade(() => { face = after(); chose(); load(); begin(); });
 let fading = false, off = false; function fade(f) { if (fading) return false; fading = true; $('veil').classList.add('on'); setTimeout(() => { try { f(); } finally { $('veil').classList.remove('on'); fading = false; } }, params.has('still') ? 0 : 420); return true; }
-const act = { radio,
+const act = { radio, skins() { if (S.fit > 0) return; G.skins(S.skins < .5); call(S.skins < .5 ? 'Skins on' : 'Skins off', S.skins < .5 ? 'Grip to 28°' : '', true); sound.hit(14, 0); },
   env: () => ({ s: state, w: here.world, info, S, hill: hill(), tz: HOME.tz, sky: skyNow, kit, aurora, face }), call, fade, jolt: k => { jolt = Math.max(jolt, k); }, kit: swap, ride: () => { fake = { with: { jump: 1 }, left: .15 }; }, off: () => { fake = { with: { pitch: 1 }, left: 1.3 }; }, heard: h => save.put('heard', h), rival: id => { const r = field.at?.[id - 1] ?? S; return { x: r.x, y: r.y + 2.15, z: r.z }; },
   /** Off the lift: on foot where it ends. The same ride goes on. */
   top(L) { const was = run, had = S.meter, [x, z, yaw] = lifts.off(L); mode = 'free'; begin(() => land(x, z, yaw)); if (was) { Object.assign(run, { ways: was.ways, top: was.top, air: was.air }); G.treat(had - S.meter); } call(L.name, `${count(G.height(L.bx, L.bz))} m`, true); },
@@ -261,7 +268,7 @@ function tick(ms, draw = true) {
   const raw = ms - (last || ms), dt = clamp(raw / 1000, 0, .05); last = ms; input.playing = (phase === 'ride' || phase === 'count') && !paused && !map?.on; const quiet = ready && S && calm(); input.walk = ready && S && phase === 'ride' && (S.foot > .5 || !!life.busy); input.stay = !!quiet; input.air = !!S?.air; input.speed = S?.speed ?? 0; input.eta = S?.eta ?? 9; input.over = phase === 'ride' && (!!run?.over || board.may); const i = input.read(dt); if (!ready || !S) return; map.point(input.last === 'Controller' ? input.push : [0, 0], dt); const t0 = performance.now(); now = ms / 1000 % 3600;
   if (raw > 0 && raw < 1000) { log.t.push(raw); if (log.t.length > 600) log.t.shift(); if (!document.hidden) adapt(raw); } size(); U.uT.value = now; spray.material.uniforms.uNow.value = now; spray.material.uniforms.uH.value = gl.domElement.height * 1.0; const b = sound.beat; U.uBeat.value = b === 9 ? .3 : Math.exp(-3.2 * (b < 0 ? b + sound.len : b) / sound.len);
   radio.hush(paused || phase === 'door', dt); if (!paused && !gone) {
-    if (phase === 'count') counting(dt); life.hurry(i.boost > .5, dt); lifts.move(dt); life.carry(dt); if (phase === 'ride' && (!params.has('auto') || quiet)) { hands(i, dt); i.beat = b; i.view = way + input.turn; G.input(i); } else if (!show.on) G.auto(); S = G.step(dt); const ev = G.events(); if (phase === 'ride') { run.tape.add(S); if (S.air) run.air += dt; rim.tick(); if (radio.passing(S) && !radio.on) call(WTOS.name, 'Radio tower', true); } ev.forEach(happen);
+    if (phase === 'count') counting(dt); life.hurry(i.boost > .5, dt); lifts.move(dt); life.carry(dt); if (phase === 'ride' && (!params.has('auto') || quiet)) { hands(i, dt); i.beat = b; i.view = way + input.turn; G.input(i); } else if (!show.on) G.auto(); S = G.step(dt); const ev = G.events(); if (phase === 'ride') { run.tape.add(S); if (S.air) run.air += dt; rim.tick(); } ev.forEach(happen);
     if (phase === 'door' && S.finished && !show.on) attract(); show.tick(dt); look(dt); me.pose(S, dt, true); notes.lean(S); track.add(S, now); spray.from(S, dt, now);
     const others = []; for (let k = 0; k < field.n; k++) { const r = G.rival(k); others.push(Object.assign(r, { id: k + 1 })); rivals[k].pose(r, dt); U.uOthers.value[k].set(r.x, r.y, r.z, 1); if (Math.hypot(r.x - S.x, r.z - S.z) < 60) spray.from(r, dt, now, .35); }
     if (run?.ghost && phase === 'ride') { const o = run.ghost.at(S.t); ghost.visible = !!o && !o.over && Math.hypot(o.x - S.x, o.z - S.z) > 1.2; if (o) ghost.pose(o, dt); }
@@ -288,7 +295,7 @@ function facing(d3) {
 }
 /** An animal that has come close, in the picture, with nobody in front of it */
 function close(a) { if (!a.stayed || a.mood === 'flee') return false; p3.copy(a.position); p3.y += .35; p3.project(cam); return p3.z < 1 && Math.abs(p3.x) < .8 && Math.abs(p3.y) < .8 && !animals.veiled(a.position.x, a.position.z, cam.position.x, cam.position.z); }
-const doing = () => { const b = life.busy?.kind, g = scenery.guest; return b === 'lift' ? `On ${life.busy.L.name}` + (g ? ` with ${talk.who(g.v).name}` : '') : b === 'still' ? 'Meditating' : b === 'sit' ? 'Sitting' : b === 'scope' ? 'At the telescope' : S.foot > .5 ? S.speed > .3 ? 'Walking' : 'Standing' : S.parked > .5 ? 'Stopped' : phase === 'count' ? 'At the start' : `Riding, ${Math.round(S.speed * 3.6)} km/h`; };
+const doing = () => { const b = life.busy?.kind, g = scenery.guest; return b === 'lift' ? `On ${life.busy.L.name}` + (g ? ` with ${talk.who(g.v).name}` : '') : b === 'still' ? 'Meditating' : b === 'sit' ? 'Sitting' : b === 'scope' ? 'At the telescope' : S.skins > .5 ? 'On skins' : S.foot > .5 ? S.speed > .3 ? 'Walking' : 'Standing' : S.parked > .5 ? 'Stopped' : phase === 'count' ? 'At the start' : `Riding, ${Math.round(S.speed * 3.6)} km/h`; };
 /** Where, when, and what it was like */
 function record(id, kind, name) { const c = context({ ...act.env(), trick: null, crash: false }), m = skyNow?.moon; return { id, kind, name, at: Date.now(), hill: hill(), spot: trails[S.trail]?.name && S.out < 9 ? trails[S.trail].name : faceName(face), lat: here.world.lat, lon: here.world.lon, face, tz: HOME.tz, weather: weather().join(', '), moon: m ? m.alt > 0 ? `${Math.round(m.lit * 100)}% lit` : 'Below the horizon' : '', music: state?.beat ? `${c.key}, ${c.bpm} beats a minute` : '', doing: doing() }; }
 async function met(kind, name) { const id = `${kind}_${here.world.lat}_${here.world.lon}_${today()}`; if (save.has(id) || keeping.has(id)) return; keeping.add(id); try { const m = record(id, kind, name); if (await save.add(m, await snap())) call(name, 'Kept in Moments', true, 3600); } finally { keeping.delete(id); } }
@@ -307,7 +314,7 @@ const album = new Album({
 });
 $('b-moments').onclick = () => { $('stop').hidden = true; album.open(phase === 'ride'); };
 /** What another device has chosen or done since */
-function resume() { kit = save.get('kit', kit); view = Math.max(0, VIEWS.findIndex(x => x.name === save.get('view'))); for (const k in seen) seen[k] = Math.max(seen[k], save.get('seen')?.[k] || 0); if (life) { life.heard = { ...save.get('heard') }; } }
+function resume() { kit = save.get('kit', kit); input.sense = save.get('sense', input.sense); input.back = save.get('back', input.back); view = Math.max(0, VIEWS.findIndex(x => x.name === save.get('view'))); for (const k in seen) seen[k] = Math.max(seen[k], save.get('seen')?.[k] || 0); if (life) { life.heard = { ...save.get('heard') }; } }
 
 // ---- Watching. Left alone for a while, the title clears, the music comes in, and someone on their best day rides one location after another until anything is touched.
 const LEFT = 15e3, AWAKE = 18e5, film = new Film({
@@ -366,7 +373,7 @@ function nav(dx, dy) {
 $('b-view').onclick = change;
 /** The button for the map, which begins a timed run again instead */
 const middle = () => { if (map?.on) return chart.close(); if (board.on || album.on || phase === 'count') return; mode === 'free' || phase === 'door' || paused ? chart.open() : again(); };
-input.on = { view: change, chart: middle, pause: () => map?.on ? chart.close() : board.on ? board.close() : album.on ? album.back() : phase === 'door' ? menu() : phase === 'done' ? 0 : pause(), again, any: () => phase === 'door' && !menuOpen && !map?.on && set(), act: k => phase === 'ride' && !paused && (life.act(k) || S.foot > .5 || !!life.busy), toss: () => { if (phase === 'ride' && !paused) life.toss(); }, pick: i => phase === 'ride' && !paused && life.pick(i), next: () => { if (board.may) board.open(); else if (phase === 'ride' && !paused && run.over && !life.busy) next(); }, nav, press: () => { if (!input.playing) { const f = document.activeElement; f?.matches?.('button,summary') ? f.click() : nav(0, 1); } }, back: () => { if (map?.on) chart.close(); else if (board.on) board.close(); else if (album.on) album.back(); else if (menuOpen) menu(false); else if (paused) pause(false); else if (phase === 'done') title(); } };
+input.on = { skins: () => phase === 'ride' && !paused && life.climbs(S) && act.skins(), quiet: () => radio.stop(), view: change, chart: middle, pause: () => map?.on ? chart.close() : board.on ? board.close() : album.on ? album.back() : phase === 'door' ? menu() : phase === 'done' ? 0 : pause(), again, any: () => phase === 'door' && !menuOpen && !map?.on && set(), act: k => phase === 'ride' && !paused && (life.act(k) || S.foot > .5 || !!life.busy), toss: () => { if (phase === 'ride' && !paused) life.toss(); }, pick: i => phase === 'ride' && !paused && life.pick(i), next: () => { if (board.may) board.open(); else if (phase === 'ride' && !paused && run.over && !life.busy) next(); }, nav, press: () => { if (!input.playing) { const f = document.activeElement; f?.matches?.('button,summary') ? f.click() : nav(0, 1); } }, back: () => { if (map?.on) chart.close(); else if (board.on) board.close(); else if (album.on) album.back(); else if (menuOpen) menu(false); else if (paused) pause(false); else if (phase === 'done') title(); } };
 // A controller's buttons bring the title back too, and do nothing else that time
 for (const k in input.on) { const f = input.on[k]; input.on[k] = (...a) => { touched = performance.now(); return show.on ? (show.stop(), true) : f(...a); }; }
 document.addEventListener('visibilitychange', () => { if (document.hidden) radio.away(); if (params.has('still')) return; if (document.hidden && !paused) { if (phase === 'ride' || phase === 'count') pause(true); else sound.volume(0); } else if (!document.hidden) { save.back(); if (sound.node) lock(); if (!paused && sound.node) sound.wake()?.catch(() => {}); } });
