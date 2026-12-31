@@ -14,7 +14,9 @@
 
 **Shared code.** SNOW uses `now/core` (the music engine), files in `now/web/src`, `now/artifact/places.json`, and the map and credits in `now/web/public`. A change there can affect SNOW the next time it is built, so also run `npm test` in `ride/`. Changes in `ride/` never affect Sound of Now.
 
-**Tests.** `npm test` in `ride/` for SNOW. `cargo test --release` in `now/core` or `ride/core` for the engines. The root `npm test` also picks up SNOW's test files and lists them as failed, because they use Node's test runner.
+**Tests.** `npm test` at the root for the original app, and in `ride/` for SNOW. `cargo test --release` in `now/core` or `ride/core` for the engines.
+
+**New checkout or worktree.** Run `npm install` at the root, and `npm install` then `./build.sh` in `ride/`. SNOW's engine and map are built, not kept in git, and need Rust with `wasm32-unknown-unknown`. `deploy.sh` does this by itself.
 
 **This repository is public.** Never commit private addresses, keys or personal details.
 

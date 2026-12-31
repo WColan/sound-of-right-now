@@ -4,8 +4,13 @@
 set -e
 cd "$(dirname "$0")"
 case "$1" in
-  now) NAME=sound-of-now; OUT=now/dist; V=$(cat now/VERSION); now/../node_modules/.bin/vite build now/web;;
-  snow) NAME=snow-now; OUT=ride/dist; V=$(cat ride/VERSION); npm --prefix ride run build;;
+  now) NAME=sound-of-now; OUT=now/dist; V=$(cat now/VERSION)
+    [ -d node_modules ] || npm ci
+    node_modules/.bin/vite build now/web;;
+  snow) NAME=snow-now; OUT=ride/dist; V=$(cat ride/VERSION)
+    [ -d ride/node_modules ] || npm --prefix ride ci
+    sh ride/build.sh # the engine and map are not kept in git
+    npm --prefix ride run build;;
   *) echo "sh deploy.sh now|snow"; exit 1;;
 esac
 echo "$NAME $V"
