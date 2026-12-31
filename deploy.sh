@@ -1,5 +1,5 @@
 #!/bin/sh
-# Builds Sound of Now or SNOW and puts it on its own Vercel project. Never touches this repository's main app.
+# Builds Sound of Now, SNOW or Sugarloaf and puts it on its own Vercel project. Never touches this repository's main app.
 # Only the built files are sent, from a folder outside git, so no history or author goes with them.
 set -e
 cd "$(dirname "$0")"
@@ -11,7 +11,12 @@ case "$1" in
     [ -d ride/node_modules ] || npm --prefix ride ci
     sh ride/build.sh # the engine and map are not kept in git
     npm --prefix ride run build;;
-  *) echo "sh deploy.sh now|snow"; exit 1;;
+  sugarloaf) NAME=snow-loaf; OUT=sugarloaf/dist; V=$(cat sugarloaf/VERSION)
+    [ -d sugarloaf/node_modules ] || npm --prefix sugarloaf ci
+    sh sugarloaf/build.sh # the engine is not kept in git
+    npm --prefix sugarloaf run build
+    [ -f "$OUT/mountain.bin.gz" ] && [ -f "$OUT/mountain.json" ];;
+  *) echo "sh deploy.sh now|snow|sugarloaf"; exit 1;;
 esac
 echo "$NAME $V"
 [ -f "$OUT/sources.html" ] && [ -f "$OUT/world.bin.gz" ] && [ -f "$OUT/now.wasm" ]

@@ -2,7 +2,7 @@
 
 Sugarloaf Mountain in Maine, playable. Riding, people and music come from [SNOW](../ride), and the music engine from [Sound of Now](../now). The ground, trails, lifts and buildings are the real ones.
 
-It is separate from SNOW: its own folder, engine and save. It reads `now/` when built and changes nothing there or in `ride/`. It is not deployed anywhere.
+It is separate from SNOW: its own folder, engine and save. It reads `now/` when built and changes nothing there or in `ride/`. It is at https://snow-loaf.vercel.app, put there with `sh deploy.sh sugarloaf` from the top of the repository.
 
 ## Run
 
