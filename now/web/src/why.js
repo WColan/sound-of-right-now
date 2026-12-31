@@ -45,7 +45,7 @@ export function explain({ w, st, world, sources, form }) {
   out.form = form ? `<h3>Visuals</h3>${rows([['Form', cap(form.from)], form.from !== form.to && ['Next form', form.t > .01 ? `${cap(form.to)}, ${Math.round(form.t * 100)}%` : cap(form.to)]])}` : '';
   out.facts = `<h3>Inputs</h3>${rows([!est && ['Temperature', temp(g.temp)], known(g.feels) && ['Feels like', temp(g.feels)], known(g.temp_month) && ['Monthly average', temp(g.temp_month)], known(g.temp_z) && ['Difference from normal', `${sign(g.temp_z, 1)} σ`], known(g.cloud) && ['Cloud cover', `${Math.round(g.cloud)}%`], known(g.humidity) && ['Humidity', `${Math.round(g.humidity)}%`], known(g.rain) && ['Rain', reading.rain], g.snow > 0 && ['Snow', reading.snow], known(g.wind) && ['Wind', `${speed(g.wind)} ${compass(g.wind_dir ?? 270)}`],
     known(g.pressure) && ['Pressure', `${Math.round(g.pressure)} hPa`], known(g.pm25) && ['PM2.5', `${Math.round(g.pm25)} µg/m³`], ['Sun altitude', deg(st.alt)], ['Moon', `${Math.round(st.lit * 100)}% lit, ${deg(st.moonalt)}`], known(g.wave_height) && ['Wave height', height(g.wave_height)], known(g.sea_temp) && ['Sea temperature', temp(g.sea_temp)], known(g.kp) && ['Geomagnetic Kp', g.kp.toFixed(1)], known(g.pop_density) && ['Population density', reading.people], known(g.elevation) && ['Elevation', US ? `${Math.round(g.elevation * 3.281).toLocaleString()} ft` : `${Math.round(g.elevation)} m`], ['Rarity', `${Math.round(st.rarity * 100)}%`],
-    sources?.failed?.length && ['Unavailable', sources.failed.map(cap).join(', ')]])}`;
+    sources?.failed?.length && ['Unavailable', sources.failed.map(cap).join(', ')]])}<p><a href="sources.html" target="_blank" rel="noopener">Sources</a></p>`;
   return out;
 }
 

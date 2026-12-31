@@ -4,6 +4,17 @@ A generative ambient music web app that sonifies live weather and environmental 
 
 Open the app, share your location (or search for any city, or try a random location), and listen to the weather.
 
+## Related apps
+
+Two separate apps live in this repository. Each has its own Vercel project and README, and neither changes this one.
+
+| App | Folder | Address |
+|---|---|---|
+| Sound of Now: music and visuals from live local data | [`now/`](now/README.md) | https://sound-of-now.vercel.app |
+| SNOW: a snowboard and ski game played on the same data | [`ride/`](ride/README.md) | Shttps://sound-of-now.vercel.app |
+
+`sh deploy.sh now` or `sh deploy.sh snow` builds one and puts it online.
+
 ## How It Works
 
 Real-time environmental data is fetched from public APIs and mapped through a pure-function music pipeline:

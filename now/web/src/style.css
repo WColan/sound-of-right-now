@@ -37,7 +37,7 @@ input{all:unset;box-sizing:border-box;width:100%;font-size:clamp(28px,5vw,54px);
 #why section[hidden]{display:none}
 #why h2{font-weight:300;font-size:46px;line-height:1.05;letter-spacing:-.03em;margin:0 0 .3em}
 #why h3{font-weight:600;font-size:17px;margin:2em 0 .5em}
-#why p{margin:.5em 0;color:#ffffffd9}
+#why p{margin:.5em 0;color:#ffffffd9}#why a{color:inherit;display:inline-block;padding:12px 0}
 #why ul,#why ol,#why dl{list-style:none;margin:0;padding:0}
 .scale{display:flex;flex-wrap:wrap;gap:2px 11px;font-size:15px}.scale li{opacity:.55}.scale li[aria-current]{opacity:1;font-weight:600;border-bottom:1.5px solid}
 .bars{margin-top:10px!important}.bars li{display:grid;grid-template-columns:7.6em 6.6em 1fr 3.2em;gap:8px;align-items:center;min-height:28px;font-size:15px}.bars li span+span{opacity:.7}

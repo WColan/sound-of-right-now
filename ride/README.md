@@ -27,6 +27,10 @@ The host serves `live/`, so a build being worked on is never on show. It listens
 
 A save belongs to its address. "Save a copy" in one place and "Load a copy" in another moves it.
 
+### On Vercel
+
+https://snow-now.vercel.app. `sh deploy.sh snow` from the top of the repository builds and updates it. The bundled map and its credits come from `now/`.
+
 ### Full screen on iPhone
 
 Served from its own address, SNOW added to the Home Screen opens without browser bars and draws behind the clock and the home bar. iOS reads these settings when the icon is added, so an older icon has to be removed and added again. The address must be https, which the sound needs. In a Claude artifact the page is a frame inside claude.ai, so claude.ai decides the space around it.

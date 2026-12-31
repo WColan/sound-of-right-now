@@ -6,7 +6,7 @@ cd "$(dirname "$0")/.."
 rm -rf dist-artifact; mkdir -p dist-artifact/src
 cp web/src/*.js web/src/style.css dist-artifact/src/
 cp artifact/data.js artifact/place.js artifact/map.js dist-artifact/src/
-cp artifact/index.html artifact/places.json web/public/now.wasm web/public/worklet.js dist-artifact/
+cp artifact/index.html artifact/places.json web/public/now.wasm web/public/worklet.js web/public/sources.html dist-artifact/
 # As JSON, because .gz files are only served as downloads
 python3 -c "import base64,json;json.dump({'gz':base64.b64encode(open('web/public/world.bin.gz','rb').read()).decode()},open('dist-artifact/world.json','w'))"
 sed -i '' 's/world\.bin\.gz/world.json/' dist-artifact/src/atlas.js; grep -q world.json dist-artifact/src/atlas.js

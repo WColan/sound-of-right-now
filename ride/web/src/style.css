@@ -60,7 +60,7 @@ dialog{border:0;padding:26px max(7vw,24px,env(safe-area-inset-right)) calc(26px 
 dialog::backdrop{background:none}
 dialog label{display:block;margin-bottom:10px}
 input{all:unset;box-sizing:border-box;width:100%;font-size:clamp(28px,5vw,48px);font-weight:300;border-bottom:1.5px solid #ffffff66;padding:4px 0 8px;user-select:text;-webkit-user-select:text}
-#find form>small{opacity:.75}#find a{color:inherit}
+#find form>small{opacity:.75}#find a,#stop small a{color:inherit}#b-sources{display:inline-block;padding:12px 0;opacity:.75}
 #hits{display:flex;flex-direction:column;min-height:180px;padding-top:12px}#hits button{gap:.6em;font-size:19px}#hits small{font-size:15px;opacity:.75}
 /* What people say */
 #talk{position:fixed;inset:0;pointer-events:none;overflow:hidden}

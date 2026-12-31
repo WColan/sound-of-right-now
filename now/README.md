@@ -9,6 +9,7 @@ Generative music and visuals for a place at the current moment. A Rust engine co
 | `now/build.sh` | Build the engine to WebAssembly and regenerate `web/src/fields.js` |
 | `node_modules/.bin/vite now/web --port 5192` | Development server |
 | `node_modules/.bin/vite build now/web` | Production build to `now/dist` |
+| `sh deploy.sh now` | Build and update https://sound-of-now.vercel.app |
 | `cargo test --release` (in `now/core`) | Engine tests |
 | `node now/tools/moment.mjs <lat> <lon> <id> <seconds> <outdir> [name]` | Record a place as it is now |
 | `render nights [local hour]` / `render score <scene> <n>` (in `now/core/target/release`) | Print day or night types for 16 places / scores |
@@ -76,11 +77,12 @@ A place uses its second-ranked type in up to 30% of chapters. Loudness aims for 
 | USGS | Earthquakes | Live |
 | GBIF | Bird records | Live |
 | BigDataCloud | Place names | Live |
-| WorldClim 2.1 | Climate averages, elevation | Bundled |
+| CHELSA 2.1 | Climate averages | Bundled |
+| NOAA ETOPO 2022 | Elevation | Bundled |
 | Natural Earth | Land, countries | Bundled |
 | GeoNames | Cities, country facts | Bundled |
 | Glottolog, WALS | Languages | Bundled |
 
 Sun, Moon and planet positions are calculated.
 
-**Before any public or commercial release:** check each source's licence. Open-Meteo's free service is for non-commercial use, and WorldClim restricts commercial use and redistribution. Several sources require attribution.
+`node tools/fetch.mjs data/raw` downloads the climate and elevation, and `node tools/pack.mjs data/raw web/public/world.bin.gz` builds the bundled map. `web/public/sources.html` credits every source and is linked from Details. Open-Meteo's free service is for non-commercial use only.

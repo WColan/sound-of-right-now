@@ -1,5 +1,5 @@
 // Packs open world datasets into one small file the app ships with.
-// Sources: WorldClim 2.1 (climate, elevation), Natural Earth (land, countries),
+// Sources: CHELSA 2.1 (climate), ETOPO 2022 (elevation), both from fetch.mjs, Natural Earth (land, countries),
 // GeoNames (cities, country facts), Glottolog and WALS (languages).
 import fs from 'node:fs'; import zlib from 'node:zlib'; import path from 'node:path';
 const [, , RAW, OUT] = process.argv;
@@ -13,23 +13,15 @@ function lzw(d) { // TIFF flavour: MSB first, early change
     if (prev < 0) { buf[o++] = c; prev = c; continue; } let first; if (c < next) first = emit(c); else { first = emit(prev); buf[o++] = first; } pre[next] = prev; suf[next] = first; next++; prev = c; if (next >= (1 << bits) - 1 && bits < 12) bits++; } }
   return buf.subarray(0, o);
 }
-function tiff(file) { // single-band GeoTIFF, stripped or tiled, deflate or raw
-  const b = fs.readFileSync(file); if (b.toString('latin1', 0, 2) !== 'II') throw 'endian';
-  const at = b.readUInt32LE(4), n = b.readUInt16LE(at), T = {};
-  for (let i = 0; i < n; i++) { const e = at + 2 + i * 12, tag = b.readUInt16LE(e), ty = b.readUInt16LE(e + 2), c = b.readUInt32LE(e + 4); const sz = { 1: 1, 2: 1, 3: 2, 4: 4, 12: 8 }[ty]; if (!sz) continue; const o = sz * c > 4 ? b.readUInt32LE(e + 8) : e + 8; T[tag] = ty === 2 ? b.toString('latin1', o, o + c) : Array.from({ length: c }, (_, k) => ty === 3 ? b.readUInt16LE(o + k * 2) : ty === 4 ? b.readUInt32LE(o + k * 4) : ty === 12 ? b.readDoubleLE(o + k * 8) : b[o + k]); }
-  const W = T[256][0], H = T[257][0], bits = T[258][0], comp = T[259][0], pred = (T[317] || [1])[0], fmt = (T[339] || [1])[0];
-  const tiled = !!T[324], tw = tiled ? T[322][0] : W, th = tiled ? T[323][0] : T[278][0], off = T[324] || T[273], cnt = T[325] || T[279], by = bits / 8, out = new Float32Array(W * H), across = Math.ceil(W / tw);
-  off.forEach((o, i) => {
-    let d = b.subarray(o, o + cnt[i]); if (comp === 8 || comp === 32946) d = zlib.inflateSync(d); else if (comp === 5) d = lzw(d); else if (comp !== 1) throw 'compression ' + comp;
-    const x0 = (i % across) * tw, y0 = Math.floor(i / across) * th, rows = d.length / (tw * by); const row = Buffer.alloc(tw * by);
-    for (let y = 0; y < rows && y0 + y < H; y++) {
-      const s = Buffer.from(d.subarray(y * tw * by, (y + 1) * tw * by));
-      if (pred === 3) { for (let k = 1; k < s.length; k++) s[k] = (s[k] + s[k - 1]) & 255; for (let x = 0; x < tw; x++) for (let k = 0; k < by; k++) row[x * by + k] = s[(by - 1 - k) * tw + x]; }
-      else { s.copy(row); if (pred === 2) for (let x = 1; x < tw; x++) by === 2 ? row.writeInt16LE((row.readInt16LE(x * 2) + row.readInt16LE(x * 2 - 2)) << 16 >> 16, x * 2) : row.writeInt32LE((row.readInt32LE(x * 4) + row.readInt32LE(x * 4 - 4)) | 0, x * 4); }
-      for (let x = 0; x < tw && x0 + x < W; x++) { const v = fmt === 3 ? row.readFloatLE(x * 4) : by === 2 ? row.readInt16LE(x * 2) : row.readInt32LE(x * 4); out[(y0 + y) * W + x0 + x] = v; }
-    }
-  });
-  const nd = parseFloat(T[42113] || '-32768'); return { W, H, d: out.map(v => (v === nd || v < -30000 || !isFinite(v)) ? NaN : v) };
+function chelsa(name) { // whole tenths, of a kelvin or of a millimetre
+  const J = JSON.parse(fs.readFileSync(f('x_chelsa', name + '.json'))), b = fs.readFileSync(f('x_chelsa', name + '.bin')), { W, H, tw, th } = J, across = Math.ceil(W / tw), out = new Float32Array(W * H).fill(NaN);
+  if (J.bits !== 16 || J.comp !== 5 || J.pred !== 2 || J.fmt !== 1) throw new Error('Not the layout expected: ' + name);
+  J.off.forEach((o, i) => { const d = lzw(b.subarray(o, o + J.len[i])), x0 = (i % across) * tw, y0 = Math.floor(i / across) * th; if (d.length !== tw * th * 2) throw new Error(`Tile ${i} of ${name}: ${d.length}`); for (let y = 0; y < th && y0 + y < H; y++) for (let x = 0, v = 0; x < tw && x0 + x < W; x++) { v = (v + d.readUInt16LE((y * tw + x) * 2)) & 65535; if (v !== J.nodata) out[(y0 + y) * W + x0 + x] = v / 10; } });
+  return { W, H, d: out };
+}
+function etopo() { // 5 minutes of arc, south first, from Greenwich. Returned north first, from the date line.
+  const W = 4320, H = 2160, b = fs.readFileSync(f('x_etopo', 'etopo5.nc')), at = b.length - W * H * 4, d = new Float32Array(W * H); if (b.toString('latin1', 0, 3) !== 'CDF' || at < 0 || at > 1e5) throw new Error('Not the elevation expected');
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) d[y * W + x] = b.readFloatBE(at + ((H - 1 - y) * W + (x + W / 2) % W) * 4); return { W, H, d };
 }
 function shape(file) { // polygons as arrays of rings
   const b = fs.readFileSync(file); let p = 100; const out = [];
@@ -42,23 +34,25 @@ const raster = (rings, W, H, fill) => { // even-odd scanline at cell centres
   for (let y = 0; y < H; y++) { const lat = 90 - (y + .5) * 180 / H, xs = []; for (const r of rings) for (let i = 0; i + 1 < r.length; i++) { const [x1, y1] = r[i], [x2, y2] = r[i + 1]; if ((y1 > lat) !== (y2 > lat)) xs.push(x1 + (lat - y1) / (y2 - y1) * (x2 - x1)); } xs.sort((a, b) => a - b); for (let i = 0; i + 1 < xs.length; i += 2) { const a = Math.ceil((xs[i] + 180) * W / 360 - .5), b = Math.floor((xs[i + 1] + 180) * W / 360 - .5); for (let x = Math.max(0, a); x <= Math.min(W - 1, b); x++) fill(y * W + x); } }
 };
 
-// ---------- 1 degree climate, holes filled from neighbours so coasts are never blank
-const CW = 360, CH = 180;
-function coarse(t) { const k = t.W / CW, o = new Float32Array(CW * CH).fill(NaN); for (let y = 0; y < CH; y++) for (let x = 0; x < CW; x++) { let s = 0, n = 0; for (let j = 0; j < k; j++) for (let i = 0; i < k; i++) { const v = t.d[(y * k + j) * t.W + x * k + i]; if (!isNaN(v)) { s += v; n++; } } if (n) o[y * CW + x] = s / n; } return o; }
-function grow(g, W, H, times) { for (let t = 0; t < times; t++) { const s = g.slice(); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { if (!isNaN(s[y * W + x])) continue; let a = 0, n = 0; for (let j = -1; j < 2; j++) for (let i = -1; i < 2; i++) { const yy = y + j; if (yy < 0 || yy >= H) continue; const v = s[yy * W + (x + i + W) % W]; if (!isNaN(v)) { a += v; n++; } } if (n) g[y * W + x] = a / n; } } return g; }
-const months = [...Array(12).keys()].map(i => String(i + 1).padStart(2, '0'));
-const T = months.map(m => grow(coarse(tiff(f('x_tavg', `wc2.1_10m_tavg_${m}.tif`))), CW, CH, 3)), P = months.map(m => grow(coarse(tiff(f('x_prec', `wc2.1_10m_prec_${m}.tif`))), CW, CH, 3));
-console.log('climate ok');
-
 // ---------- quarter degree place facts
 const W = 1440, H = 720, area = y => (111.2 * .25) ** 2 * Math.cos((90 - (y + .5) * .25) * Math.PI / 180);
-const el = tiff(f('x_elev', 'wc2.1_10m_elev.tif')), elev = new Float32Array(W * H); // bilinear from 1/6 degree
-for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const u = (x + .5) * 1.5 - .5, v = (y + .5) * 1.5 - .5; let s = 0, w = 0; for (const [i, j] of [[0, 0], [1, 0], [0, 1], [1, 1]]) { const X = (Math.floor(u) + i + el.W) % el.W, Y = Math.min(el.H - 1, Math.max(0, Math.floor(v) + j)), q = el.d[Y * el.W + X], k = Math.abs(1 - i - (u - Math.floor(u))) * Math.abs(1 - j - (v - Math.floor(v))) + 1e-6; if (!isNaN(q)) { s += q * k; w += k; } } elev[y * W + x] = w ? s / w : 0; }
 const land = new Uint8Array(W * H), polys = shape(f('x_land', 'ne_50m_land.shp')); for (const p of polys) raster(p, W, H, i => { land[i] ^= 1; });
+// Nine heights to a cell. Below zero is sea near a coast, and low ground inland, as around the Dead Sea.
+const el = etopo(), elev = new Float32Array(W * H), dry = new Uint8Array(W * H), low = new Float32Array(W * H);
+for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { let s = 0, n = 0, all = 0; for (let j = 0; j < 3; j++) for (let i = 0; i < 3; i++) { const v = el.d[(y * 3 + j) * el.W + x * 3 + i]; all += v; if (v > 0) { s += v; n++; } } const k = y * W + x; elev[k] = !land[k] ? s / 9 : n ? s / n : all / 9; low[k] = all / 9; dry[k] = land[k] || n ? 1 : 0; }
 const bins = new Map(); for (const p of polys) for (const r of p) for (let i = 0; i + 1 < r.length; i++) { const [x1, y1] = r[i], [x2, y2] = r[i + 1]; if (Math.abs(x1) > 179.99 && Math.abs(x2) > 179.99 || y1 < -89.9 || y2 < -89.9) continue; const n = Math.max(1, Math.ceil(Math.hypot(x2 - x1, y2 - y1) / .05)); for (let k = 0; k <= n; k++) { const x = x1 + (x2 - x1) * k / n, y = y1 + (y2 - y1) * k / n, key = Math.floor(y) * 1000 + ((Math.floor(x) + 360) % 360); if (!bins.has(key)) bins.set(key, []); bins.get(key).push(x, y); } }
 const coast = new Float32Array(W * H);
 for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const lat = 90 - (y + .5) * .25, lon = (x + .5) * .25 - 180, c = Math.cos(lat * Math.PI / 180); let best = 1e9; for (let ring = 0; ring < 12; ring++) { if (best < (ring - 1) * 111 * Math.max(.15, c)) break; for (let j = -ring; j <= ring; j++) for (let i = -ring; i <= ring; i++) { if (Math.max(Math.abs(i), Math.abs(j)) !== ring) continue; const a = bins.get((Math.floor(lat) + j) * 1000 + ((Math.floor(lon) + i + 720) % 360)); if (a) for (let k = 0; k < a.length; k += 2) { let dx = Math.abs(a[k] - lon); if (dx > 180) dx = 360 - dx; const d = Math.hypot(dx * c, a[k + 1] - lat) * 111.2; if (d < best) best = d; } } } coast[y * W + x] = Math.min(best, 1300) * (land[y * W + x] ? 1 : -1); }
+for (let k = 0; k < W * H; k++) if (coast[k] > 40) elev[k] = low[k];
 console.log('coast ok');
+
+// ---------- 1 degree climate, holes filled from neighbours so coasts are never blank
+const CW = 360, CH = 180;
+function coarse(t, by = v => v) { const k = t.W / CW, top = 84, o = new Float32Array(CW * CH), n = new Float32Array(CW * CH); /* over land only; the maps start at 84 north */ for (let y = 0; y < t.H; y++) for (let x = 0; x < t.W; x++) { const v = t.d[y * t.W + x], lat = top - (y + .5) / k, lon = (x + .5) / k; if (isNaN(v) || !dry[Math.min(H - 1, Math.floor((90 - lat) * 4)) * W + Math.floor(lon * 4)]) continue; const c = Math.min(CH - 1, Math.floor(90 - lat)) * CW + Math.floor(lon); o[c] += by(v); n[c]++; } return o.map((v, i) => n[i] ? v / n[i] : NaN); }
+function grow(g, W, H, times) { for (let t = 0; t < times; t++) { const s = g.slice(); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { if (!isNaN(s[y * W + x])) continue; let a = 0, n = 0; for (let j = -1; j < 2; j++) for (let i = -1; i < 2; i++) { const yy = y + j; if (yy < 0 || yy >= H) continue; const v = s[yy * W + (x + i + W) % W]; if (!isNaN(v)) { a += v; n++; } } if (n) g[y * W + x] = a / n; } } return g; }
+const months = [...Array(12).keys()].map(i => String(i + 1).padStart(2, '0'));
+const T = months.map(m => grow(coarse(chelsa('tas_' + m), v => v - 273.15), CW, CH, 3)), P = months.map(m => grow(coarse(chelsa('pr_' + m)), CW, CH, 3));
+console.log('climate ok');
 
 // ---------- people and languages
 const info = {}; for (const l of fs.readFileSync(f('countryInfo.txt'), 'utf8').split('\n')) if (l && l[0] !== '#') { const c = l.split('\t'); info[c[0]] = { pop: +c[7], langs: c[15] ? c[15].split(',') : [] }; }
