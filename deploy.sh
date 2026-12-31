@@ -4,10 +4,11 @@
 set -e
 cd "$(dirname "$0")"
 case "$1" in
-  now) NAME=sound-of-now; OUT=now/dist; now/../node_modules/.bin/vite build now/web;;
-  snow) NAME=snow-now; OUT=ride/dist; npm --prefix ride run build;;
+  now) NAME=sound-of-now; OUT=now/dist; V=$(cat now/VERSION); now/../node_modules/.bin/vite build now/web;;
+  snow) NAME=snow-now; OUT=ride/dist; V=$(cat ride/VERSION); npm --prefix ride run build;;
   *) echo "sh deploy.sh now|snow"; exit 1;;
 esac
+echo "$NAME $V"
 [ -f "$OUT/sources.html" ] && [ -f "$OUT/world.bin.gz" ] && [ -f "$OUT/now.wasm" ]
 D=$(mktemp -d)/$NAME; mkdir "$D"; cp -R "$OUT"/. "$D"/
 cat > "$D/vercel.json" <<'J'
