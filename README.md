@@ -11,7 +11,7 @@ Two separate apps live in this repository. Each has its own Vercel project and R
 | App | Folder | Address |
 |---|---|---|
 | Sound of Now: music and visuals from live local data | [`now/`](now/README.md) | https://sound-of-now.vercel.app |
-| SNOW: a snowboard and ski game played on the same data | [`ride/`](ride/README.md) | Shttps://sound-of-now.vercel.app |
+| SNOW: a snowboard and ski game played on the same data | [`ride/`](ride/README.md) | https://snow-now.vercel.app |
 
 `sh deploy.sh now` or `sh deploy.sh snow` builds one and puts it online.
 
