@@ -117,11 +117,15 @@ Stop, then keep holding down to get off. Walk anywhere, uphill too, and ride aga
 | Bell, machine | Ring, horn |
 | Anywhere | Throw a snowball |
 
-On the lift the conversation goes both ways: two replies to each thing said, and what comes next depends on the one chosen. Each person has two conversations. Not answering is fine: the words fade, and Talk brings them back.
+On the lift the conversation goes both ways: two replies to each thing said, and what comes next depends on the one chosen. Each of the ten people below has two conversations of their own. Everyone else has one of more than 40 that go round in order, so none comes twice until all have been heard. Not answering is fine: the words fade, and Talk brings them back.
 
-Anywhere else each person has two things to say, then repeats the second. Doors, stalls and bells get two answers. People nearby speak up unasked once each, about every 40 seconds.
+Everyone on a mountain is somebody different, with a name, clothes and a manner of their own. Anywhere but the lift each has up to six things to say, then repeats the last. Doors, stalls and bells get two answers. People nearby speak up unasked once each, about every 40 seconds.
 
 Riders hear a remark about once a minute, sooner after a trick or a fall. It appears as small text under Menu, one at a time, so nothing covers the slope. Computer riders speak once each at most. Riding close to someone standing is a high five and adds boost.
+
+## Riding together
+
+Anyone can be asked to ride with you: stand near them and choose Invite. About one in eight says no, and means it for ten minutes. Up to four come along. Each has their own way of riding, on skis or a snowboard: straight and fast, long carves, short turns, slow and careful, and so on. They follow where you go, wait when you stop, catch up when they are left behind, take the lift with you (one beside you, the rest on the next chairs) and sit down at a fire when you do. The menu lists the group and how each of them rides. To part, choose Say goodbye there or beside them. Going back to the title ends the group. Time trials, races and tricks are ridden without them, and they never change your own run. The group stays together from one location to the next. One of the ten who has something they would like to do asks that instead, and takes one of the four places.
 
 ## Invitations
 
@@ -228,7 +232,8 @@ Each star belongs to one of the twelve notes and flares when it plays. Aurora gr
 | Jump | Hold and release Space | Right side, hold and release | A / ✕ |
 | Spin, flip | A D W S while holding Space, or in the air | Left thumb while holding | Left stick while holding |
 | Grab | J K L U I O | Swipe while holding | X Y B, with LB / L1 for more |
-| Boost | E | Button | Right trigger |
+| Boost | E | Button | RB / R1 |
+| Stop on the left edge, the right edge |  |  | Left trigger, right trigger |
 | Get off | Stop, then hold S | Stop, then keep thumb down | Stop, then hold stick down |
 | Look around | Click and drag, or two fingers | Drag, top of screen | Right stick |
 | Change view | V | View button | Click right stick |
@@ -238,12 +243,15 @@ Each star belongs to one of the twelve notes and flares when it plays. Aurora gr
 | On foot | Keyboard and trackpad | Touch | Controller |
 |---|---|---|---|
 | Walk | W A S D | Left thumb | Left stick |
-| Run | Shift | Thumb further | Right trigger |
+| Run | Shift | Thumb further | Either trigger |
 | Talk, use | E, F | Buttons | A / ✕, B / ○ |
+| Invite | G | Button | RB / R1 |
 | Throw a snowball | J | Button | X / □ |
 | Look around | Click and drag, or two fingers | Drag, right side | Right stick |
 | Ride, stand up | Space | Button | Y / △ |
 | Length of a meditation | 1, 2, 3, 4 | Buttons | A, X, B, RB / ✕, □, ○, R1 |
+
+The triggers go by how far they are pressed: a little holds a skid that takes off some speed, all the way is a hockey stop. From one to the other swings the board across to the other edge. The stick still steers. With the stick or keys, or both triggers, the board turns to whichever side the turn was already going.
 
 A small thumb movement is a slight lean. A still or shaky thumb is smoothed, a quick one is not, and coming back from a lean takes less travel than going into it. Turns are sharp when slow and longer at speed, for every kind of control.
 
@@ -273,6 +281,7 @@ Small hooks were added to `now/core` for this: separate levels for each instrume
 | `web/src/figure.js` `rider.js` | The rider's body, movement and gear |
 | `web/src/names.js` | What each mountain is called |
 | `web/src/life.js` `talk.js` `tales.js` | People, things to do, snowballs, the lift; what everyone says; conversations on the lift |
+| `web/src/people.js` `chats.js` `group.js` | Everyone there is, conversations on the lift that anyone may have, and the group riding with you |
 | `web/src/invite.js` `company.js` `ending.js` `gather.js` | What each person would like to do, when it has happened and where it stands; whoever has come along; how it ends; everyone at the fire |
 | `web/src/moments.js` `album.js` | What there is to meet and when it counts; the page of Moments |
 | `web/src/save.js` | The save: device, database, copies, and putting them together |

@@ -1,7 +1,7 @@
 // The game half of the engine, on the page's own thread.
 import { engineBytes, pack } from '../../../now/web/src/audio.js';
 export const N = 32, POINT = 8;
-const STATE = ['x', 'y', 'z', 'fx', 'fy', 'fz', 'ux', 'uy', 'uz', 'vx', 'vy', 'vz', 'lean', 'crouch', 'air', 'airTime', 'spin', 'slip', 'load', 'landed', 'finished', 'turned', 'd', 'above', 'flip', 'grab', 'rail', 'down', 'meter', 'boost', 'score', 'chain', 'chainLeft', 'kit', 't', 'top', 'best', 'falls', 'snow', 'eta', 'got', 'streak', 'whole', 'place', 'rise', 'calm', 'wet', 'fell', 'tuck', 'skid', 'windx', 'windy', 'parked', 'foot', 'gait', 'hold', 'aim'];
+const STATE = ['x', 'y', 'z', 'fx', 'fy', 'fz', 'ux', 'uy', 'uz', 'vx', 'vy', 'vz', 'lean', 'crouch', 'air', 'airTime', 'spin', 'slip', 'load', 'landed', 'finished', 'turned', 'd', 'above', 'flip', 'grab', 'rail', 'down', 'meter', 'boost', 'score', 'chain', 'chainLeft', 'kit', 't', 'top', 'best', 'falls', 'snow', 'eta', 'got', 'streak', 'whole', 'place', 'rise', 'calm', 'wet', 'fell', 'tuck', 'skid', 'windx', 'windy', 'parked', 'foot', 'gait', 'hold', 'aim', 'cross'];
 const INFO = ['len', 'drop', 'earth', 'line', 'par', 'points', 'notes', 'jumps', 'rails', 'tones', 'lanes', 'things', 'marks'];
 /** What each lane can be, and what can stand on the mountain, in the order of `Way` and `Kit` in mountain.rs */
 export const WAY = ['main', 'glade', 'cliff', 'rest', 'gully', 'tunnel', 'pipe', 'bowl', 'rails', 'rim', 'roofs', 'alley'], KIT = ['house', 'cabin', 'logs', 'person', 'sitter', 'fire', 'table', 'lamp', 'flag', 'dummy', 'machine', 'tent', 'crate', 'fence', 'arch', 'boat', 'tower', 'stall', 'rack', 'lights', 'block', 'hut', 'scope', 'calm', 'seat', 'cairn'];
@@ -14,9 +14,11 @@ export async function core() {
     /** Length, drop, ground and snow line of one location */
     survey(world, k) { new Float64Array(x.memory.buffer, x.now_world(n), pack(world).length).set(pack(world)); return named(['len', 'drop', 'earth', 'line'], f(x.ride_survey(x.now_world(n), Date.now() / 1000, k), 4)); },
     open(world, day, face) { if (g) x.ride_free(g); g = make(world, day, face); return info(g); },
-    restart: (kit, rivals, open) => x.ride_restart(g, kit, rivals, +!!open), go: () => x.ride_go(g), input: i => x.ride_input(g, i.steer, i.pitch, i.jump, i.brake, i.boost, i.grab, i.beat, i.view || 0), auto: () => x.ride_auto(g), /** On their best day, from the top. Gives back how often they will fall. */ ace: seed => x.ride_ace(g, seed), recover: () => x.ride_recover(g),
+    restart: (kit, rivals, open) => x.ride_restart(g, kit, rivals, +!!open), go: () => x.ride_go(g), input: i => x.ride_input(g, i.steer, i.pitch, i.jump, i.brake, i.boost, i.grab, i.beat, i.view || 0, i.edge || 0), auto: () => x.ride_auto(g), /** On their best day, from the top. Gives back how often they will fall. */ ace: seed => x.ride_ace(g, seed), recover: () => x.ride_recover(g),
     /** Someone alongside: where they start, sat down somewhere, up again, off by themself, and gone */
     mate: (a, b, yaw, kit, foot, pace) => x.ride_mate(g, a, b, yaw, kit, foot, pace), mateSit: (a, b, c, yaw) => x.ride_mate_sit(g, a, b, c, yaw), mateStand: (a, b) => x.ride_mate_stand(g, a, b), mateAway: () => x.ride_mate_away(g), mateOff: () => x.ride_mate_off(g), mateState() { const p = x.ride_mate_state(g); return p ? named(STATE, f(p, STATE.length)) : null; },
+    /** A group, in places 1 to 4: how they ride is a style from people.js */
+    pal: (k, a, b, yaw, kit, foot, w) => x.ride_pal(g, k, a, b, yaw, kit, foot, w.side, w.ahead, w.swing, w.beat, w.most, w.flair, w.hop, w.tuck, w.seed), palAway: k => x.ride_pal_away(g, k), palOff: k => x.ride_pal_off(g, k), palSit: (k, a, b, c, yaw) => x.ride_pal_sit(g, k, a, b, c, yaw), palStand: (k, a, b) => x.ride_pal_stand(g, k, a, b), palState(k) { const p = x.ride_pal_state(g, k); return p ? named(STATE, f(p, STATE.length)) : null; },
     /** Carried on something, set down on foot, and boost given */
     sit: (a, b, c, yaw) => x.ride_sit(g, a, b, c, yaw), stand: (a, b) => x.ride_stand(g, a, b), treat: k => x.ride_treat(g, k), kit: k => x.ride_kit(g, k),
     step: s => named(STATE, f(x.ride_step(g, s), STATE.length)), rival: k => named(STATE, f(x.ride_rival(g, k), STATE.length)),

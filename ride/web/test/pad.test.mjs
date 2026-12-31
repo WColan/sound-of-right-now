@@ -1,0 +1,10 @@
+// A controller as the browser reports it. Run with: npm test
+import { test } from 'node:test'; import assert from 'node:assert/strict';
+let pads = []; Object.assign(globalThis, { addEventListener() {}, matchMedia: () => ({ matches: false }), innerWidth: 1000, innerHeight: 700, document: { addEventListener() {} } }); Object.defineProperty(globalThis, 'navigator', { value: { getGamepads: () => pads }, configurable: true });
+const { Input } = await import('../src/input.js'); const A = 0, B = 1, RB = 5, LT = 6, RT = 7;
+function pad() {
+  const i = new Input({ addEventListener() {} }, { addEventListener() {}, classList: { remove() {} } }); i.on = {}; i.playing = true;
+  return { i, now(down = []) { pads = [{ index: 0, id: 'Xbox Wireless Controller', buttons: [...Array(18)].map((_, n) => ({ pressed: down.includes(n), value: +down.includes(n) })), axes: [0, 0, 0, 0] }]; let r; for (let k = 0; k < 30; k++) r = i.read(1 / 60); return r; } };
+}
+test('a trigger for each edge, as hard as it is pressed', () => { const p = pad(); let r = p.now([LT]); assert.deepEqual([r.brake, r.edge, r.boost], [1, -1, 0]); r = p.now([RT]); assert.deepEqual([r.brake, r.edge, r.boost], [1, 1, 0]); r = p.now([LT, RT]); assert.deepEqual([r.brake, r.edge], [1, 0]); p.now(); pads[0].buttons[LT] = { pressed: true, value: .3 }; r = p.i.read(1 / 60); assert.deepEqual([r.brake, r.edge], [.3, -1]); p.i.walk = true; r = p.now([LT]); assert.deepEqual([r.brake, r.edge, r.boost], [0, 0, 1], 'runs, on foot'); });
+test('RB boosts, unless there is someone to ask along or a grab to choose', () => { const p = pad(); assert.equal(p.now([RB]).boost, 1); assert.equal(p.now([B, RB]).boost, 0); let asked = 0; p.i.on = { invite: () => { asked++; return true; } }; p.now(); p.i.stay = true; assert.equal(p.now([RB]).boost, 0); assert.equal(asked, 1); p.i.stay = false; assert.equal(p.now([RB]).boost, 0, 'still held'); p.now(); assert.equal(p.now([RB]).boost, 1); p.i.on = { invite: () => false }; p.now(); p.i.stay = true; assert.equal(p.now([RB]).boost, 1, 'nobody there'); });

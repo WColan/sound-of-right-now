@@ -11,8 +11,9 @@ const GA: f32 = 12.8;
 /// `beat`: seconds from the nearest beat; far off if there is no music
 #[derive(Clone, Copy, Debug)]
 pub struct Input { pub steer: f32, pub pitch: f32, pub jump: f32, pub brake: f32, pub boost: f32, pub grab: u8, pub beat: f32, /// The way the camera faces, for walking
-    pub view: f32 }
-impl Default for Input { fn default() -> Input { Input { steer: 0.0, pitch: 0.0, jump: 0.0, brake: 0.0, boost: 0.0, grab: 0, beat: 9.0, view: 0.0 } } }
+    pub view: f32, /// Which edge to brake on: left below nothing, right above, and 0 for whichever suits the turn
+    pub edge: f32 }
+impl Default for Input { fn default() -> Input { Input { steer: 0.0, pitch: 0.0, jump: 0.0, brake: 0.0, boost: 0.0, grab: 0, beat: 9.0, view: 0.0, edge: 0.0 } } }
 
 /// Things worth hearing, seeing or counting. The numbers mean different things for each.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -42,6 +43,8 @@ pub struct Rider {
     leanv: f32, pub tuck: f32, pub wind: (f32, f32), wound: (f32, f32), free: (bool, bool), popped: bool,
     /// Board turned across the way to stop; stopped; how long down has been held since; on foot, and metres walked
     pub skid: f32, pub parked: bool, pub hold: f32, pub foot: bool, pub gait: f32,
+    /// How far across the way the board is turned to stop, and to which side: left below nothing
+    pub cross: f32,
     /// The rail being gone for
     pub aim: i32, brushed: f32,
     /// No finish: the ride goes on past the line for as long as there is room
@@ -57,7 +60,7 @@ impl Rider {
         let x = m.centre(0.0) + lane;
         Rider { p: v3(x, m.height(x, 0.0), 0.0), v: v3(0.0, 0.0, -5.0), yaw: 0.0, up: UP, fwd: v3(0.0, 0.0, -1.0), lean: 0.0, crouch: 0.0, air: false, air_time: 0.0, eta: 0.0, look: 0.0, spin: 0.0, turned: 0.0, flip: 0.0, flipv: 0.0, grab: 0, grabbed: 0, grab_time: 0.0,
             rail: -1, rail_time: 0.0, rail_way: 0.0, off_rail: 0.0, down: 0.0, fell: 0.0, rise: 0.0, roll: (0.0, 0.0, 0.5), calm: 0.0, wet: 0.0, smashed: vec![], far: 0.0, safe: 1.0, still: 0.0, slip: 0.0, load: 1.0, landed: 0.0, finished: false, ended: f32::INFINITY, held: false, meter: 0.25, boosting: false, score: 0.0, chain: 0, chain_left: 0.0, best: 0.0, falls: 0, near: 0.0, kit, t: 0.0, top: 0.0,
-            leanv: 0.0, tuck: 0.0, wind: (0.0, 0.0), wound: (0.0, 0.0), free: (false, false), popped: false, skid: 0.0, parked: false, hold: 0.0, foot: false, gait: 0.0, aim: -1, brushed: 0.0, open: false, over: false }
+            leanv: 0.0, tuck: 0.0, wind: (0.0, 0.0), wound: (0.0, 0.0), free: (false, false), popped: false, skid: 0.0, parked: false, hold: 0.0, foot: false, gait: 0.0, aim: -1, brushed: 0.0, open: false, over: false, cross: -1.45 }
     }
     pub fn d(&self) -> f32 { -self.p.z }
     fn heading(&self) -> V3 { v3(self.yaw.sin(), 0.0, -self.yaw.cos()) }
@@ -83,7 +86,14 @@ impl Rider {
     }
 
     /// The way the board points, turned across when stopping
-    fn face(&self) -> V3 { let a = self.yaw - 1.45 * self.skid; v3(a.sin(), 0.0, -a.cos()) }
+    fn face(&self) -> V3 { let a = self.yaw + self.cross * self.skid; v3(a.sin(), 0.0, -a.cos()) }
+    /// Which side a stop goes: the one asked for, or the way the rider is turning, or already heading. Then square to the slope on that side.
+    fn side(&mut self, m: &Mountain, steer: f32, edge: f32) {
+        let off = wrap(self.yaw - self.downhill(m), TAU); if edge != 0.0 { // Asked for. From the other edge the board swings through straight and over, and either way it comes round a little toward that side, until it is well across the hill.
+            let s = edge.signum(); if self.skid < 0.12 { self.cross = 1.45 * s; } else if self.cross * s <= 0.0 { self.cross = ease(self.cross, s, 0.12, DT); if self.cross * s <= 0.0 { return; } self.cross = s * self.cross.abs().max(0.05); } self.yaw = wrap(self.yaw + s * 0.45 * self.skid * (1.0 - smooth(0.7, 1.25, off * s)) * DT, TAU); }
+        else if self.skid < 0.12 { let turn = self.lean + 0.7 * steer; let way = if off.abs() > 1.0 { off } else if turn.abs() > 0.12 { turn } else if off.abs() > 0.10 { off } else { self.cross }; self.cross = 1.45 * way.signum(); }
+        let s = self.cross.signum(); self.cross = ease(self.cross, s * (1.5 - off * s).clamp(0.15, 1.6), 0.14, DT);
+    }
     fn downhill(&self, m: &Mountain) -> f32 { let n = m.ground(self.p.x, self.p.z).1; if n.x * n.x + n.z * n.z > 0.004 { n.x.atan2(-n.z) } else { let l = m.nearest(self.p.x, self.d()).0; let g = m.toward(self.d(), l); g.x.atan2(-g.z) } }
 
     pub fn step(&mut self, m: &Mountain, i: Input, ev: &mut Vec<Event>) {
@@ -113,7 +123,7 @@ impl Rider {
 
     fn carve(&mut self, m: &Mountain, i: Input, steer: f32, released: bool, ski: bool, dt: f32, ev: &mut Vec<Event>) {
         let (_, n) = m.floor(self.p); let (grip, roll) = m.feel(self.p.x, self.p.z); let speed = self.v.len(); let ready = i.jump > 0.5;
-        let brake = i.brake.max(if ready { 0.0 } else { smooth(0.35, 0.85, i.pitch) }); self.skid = ease(self.skid, if self.parked { 1.0 } else { smooth(0.1, 0.8, brake) }, if brake > 0.1 { 0.20 } else { 0.28 }, dt);
+        let brake = i.brake.max(if ready { 0.0 } else { smooth(0.35, 0.85, i.pitch) }); if brake > 0.1 && !self.parked { self.side(m, steer, i.edge); } self.skid = ease(self.skid, if self.parked { 1.0 } else { smooth(0.1, 0.8, brake) }, if brake > 0.1 { 0.20 } else { 0.28 }, dt);
         if self.parked {
             // Standing still, board across the slope, until asked to go. Keep holding down to step off it.
             self.v = V3::default(); self.slip = 0.0; self.load = 1.0; self.p.y = m.floor_height(self.p); self.up = self.up.lerp(n, 0.08).unit(); self.fwd = self.face().flat(n).unit(); self.hold = if brake > 0.5 { self.hold + dt } else { 0.0 };
@@ -387,6 +397,17 @@ mod tests {
             let w = v3(q.b.x - q.a.x, 0.0, q.b.z - q.a.z).unit(); let side = v3(-w.z, 0.0, w.x); let mut r = Rider::start(&c.m, 0.0, 0); r.p = v3(q.a.x, 0.0, q.a.z) - w * 22.0 + side * off; r.p.y = c.m.height(r.p.x, r.p.z); r.yaw = w.x.atan2(-w.z); r.v = w * v; let mut ev = vec![]; let mut got = false;
             for _ in 0..600 { let left = (v3(q.a.x, 0.0, q.a.z) - r.p).dot(w); r.step(&c.m, Input { jump: if jump && left > 1.5 { 1.0 } else { 0.0 }, ..Default::default() }, &mut ev); if r.rail >= 0 && r.rail_time > 0.25 { got = true; break; } if left < -14.0 { break; } } n += 1; on += got as i32; if jump { hop[0] += got as i32; hop[1] += 1; } } } } } }
         println!("{on} of {n} got on, {} of {} when jumping", hop[0], hop[1]); assert!(on * 100 > n * 93);
+    }
+    /// A trigger for each edge, whatever the turn, and over from one to the other. Without one, a stop goes the way of the turn.
+    #[test]
+    fn each_edge_when_asked() {
+        let mut worst = 0f32; let mut n = 0; for face in [Face::Summit, Face::Forest] { let mut m = Mountain::at(&facts(40.8, -74.2), face); m.clear(); for kit in [0, 1] { for from in [7.0, 12.0, 20.0] {
+            let start = || { let mut r = Rider::start(&m, 0.0, kit); let mut ev = vec![]; while r.t < from { let i = follow(&m, &r, &Style::plain()); r.step(&m, i, &mut ev); } r };
+            for (edge, steer, want) in [(-1.0, -0.8, -1.0), (-1.0, 0.0, -1.0), (-1.0, 0.8, -1.0), (1.0, -0.8, 1.0), (1.0, 0.0, 1.0), (1.0, 0.8, 1.0), (0.0, 0.8, 1.0), (0.0, -0.8, -1.0)] { let mut r = start(); let mut ev = vec![]; for _ in 0..24 { r.step(&m, Input { steer, ..Default::default() }, &mut ev); } if r.air || r.down > 0.0 || r.rail >= 0 { continue; }
+                let (p, mut t, mut last, mut jump) = (r.p, 0.0, r.fwd, 0f32); while !r.parked && t < 6.0 && r.down <= 0.0 { r.step(&m, Input { brake: 1.0, edge, steer: if edge == 0.0 { steer * 0.6 } else { 0.0 }, ..Default::default() }, &mut ev); t += DT; jump = jump.max(r.fwd.dot(last).clamp(-1.0, 1.0).acos()); last = r.fwd; if t > 0.45 && !r.air { assert!(r.cross * want > 0.0, "asked for {edge}, turning {steer}: went {}", r.cross); } } if r.down > 0.0 { continue; }
+                let off = wrap(r.fwd.x.atan2(-r.fwd.z) - r.downhill(&m), TAU); assert!(r.parked && off * want > 0.9 && off * want < 2.35, "asked for {edge}, turning {steer}: ended {off:.2} from downhill"); assert!(jump < 0.2, "jumped {jump}"); worst = worst.max((r.p - p).len()); n += 1; }
+            let mut r = start(); let mut ev = vec![]; let (t0, mut sides, mut last) = (r.t, 0, 0.0); while r.t - t0 < 3.2 && r.down <= 0.0 && !r.parked { let edge = if ((r.t - t0) / 0.8) as i32 % 2 == 0 { 1.0 } else { -1.0 }; r.step(&m, Input { brake: 0.35, edge, ..Default::default() }, &mut ev); if r.cross.signum() != last && r.skid > 0.15 { sides += 1; last = r.cross.signum(); } } if r.t - t0 > 3.1 { assert!(sides >= 3, "{sides} edges in 3 s"); }
+        } } } println!("{n} stops, the longest {worst:.0} m"); assert!(n > 60);
     }
     #[test]
     fn down_stops_you_and_lets_you_walk() {

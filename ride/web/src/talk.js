@@ -3,7 +3,8 @@
 const KEYS = ['C', 'D♭', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'], MODES = ['Lydian', 'major', 'Mixolydian', 'Dorian', 'minor', 'Phrygian'];
 const cold = c => c.temp < 2, hot = c => c.temp > 24, weekday = c => !/^S/.test(c.day), moon = c => c.moonUp && c.clear, stars = c => c.night && c.clear;
 
-/** Ten people. Which one someone is never changes. */
+import { enrol, lines, person } from './people.js';
+/** The first ten people, each with something they would like to do (invite.js). Everyone else is in people.js. */
 export const FOLK = [
   { name: 'Ines', lines: [ // keeps the lift going
     'I fix the lift. It fixes me. We take turns.',
@@ -110,8 +111,38 @@ export const FOLK = [
     'I keep a list of everything I’ve seen. You’re between a finch and a different finch.'] },
 ];
 
+enrol(FOLK);
+
+/** What anyone might say on these mountains and nowhere else */
+export const LOCAL = lines(`
+They change the mountain every time you look at the map. I’ve stopped looking at the map.
+There’s twelve places to go down here. I’ve been to eleven. I’m saving one for a bad day.
+Listen. No, properly. You can hear the weather in it. That’s what the tune is.
+[night] When the lights change with the music, don’t fight it. Just turn when it says.
+Every note you ride through is one somebody left there for you. That’s what I’ve decided.
+Do you ever ring the bell up in the village? You should. It’s in tune.
+There’s a telescope up here somewhere. I looked at Saturn. It looked busy.
+The man on the stall won’t take money. I’ve tried. He looked hurt.
+I sat on one of those flat stones for ten minutes. A hare came. We didn’t discuss it.
+There’s ten people up here everybody seems to know. One of them asked me to go slowly. I’d nothing else on.
+If you see a flag at the finish, somebody did something kind. That’s how I read it.
+[windy] {wind} km/h. That’s why the tune’s in such a hurry.
+[rain] It’s raining a bit. Hear the plinky bits? That’s us.
+[clear] On a day like this the whole thing goes up a key. Or I do.
+[snowing] Every flake’s landing on the beat. I’ve been checking. It’s most of them.
+[night] It’s {time}. The mountain sounds different at {time}. Lower. Like it’s whispering.
+I went through the tunnel and sang one note. It’s still in there.
+Somebody rode over the roof of my house this morning. I waved. It’s that kind of village.
+[weekday] {day}. I’m meant to be somewhere. This is somewhere.
+They say it’s {hill} from here. I say it’s {hill} from everywhere, if you wait.
+`);
+
 /** Shouted at someone going past. Short enough to read on the move. */
 export const SHOUTS = [
+  'Yes! That!', 'Looking good!', 'Save some for me!', 'Room for one more?', 'Wave if you’re all right!', 'I’ll have what they’re having!', 'You dropped your— no you didn’t!', 'Beautiful!', 'Send it! Gently!', 'Oh, that’s how you do it!', 'Say hello to Gerald!', 'Have you seen a red pole?',
+  [c => c.kmh > 85, 'Somebody’s got a dinner booking!'], [c => c.kmh > 85, 'I’ve lost my eyebrows!'], [c => c.kmh > 95, '{kmh}! My car doesn’t do {kmh}!'], [c => c.kmh > 95, 'Hello-goodbye!'],
+  [c => c.kmh < 25, 'That’s the right speed!'], [c => c.kmh < 25, 'You’ll see more that way!'], [c => c.trick, 'Who taught you that?'], [c => c.trick, 'I felt sick and proud!'], [c => c.trick, 'Encore!'],
+  [c => c.crash, 'Nobody saw! I saw!'], [c => c.crash, 'You found the soft bit!'], [c => c.crash, 'Up you get!'], [c => c.crash, 'I do that one too!'], [c => c.night, 'Follow the shiny bit!'], [c => c.snowing, 'Free refills!'], [c => c.wind > 35, 'What? I can’t hear you!'],
   'Nice line!', 'Knees! Knees!', 'Left! Other left!', 'That was my sandwich spot!', 'Loud jacket!', 'Don’t tell my chiropractor!', 'I felt that from here!', 'You’re doing amazing. Whatever it is.', 'Go on then!', 'Lovely stuff!', 'Is it always this steep?', 'Wrong way! No, wait. Right way.', 'I could do that! I won’t.', 'Tell the bottom I said hi!', 'You’re in my photo now!', 'Someone’s late!',
   [c => c.kmh > 85, '{kmh} km/h! I saw that!'], [c => c.kmh > 85, 'Slow d— never mind!'], [c => c.kmh > 95, 'What was that?'], [c => c.kmh > 85, 'Your hat’s still at the top!'],
   [c => c.kmh < 25, 'No rush!'], [c => c.kmh < 25, 'I’ve seen glaciers with more hurry.'], [c => c.kmh < 25, 'Lovely day for a walk!'],
@@ -140,7 +171,8 @@ export function context({ s = {}, w = {}, info, S, hill, tz, sky, kit, trick, cr
 }
 const degrees = t => `${t < -.5 ? '−' : ''}${Math.abs(Math.round(t))} °C`;
 export const fill = (text, c) => text.replace(/\{(\w+)\}/g, (_, k) => k === 'temp' ? degrees(c.temp) : c[k] ?? '');
-const may = (l, c) => typeof l === 'string' || (l[0](c) && !/\{temp\}/.test(l[1]) || (c.temp !== null && l[0](c))), text = l => typeof l === 'string' ? l : l[1];
+// Nobody talks about snow where there isn't any
+const bare = (l, c) => c.snowy === false && /\b(snow|powder|ice|icy|slush)/i.test(typeof l === 'string' ? l : typeof l[1] === 'string' ? l[1] : ''), may = (l, c) => typeof l === 'string' ? !bare(l, c) : !bare(l, c) && (l[0](c) && !/\{temp\}/.test(l[1]) || (c.temp !== null && l[0](c))), text = l => typeof l === 'string' ? l : l[1];
 /** Deals lines without repeating one until all that fit have been used. Lines about right now come up more often. */
 export class Deck {
   constructor(list) { this.list = list; this.used = new Set(); }
@@ -151,7 +183,7 @@ export class Deck {
 export class Talk {
   constructor(box) { this.box = box; this.now = []; this.decks = new Map(); }
   deck(list) { if (!this.decks.has(list)) this.decks.set(list, new Deck(list)); return this.decks.get(list); }
-  who(v) { return FOLK[Math.floor(v * 7919) % FOLK.length]; }
+  who(v) { return person(v); }
   /** `at` gives the place in the world to speak from. A speaker's new line replaces their last. */
   /** `aside`: a line of small text at the edge of the sky, for when the slope has to stay in sight. Only ever one thing at a time. */
   say(id, at, words, { name = '', stay = 0, aside = false } = {}) {
