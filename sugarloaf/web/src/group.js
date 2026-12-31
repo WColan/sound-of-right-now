@@ -34,21 +34,27 @@ export class Group {
   }
   build() { const b = new Rider(1); b.visible = false; b.land = (x, z) => this.core.height(x, z); this.scene.add(b); return b; }
   join(m, x, z, yaw, foot) { this.core.pal(m.slot, x, z, yaw, m.p.kit, +foot, m.p.style); m.here = true; m.last = null; m.falls = 0; m.slip.set(0, 0, 0); m.body.seat = m.body.was = ''; m.body.visible = true; Object.assign(m.f, { x, z, y: this.core.height(x, z) }); }
-  /** There can't be two of anybody */
-  hide() { const names = new Set([...this.list.map(m => m.p.name), ...this.gone]); for (const f of this.scenery.folks ?? []) f.left = names.has(person(f.v).name) || !!f.taken; this.scenery.seen = 1e9; }
+  /** Whether someone in the crowd is really with you, or has been today */
+  absent(f) { const { name } = person(f.v); return this.gone.has(name) || this.list.some(m => m.p.name === name); }
+  /** There can't be two of anybody. `taken` is for those missing for another reason. */
+  hide() { for (const f of this.scenery.folks ?? []) f.left = !!f.taken || this.absent(f); this.scenery.seen = 1e9; }
   /** Out of the way: a timed run, or between one ride and the next */
   rest() { for (const m of [...this.list]) { if (m.away) { this.drop(m); continue; } if (m.here) this.core.palOff(m.slot); m.here = false; m.body.visible = false; m.body.seat = ''; m.spot = null; } }
   /** Beside you as a ride begins */
-  again(S) { this.rest(); const a = Math.atan2(S.fx, -S.fz), c = Math.cos(a), s = Math.sin(a); this.list.forEach((m, i) => { const [r, b] = BESIDE[i]; this.join(m, S.x + c * r - s * b, S.z + s * r + c * b, a, S.foot > .5); }); this.hide(); this.was = null; }
+  again(S) { this.rest(); const a = Math.atan2(S.fx, -S.fz), c = Math.cos(a), s = Math.sin(a), k = +(this.room() < MOST); this.list.forEach((m, i) => { const [r, b] = BESIDE[i + k] ?? [0, 3]; this.join(m, S.x + c * r - s * b, S.z + s * r + c * b, a, S.foot > .5); }); this.hide(); this.was = null; }
   /** Off by themself */
   leave(m) { if (!m.here) return this.drop(m); m.away = true; m.gone = 0; m.body.seat = ''; m.spot = null; this.core.palAway(m.slot); }
-  drop(m) { if (m.here) this.core.palOff(m.slot); m.body.visible = false; m.body.seat = ''; if (m.stool) m.stool.visible = false; this.gone.add(m.p.name); this.list = this.list.filter(q => q !== m); }
+  drop(m) { if (m.here) this.core.palOff(m.slot); m.body.visible = false; m.body.seat = ''; if (m.stool) { this.scene.remove(m.stool); m.stool.geometry.dispose(); m.stool = null; } this.gone.add(m.p.name); this.list = this.list.filter(q => q !== m); }
   /** Back to how it was before anyone was asked */
   clear() { for (const m of [...this.list]) this.drop(m); this.gone.clear(); this.hide(); }
   sit(m, kind, x, y, z, yaw) { this.core.palSit(m.slot, x, y, z, yaw); m.body.seat = kind; m.spot = { x, z, yaw, kind }; }
   /** Those who can find a place sit down too, on a log of their own if it is a fire */
   gather(t, place) {
     for (const m of this.with) { const at = m.here && place(m.f); if (!at) continue; const [x, z] = at, yaw = Math.atan2(t.x - x, -(t.z - z)), y = this.core.height(x, z) - (t.kind === 'fire' ? .10 : .02) * m.p.size; this.sit(m, 'ground', x, y, z, yaw); Object.assign(m.f, { x, z }); if (t.kind !== 'fire') continue; m.stool ??= this.log(); m.stool.position.set(x, y + .10, z); m.stool.rotation.y = -yaw; m.stool.visible = true; }
+  }
+  /** Round someone meditating, facing the same way */
+  settle(x, y, z, yaw, free) {
+    const c = Math.cos(yaw), s = Math.sin(yaw), had = []; for (const m of this.with) { const at = m.here && [[-2.6, 1], [2.8, 1], [-1.5, 2.7], [1.7, 2.7], [-4.1, 1.6], [4.3, 1.6], [0, 4.2]].map(([r, b]) => [x + c * r - s * b, z + s * r + c * b]).find(([X, Z]) => Math.abs(this.core.height(X, Z) - y) < 1.1 && free(X, Z) && had.every(q => Math.hypot(q[0] - X, q[1] - Z) > 1)); if (!at) continue; had.push(at); this.sit(m, 'ground', at[0], this.core.height(...at) - .02 * m.p.size, at[1], yaw); Object.assign(m.f, { x: at[0], z: at[1] }); }
   }
   log() { const o = new Mesh(this.scenery.stool.geometry.clone(), this.scenery.stool.material); this.scene.add(o); return o; }
   rise() { for (const m of this.list) { const p = m.spot; if (m.stool) m.stool.visible = false; if (!p) continue; m.spot = null; m.body.seat = ''; this.core.palStand(m.slot, p.x - Math.sin(p.yaw) * .9, p.z + Math.cos(p.yaw) * .9); } }

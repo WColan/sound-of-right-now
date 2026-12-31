@@ -88,12 +88,12 @@ Always Sugarloaf's, wherever the player is. The device's location is never asked
 | Slow, stop | S, ↓ | Left thumb down | Stick down | Stick down |
 | Jump | Hold and release Space | Right side, hold and release | A / ✕ | Hold and release B |
 | Spin, flip | A D W S while holding Space, or in the air | Left thumb while holding | Left stick while holding | Left stick while holding |
-| Grab | J K L U I O | Swipe while holding | X Y B, with LB / L1 for more | Y X A, with L or R for more |
-| Boost | E | Button | Right trigger | ZR |
-| Brake |  |  | Left trigger | ZL |
+| Grab | J K L U I O | Swipe while holding | X Y B, with LB / L1 for more | Y X A, with L for more |
+| Boost | E | Button | RB / R1 | R |
+| Stop on the left edge, the right edge |  |  | Left trigger, right trigger | ZL, ZR |
 | Skins on, off | T, when stopped | Button | X / □, when stopped | Y, when stopped |
 | Radio off | Q | Button | Menu | Menu |
-| Speed up a lift | Hold Shift | Hold button | Left trigger | ZL |
+| Speed up a lift | Hold Shift | Hold button | Either trigger | ZL or ZR |
 | Get off | Stop, then hold S | Stop, then keep thumb down | Stop, then hold stick down | Stop, then hold stick down |
 | Look around | Click and drag, or two fingers | Drag, top of screen | Right stick | Right stick |
 | Change view | V | View button | Click right stick | Click right stick |
@@ -102,10 +102,12 @@ Always Sugarloaf's, wherever the player is. The device's location is never asked
 | Trail map | M, or click the trail name | Button, or the trail name | View / Create | − |
 | Pause | Esc | Menu | Menu / Options | + |
 
+The triggers go by how far they are pressed: a little holds a skid that takes off some speed, all the way is a hockey stop. From one to the other swings the board across to the other edge. The stick still steers. With the stick or keys, or both triggers, the board turns to whichever side the turn was already going.
+
 | On foot | Keyboard and trackpad | Touch | Xbox, PlayStation | Nintendo Switch |
 |---|---|---|---|---|
 | Walk | W A S D | Left thumb | Left stick | Left stick |
-| Run | Shift | Thumb further | Right trigger | ZL or ZR |
+| Run | Shift | Thumb further | Either trigger | ZL or ZR |
 | Talk, use | E, F | Buttons | A / ✕, B / ○ | A, B |
 | Invite | G | Button | RB / R1 | R |
 | Skins on, off | T | Button | B / ○ | B |

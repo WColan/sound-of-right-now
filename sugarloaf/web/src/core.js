@@ -25,7 +25,7 @@ export async function core() {
     /** Cover near, further and far: wooded and evergreen in half a byte each, kind of ground (near only), and lakes */
     cover: [{ ...grid(map.core), wood: bits[1], kind: bits[3] }, { ...grid(map.mid), wood: bits[5], lake: bits[6] }, { ...grid(map.far), wood: bits[8], lake: bits[9] }],
     open(world, day, run) { const p = place(world); if (g) x.ride_free(g); g = x.ride_new(p, Date.now() / 1000, day, run); return info(g); },
-    restart: (kit, rivals, open) => x.ride_restart(g, kit, rivals, +!!open), go: () => x.ride_go(g), input: i => x.ride_input(g, i.steer, i.pitch, i.jump, i.brake, i.boost, i.grab, i.beat, i.view || 0), auto: () => x.ride_auto(g), /** On their best day, from the top. Gives back how often they will fall. */ ace: seed => x.ride_ace(g, seed), recover: () => x.ride_recover(g),
+    restart: (kit, rivals, open) => x.ride_restart(g, kit, rivals, +!!open), go: () => x.ride_go(g), input: i => x.ride_input(g, i.steer, i.pitch, i.jump, i.brake, i.boost, i.grab, i.beat, i.view || 0, i.edge || 0), auto: () => x.ride_auto(g), /** On their best day, from the top. Gives back how often they will fall. */ ace: seed => x.ride_ace(g, seed), recover: () => x.ride_recover(g),
     /** Carried on something, set down on foot, everything ahead again, and boost given */
     sit: (a, b, c, yaw) => x.ride_sit(g, a, b, c, yaw), stand: (a, b) => x.ride_stand(g, a, b), skins: on => x.ride_skins(g, +on), renew: () => x.ride_renew(g), treat: k => x.ride_treat(g, k), kit: k => x.ride_kit(g, k),
     step: s => named(STATE, f(x.ride_step(g, s), STATE.length)), rival: k => named(STATE, f(x.ride_rival(g, k), STATE.length)),

@@ -111,7 +111,7 @@ export class Life {
   }
   // ---- Meditation: a flat stone, a length of time or none, and a bell at each end. Getting up early is only getting up.
   settle(t) { const { core } = this, yaw = Math.atan2(t.dx, -t.dz), y = core.height(t.x, t.z) + (t.h > .5 ? .235 : .16); core.sit(t.x, y, t.z, yaw); const e = t.h > .5 ? 1.02 : -1.02; this.me.lay = this.lay(t.x, y, t.z, yaw, e); // beside the seat, on the side with no cairn
-    this.me.seat = 'floor'; this.busy = { kind: 'still', x: t.x, y, z: t.z, yaw, v: t.v, on: false, over: false, ran: 0, mark: performance.now(), moved: 0 }; this.target = null; this.talk.clear(); this.on.settled(); }
+    this.me.seat = 'floor'; this.busy = { kind: 'still', x: t.x, y, z: t.z, yaw, v: t.v, on: false, over: false, ran: 0, mark: performance.now(), moved: 0 }; this.target = null; this.talk.clear(); this.on.settled(); this.later(.8, () => { if (this.busy?.x === t.x) this.group.settle(t.x, y, t.z, yaw, (x, z) => this.scenery.folks.every(f => f.left || Math.hypot(f.x - x, f.z - z) > 1.1)); }); }
   /** How a board lies on the ground beside someone: how far off, how high and which way it tips */
   lay(x, y, z, yaw, e, k = 1) { const c = Math.cos(yaw), s = Math.sin(yaw), h = (a, b) => this.core.height(x + (c * a - s * b) * k, z + (s * a + c * b) * k); return { x: e, y: (h(e, .05) - y) / k, n: new Vector3((h(e - .42, .05) - h(e + .42, .05)) / .84 / k, 1, (h(e, -.8) - h(e, .9)) / 1.7 / k).normalize() }; }
   pick(i) { const b = this.busy; if (b?.kind === 'lift') return this.answer(i); if (b?.kind !== 'still' || b.on || !(i in SITS)) return false; Object.assign(b, { on: true, long: SITS[i] * 60, ran: 0, mark: performance.now() }); this.sound.hit(19, 1); this.animals.begin(b, this.on.around()); return true; }
