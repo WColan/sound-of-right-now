@@ -127,7 +127,7 @@ export class Life {
     if (!L || this.busy) return; this.target = null; this.on.fade(() => {
       const pair = L.kind === 'chair'; /* Whoever has come along sits with you */ const mine = L.kind !== 'carpet' && this.group.with[0], met = this.met ??= [], p = mine ? mine.p : stranger(new Set([...met, ...(this.scenery.near ?? []).map(q => this.talk.who(q[0].v).name)])), { v, name } = p, heard = this.heard ??= {}; if (!mine) met.push(name); if (met.length > LATELY) met.shift();
       // The first ten have two of their own to tell. Anyone may tell the rest.
-      let own = TALES[name] ? 2 : 0; const next = () => { if (!own--) { own = 0; return chat(heard); } const n = heard[name] = (heard[name] ?? Math.floor(Math.random() * 2)) + 1; return TALES[name][n % 2]; }, tale = next(); this.on.heard(heard);
+      let own = TALES[name] ? 2 : 0; const next = () => { if (!own--) { own = 0; return chat(heard, p.few); } const n = heard[name] = (heard[name] ?? Math.floor(Math.random() * 2)) + 1; return TALES[name][n % 2]; }, tale = next(); this.on.heard(heard);
       this.group.lifted = true; this.scenery.guest = L.kind === 'carpet' ? null : mine ? mine.f : { x: 0, y: 0, z: 0, a: 0, home: 0, v, sit: +pair, act: 0, till: 0, size: p.size }; this.busy = { kind: 'lift', L, k: L.R ? this.lifts.next(L) : 0, s: 0, t: 0, haste: 1, left: 99, tale, next, turn: true, at: 'a', due: this.now + 5, more: MORE + Math.round(L.minutes) }; this.me.seat = pair ? 'lift' : ''; this.talk.clear(); this.carry(0); this.scenery.gather(this.busy); this.on.aloft(L); });
   }
   /** Held down, the lift hurries, and everything on it. Let go, it eases back. */

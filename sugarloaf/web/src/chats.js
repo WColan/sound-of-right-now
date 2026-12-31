@@ -328,7 +328,35 @@ e|Is it? Then I’ve got it sorted. I’m very good at those.
 f|Then it’s settled. You’re a terrible person to sit next to. Thank you.
 g|My lift home is. She’s flashing her headlights. I’m going to pretend it’s lightning.
 `;
+// Told only by some people (`few` in people.js)
+const SOME = `
+a|My uncle’s been working on the same block of stone for thirty years.|What’s it going to be?|b|Is he a sculptor?|c
+b|Smooth. That’s all. Smooth on every side, and true.|That can’t take thirty years.|d|How close is he?|e
+c|He’s in insurance. The stone’s for the evenings.|Thirty years, though.|d|Is he nearly done?|e
+d|I said that. He said it isn’t really about the stone.
+e|There’s one corner left. He says there’ll always be one corner left.
+
+a|You look like someone who travels.|I do, a bit.|b|Which way do you mean?|c
+b|I wondered. Which way do you go, as a rule?|West to east.|d|Wherever the snow is.|e
+c|There’s only the one, really. Toward the light.|Then I do.|d|I just follow the signs.|e
+d|I thought so. I’ll say no more. It’s very nice to meet you.
+e|That works too. You’d be surprised how many people end up in the same place.
+
+a|There’s a hut up there where a man stands outside the door all evening.|In this cold?|b|What’s he doing?|c
+b|I asked him. He says it’s warmer than it looks, and somebody has to.|Who’s inside?|d|How do you get in?|e
+c|Making sure, he says. I said, of what? He said, exactly.|Who’s inside?|d|How do you get in?|e
+d|Friends of his. One long table, and nobody’s allowed to bring up politics or religion. I’d pay for that.
+e|I knocked three times and somebody knocked three times back. Then there was soup.
+
+a|A friend of mine went out every first Tuesday for twenty years and never said where.|Didn’t you ask?|b|Weren’t you worried?|c
+b|In the end. He said, I’ve been waiting twenty years for you to ask.|Couldn’t he just tell you?|d|So where was it?|e
+c|He always came home in a good mood, with leftovers. I let it go.|What sort of leftovers?|f|Didn’t you ever ask?|b
+d|He can’t bring it up. You have to. It’s the only rule he’s ever told me.
+e|Dinner, mostly. And being a bit better than last month. I go on Tuesdays as well now.
+f|Beans. Always beans. And a very good ham.
+`;
 /** In the same form as those in tales.js: {a: [line, reply, next, reply, next], …, f: last line} */
-export const CHATS = ALL.trim().split(/\n\s*\n/).map(t => Object.fromEntries(t.split('\n').map(l => { const [k, ...q] = l.split('|'); return [k, q.length > 1 ? q : q[0]]; })));
-/** The next one not heard yet. `heard['*']` counts them, and is kept between visits. */
-export function chat(heard) { const n = heard['*'] ?? 0; heard['*'] = n + 1; return CHATS[n % CHATS.length]; }
+const read = text => text.trim().split(/\n\s*\n/).map(t => Object.fromEntries(t.split('\n').map(l => { const [k, ...q] = l.split('|'); return [k, q.length > 1 ? q : q[0]]; })));
+export const CHATS = read(ALL), FEW = read(SOME);
+/** The next one not heard yet. `heard['*']` counts them, and is kept between visits. Some people have their own to tell first. */
+export function chat(heard, few) { const own = few && (heard['+'] ?? 0) < FEW.length, k = own ? '+' : '*', l = own ? FEW : CHATS, n = heard[k] ?? 0; heard[k] = n + 1; return l[n % l.length]; }

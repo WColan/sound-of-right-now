@@ -69,7 +69,7 @@ About 880 people stand and sit around the mountain, no two the same, and a diffe
 
 Anyone can be asked to ride with you: stand near them and choose Invite. About one in eight says no, and means it for ten minutes. Up to four come along. Each has their own way of riding, on skis or a snowboard: straight and fast, long carves, short turns, slow and careful, and so on. They follow where you go, wait when you stop, catch up when they are left behind, take the lift with you (one beside you, the rest on the next chairs) and sit down at a fire when you do. The menu lists the group and how each of them rides. To part, choose Say goodbye there or beside them. Going back to the title ends the group. Timed runs and races are ridden without them, and they never change your own run.
 
-On a lift there is someone new beside you each time, with 43 conversations between them, taken in order so that none repeats until all have been heard. Some are parts of one story, told by different people.
+On a lift there is someone new beside you each time, with more than 40 conversations between them, taken in order so that none repeats until all have been heard. Some are parts of one story, told by different people.
 
 ## Amos
 

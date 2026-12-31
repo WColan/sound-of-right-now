@@ -590,6 +590,31 @@ Mamma mia! I promised I wouldn’t say it! It’s steep!
 I deliver pizza! Down is the easy part! Up is why you tip!
 Thirty minutes or it’s free! I’ve been up here four hours! It’s very free!
 One hand like this! You see? Balance! Also there’s usually a pizza on it!
+Hiram|dry|ski|easy
+I’m in building. It’s never finished. I’ve made my peace with that.
+I had exactly the right word for this and now it’s gone. I’ll use another one for the time being.
+My knees go stiff on the third step. Nobody’s ever let me off it.
+[windy] You want two good posts either side in a wind like this. Everything else is roof.
+Boaz|warm|board|carve
+I always stand on the left. My twin takes the right. It’s been that way since we were small.
+People call me strong. It’s only the name. I get out of breath opening jam.
+My twin’s about somewhere. You’ll go between the two of us sooner or later. Most people do.
+Tyler|shy|ski|easy
+I wait outside while the others go in. I don’t mind. You meet everyone.
+Somebody has to stand by the door. I’ve got a very warm coat.
+You can go in, I’d think. Knock first. Not once.
+Wendell|dry|ski|quick
+I was in charge of something for a year. You don’t get paid. You do get a hat.
+I was the only one allowed to keep my hat on indoors. It’s just an ordinary hat now.
+They gave me a little gold triangle when I’d finished. Three squares on it. It adds up, if you check.
+Electa|warm|ski|carve
+My sisters are Adah, Ruth, Esther and Martha. Yes. I got the interesting one.
+There’s five of us and we only ever meet where you can see the star.
+[stars] There it is. Over in the East. We’d follow that one anywhere. We have done.
+Lewis|keen|board|quick
+My dad does something on Tuesdays with a small black case. I’m old enough to ask him now. So I’m going to.
+He says I’ll have to do the asking. He’s been standing near me a lot, looking at the ceiling.
+You lift the heavy end when your dad gets on a bit. That’s my whole plan.
 `.trim().split('\n');
 
 // More people than have been written about. They have their manner's way of talking, and what anyone might say.
@@ -1045,6 +1070,27 @@ const frac = x => x - Math.floor(x), line = s => { const m = s.match(/^\[(\w+)\]
 export const lines = text => text.trim().split('\n').map(line);
 export const SAYS = Object.fromEntries(Object.entries(MANNER).map(([k, text]) => [k, Object.fromEntries(text.trim().split(/^> /m).filter(Boolean).map(s => { const [head, ...rest] = s.trim().split('\n'); return [head, rest.map(line)]; }))]));
 export const COMMON = lines(ANYONE);
+/** Things that only some people say, and who they are: these, and one in fifteen of the rest */
+const SOME = ['Hiram', 'Boaz', 'Tyler', 'Wendell', 'Electa'], FEW = lines(`
+I met a man on the level bit at the bottom and we parted by the square. Lovely fellow.
+My mother was on her own with us. There was always somebody’s dad mending our gate. None of them ever said why.
+Left foot first. Don’t ask me why. It’s how I was shown.
+I travel a bit. West to east, as a rule.
+They had me take everything metal out of my pockets at the gate. It took me right back.
+Spread it thin and spread it everywhere. That’s what holds people together. I’m talking about butter.
+It’s three steps up to the lodge, then five, then seven. They wind a bit. I count them every time.
+I’ve a plain white apron at home. I’ve never once cooked in it.
+When the Sun’s due south, somebody ought to call lunch. That’s a proper job, that is.
+Everyone’s a rough block when they start. You knock the corners off. I’m on my third winter of corners.
+A friend never invited me. He said I’d have to ask. It took me eleven years.
+If you’re stuck, shout. If it’s within the length of my rope, I’ll come.
+Faith, hope, and the other one. It’s the other one that gets you down a hill with friends.
+Ask me how old my mother is. Go on. Nobody ever does.
+They stood me in the north-east corner for the photo. I’ve tried to stand up straight ever since.
+I keep a bit of evergreen in my pocket. It’s for a friend. It doesn’t go brown, that’s the point of it.
+Anyone can go down. It’s being raised up again that takes a friend.
+I came up out of the west looking for a bit of light. I’ll head back when I’ve found some.
+`);
 /** How many of them can come with you at once, and how many say no */
 export const MOST = 4, NO = .13;
 
@@ -1060,6 +1106,7 @@ export function enrol(first) {
   if (PEOPLE.length) return PEOPLE; for (const f of first) { const [manner, kit, way, size] = FIRST[f.name]; add({ name: f.name, lines: f.lines, manner, kit, way, written: true, ...(size ? { size } : {}) }); }
   let at = null; for (const l of CAST) { const h = l.split('|'); if (h.length > 3) { const [name, manner, kit, way, size] = h; at = { name, manner, kit: +(kit === 'ski'), way, written: true, lines: [], ...(size ? { size: +size } : {}) }; add(at); at = PEOPLE[PEOPLE.length - 1]; } else at.lines.push(line(l)); }
   const had = new Set(PEOPLE.map(p => p.name)), names = NAMES.filter(n => !had.has(n)); PEOPLE.written = PEOPLE.length; for (let i = 0; PEOPLE.length < SPARE + PEOPLE.written; i++) { const lap = Math.floor(i / names.length), v = place(PEOPLE.length), n = names[(i * 197) % names.length]; add({ name: lap ? `${n} ${INITIALS[(i * 7 + lap) % INITIALS.length]}.` : n, manner: MOOD[Math.floor(frac(v * 59) * MOOD.length)], kit: +(frac(v * 43) < .55), way: WAY[Math.floor(frac(v * 37) * WAY.length)], lines: null }); }
+  let k = 0; for (const p of PEOPLE) { if (SOME.includes(p.name)) p.few = true; else if (!p.written && p.i % 15 === 7 && p.manner !== 'kid') { p.few = true; p.lines = [0, 7, 13].map(n => FEW[(k + n) % FEW.length]); k++; } }
   return PEOPLE;
 }
 /** Who a number is. Numbers from before everybody had their own meant one of the first ten, and still do. */
