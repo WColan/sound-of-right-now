@@ -51,36 +51,39 @@ Always Sugarloaf's, wherever the player is. The device's location is never asked
 
 ## Controls
 
-| | Keyboard and trackpad | Touch | Controller |
-|---|---|---|---|
-| Steer | A D, ← → | Left thumb | Left stick |
-| Tuck for speed | W, ↑ | Left thumb up | Stick up |
-| Slow, stop | S, ↓ | Left thumb down | Stick down |
-| Jump | Hold and release Space | Right side, hold and release | A / ✕ |
-| Spin, flip | A D W S while holding Space, or in the air | Left thumb while holding | Left stick while holding |
-| Grab | J K L U I O | Swipe while holding | X Y B, with LB / L1 for more |
-| Boost | E | Button | Right trigger |
-| Get off | Stop, then hold S | Stop, then keep thumb down | Stop, then hold stick down |
-| Look around | Click and drag, or two fingers | Drag, top of screen | Right stick |
-| Change view | V | View button | Click right stick |
-| Restart | R | Menu | View / Create |
-| Lifts | C, when slow or stopped | Button | LB / L1 |
-| Trail map | M, or click the trail name | Button, or the trail name | Menu |
-| Pause | Esc | Menu | Menu / Options |
+|  | Keyboard and trackpad | Touch | Xbox, PlayStation | Nintendo Switch |
+|---|---|---|---|---|
+| Steer | A D, ← → | Left thumb | Left stick | Left stick |
+| Tuck for speed | W, ↑ | Left thumb up | Stick up | Stick up |
+| Slow, stop | S, ↓ | Left thumb down | Stick down | Stick down |
+| Jump | Hold and release Space | Right side, hold and release | A / ✕ | Hold and release B |
+| Spin, flip | A D W S while holding Space, or in the air | Left thumb while holding | Left stick while holding | Left stick while holding |
+| Grab | J K L U I O | Swipe while holding | X Y B, with LB / L1 for more | Y X A, with L or R for more |
+| Boost | E | Button | Right trigger | ZR |
+| Brake |  |  | Left trigger | ZL |
+| Get off | Stop, then hold S | Stop, then keep thumb down | Stop, then hold stick down | Stop, then hold stick down |
+| Look around | Click and drag, or two fingers | Drag, top of screen | Right stick | Right stick |
+| Change view | V | View button | Click right stick | Click right stick |
+| Restart | R | Menu | View / Create in a timed run | − in a timed run |
+| Lifts | C, when slow or stopped | Button | LB / L1 | L |
+| Trail map | M, or click the trail name | Button, or the trail name | View / Create | − |
+| Pause | Esc | Menu | Menu / Options | + |
 
-| On foot | Keyboard and trackpad | Touch | Controller |
-|---|---|---|---|
-| Walk | W A S D | Left thumb | Left stick |
-| Run | Shift | Thumb further | Right trigger |
-| Talk, use | E, F | Buttons | A / ✕, B / ○ |
-| Throw a snowball | J | Button | X / □ |
-| Look around | Click and drag, or two fingers | Drag, right side | Right stick |
-| Ride, stand up | Space | Button | Y / △ |
-| Length of a meditation | 1, 2, 3, 4 | Buttons | A, X, B, RB / ✕, □, ○, R1 |
+| On foot | Keyboard and trackpad | Touch | Xbox, PlayStation | Nintendo Switch |
+|---|---|---|---|---|
+| Walk | W A S D | Left thumb | Left stick | Left stick |
+| Run | Shift | Thumb further | Right trigger | ZL or ZR |
+| Talk, use | E, F | Buttons | A / ✕, B / ○ | A, B |
+| Throw a snowball | J | Button | X / □ | Y |
+| Look around | Click and drag, or two fingers | Drag, right side | Right stick | Right stick |
+| Ride, stand up | Space | Button | Y / △ | X |
+| Length of a meditation | 1, 2, 3, 4 | Buttons | A, X, B, RB / ✕, □, ○, R1 | A, Y, B, R |
 
 A small thumb movement is a slight lean. A still or shaky thumb is smoothed, a quick one is not, and coming back from a lean takes less travel than going into it. Turns are sharp when slow and longer at speed, for every kind of control.
 
 The camera keeps its height above the slope, so the way ahead stays in sight on steep ground. Looking around lasts while held, then the view returns by itself. The views are Standard, High and Close, and the choice is saved.
+
+A controller is found once one of its buttons is pressed with the page in front. A Switch Pro Controller works by USB. Its buttons are shown by their own names, and in menus A chooses and B goes back. On the trail map a stick moves the ring, A rides or boards what is chosen, and B closes.
 
 The menus work with arrow keys and with a controller. The controls are listed on screen for the first three starts on a device, and in the menu.
 

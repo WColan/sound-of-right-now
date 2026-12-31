@@ -19,7 +19,14 @@ export class TrailMap {
   /** Where a point is on the page, in metres from its top left */
   spot(x, y, z) { return [EAST - x, this.high - ((z - NORTH) * AWAY + (y - LOW) * TALL)]; }
   get on() { return !$('map').hidden; }
-  open(i) { $('map').hidden = false; this.choose(i); this.show(); $('map-go').focus({ focusVisible: false }); }
+  /** A controller moves a ring over the map, and whatever is under it is chosen. It starts on what is chosen already. */
+  point([x, y], dt) {
+    const e = $('map-ring'); if (!this.on || !(x || y) && !this.ring) { e.hidden = true; return; } if (!this.ring) { const p = this.path(this.at), m = p[p.length >> 1]; this.ring = [m[0], m[1]]; } if (x || y) {
+      const v = this.wide / this.c.clientWidth * 620 * dt * Math.hypot(x, y), { box, c, ring } = this; ring[0] = Math.min(this.wide - 20, Math.max(20, ring[0] + x * v)); ring[1] = Math.min(this.high - 20, Math.max(20, ring[1] + y * v)); const k = c.clientWidth / this.wide, r = c.getBoundingClientRect(), i = this.near({ clientX: r.left + ring[0] * k, clientY: r.top + ring[1] * k }); if (i >= 0 && i !== this.at) this.choose(i);
+      const X = ring[0] * k, Y = ring[1] * k, w = box.clientWidth, h = box.clientHeight, edge = 90; box.scrollLeft = Math.min(Math.max(box.scrollLeft, X + edge - w), Math.max(0, X - edge)); box.scrollTop = Math.min(Math.max(box.scrollTop, Y + edge - h), Math.max(0, Y - edge));
+    } const k = this.c.clientWidth / this.wide, r = this.c.getBoundingClientRect(), b = this.box.getBoundingClientRect(); e.hidden = false; e.style.transform = `translate(${r.left - b.left + this.ring[0] * k}px,${r.top - b.top + this.ring[1] * k}px)`;
+  }
+  open(i) { $('map').hidden = false; this.ring = null; this.choose(i); this.show(); $('map-go').focus({ focusVisible: false }); }
   close() { $('map').hidden = true; }
   choose(i) { this.at = i; this.draw(); }
   near(e) { const r = this.c.getBoundingClientRect(), k = this.wide / r.width, x = (e.clientX - r.left) * k, y = (e.clientY - r.top) * k; let best = -1, least = Math.max(26, 15 * k); const look = (p, i, less) => { for (let j = 1; j < p.length; j++) { const [a, b] = p[j - 1], dx = p[j][0] - a, dy = p[j][1] - b, t = Math.min(1, Math.max(0, ((x - a) * dx + (y - b) * dy) / (dx * dx + dy * dy || 1))), l = Math.hypot(a + dx * t - x, b + dy * t - y); if (l - less < least) { least = l - less; best = i; } } }; this.lines.forEach((p, i) => this.core.map.trails[i].name && look(p, i, 0)); this.ropes.forEach((p, i) => look(p, LIFT + i, 0)); for (const [i, a, b, w, h] of this.tags ?? []) if (x >= a * k && x <= (a + w) * k && y >= b * k && y <= (b + h) * k) return i; return best; }
