@@ -289,6 +289,7 @@ Small hooks were added to `now/core` for this: separate levels for each instrume
 | `web/src/effects.js` | Tracks, spray, falling weather, notes |
 | `web/src/film.js` | Where to watch from, and when to look from somewhere else |
 | `web/src/game.js` `input.js` `sound.js` `store.js` `here.js` | Modes, camera and display, controls, audio thread, bests and ghosts, place and readings |
+| `web/public/preview.jpg` | The picture shown with a shared link, 1200 × 630. Its description is in `web/index.html` |
 | `web/public/worklet.js` | Audio thread |
 | `artifact/build.sh` | Offline version for a Claude artifact |
 | `host/serve.mjs` `host/setup.sh` | Serves `live/`, and keeps it running |
