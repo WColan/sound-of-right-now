@@ -4,8 +4,98 @@
     {
       "name": "dev",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["run", "dev", "--", "--port", "5174", "--host", "127.0.0.1"],
+      "runtimeArgs": [
+        "run",
+        "dev",
+        "--",
+        "--port",
+        "5174",
+        "--host",
+        "127.0.0.1"
+      ],
       "port": 5174
+    },
+    {
+      "name": "now-sketch",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "5190",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "now/renders/page5"
+      ],
+      "port": 5190
+    },
+    {
+      "name": "now",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "vite",
+        "preview",
+        "now/web",
+        "--port",
+        "5191",
+        "--strictPort",
+        "--host",
+        "127.0.0.1"
+      ],
+      "port": 5191
+    },
+    {
+      "name": "now-dev",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "vite",
+        "now/web",
+        "--port",
+        "5192",
+        "--strictPort",
+        "--host",
+        "127.0.0.1"
+      ],
+      "port": 5192
+    },
+    {
+      "name": "now-artifact",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "5193",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "now/dist-artifact"
+      ],
+      "port": 5193
+    },
+    {
+      "name": "ride",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "--prefix",
+        "ride",
+        "run",
+        "dev"
+      ],
+      "port": 5291
+    },
+    {
+      "name": "ride-artifact",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "5293",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "ride/dist-artifact"
+      ],
+      "port": 5293
     }
   ]
 }

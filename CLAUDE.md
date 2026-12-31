@@ -1,24 +1,44 @@
 # Sound of Right Now — Claude Instructions
 
+## Three Apps in This Repository
+
+| App | Folder | Version | README | Deploy | Site |
+|---|---|---|---|---|---|
+| Sound of Right Now (original) | `src/` | `src/version.js` | `README.md` | Built from `main` by Vercel | https://sound-of-right-now.vercel.app |
+| Sound of Now | `now/` | `now/VERSION` | `now/README.md` | `sh deploy.sh now` | https://sound-of-now.vercel.app |
+| SNOW | `ride/` | `ride/VERSION` | `ride/README.md` | `sh deploy.sh snow` | https://snow-now.vercel.app |
+
+- Work on one app at a time and keep changes inside its folder. Read its README first.
+- Deploy `now/` and `ride/` only with `deploy.sh`. A plain `vercel deploy` here goes to the original site.
+- Everything below "Versioning" describes the original app only.
+
+**Shared code.** SNOW uses `now/core` (the music engine), files in `now/web/src`, `now/artifact/places.json`, and the map and credits in `now/web/public`. A change there can affect SNOW the next time it is built, so also run `npm test` in `ride/`. Changes in `ride/` never affect Sound of Now.
+
+**Tests.** `npm test` at the root for the original app, and in `ride/` for SNOW. `cargo test --release` in `now/core` or `ride/core` for the engines.
+
+**New checkout or worktree.** Run `npm install` at the root, and `npm install` then `./build.sh` in `ride/`. SNOW's engine and map are built, not kept in git, and need Rust with `wasm32-unknown-unknown`. `deploy.sh` does this by itself.
+
+**This repository is public.** Never commit private addresses, keys or personal details.
+
 ## Release Checklist (Required Before Every Vercel Deploy)
 
 Before any deployment to Vercel — no exceptions, no reminders needed — always do both of these:
 
-1. **Bump the version** in `src/version.js`.
+1. **Bump the version** of the app being deployed: `src/version.js`, `now/VERSION` or `ride/VERSION`. Leave the other two alone.
    - Format: `YYYY.MM.DD.N` (CalVer — use today's date, increment `N` if multiple releases on same day).
    - Example: `'2026.03.13.1'`
 
-2. **Update `README.md`** to reflect any new features, controls, voices, or architectural changes introduced in this release.
+2. **Update that app's README** to reflect any new features, controls, voices, or architectural changes introduced in this release.
    - Controls section (keyboard shortcuts, panels, UI)
    - Voices table (if voices were added/removed/renamed)
    - Architecture diagrams (if signal path changed)
    - Any other sections that are now out of date
 
-Do this as part of the commit before deploying, not as an afterthought.
+Do this as part of the commit before deploying, not as an afterthought. The local pre-commit hook only knows `src/version.js`, so commits for `now/` and `ride/` need `git commit --no-verify`.
 
 ## Versioning
 
-- File: `src/version.js`
+- Files: `src/version.js`, `now/VERSION`, `ride/VERSION`, each counted separately
 - Scheme: CalVer `YYYY.MM.DD.N[.P]`
   - `N` = daily build counter (start at 1, increment for same-day releases)
   - `P` = optional point release for patches within the same build
