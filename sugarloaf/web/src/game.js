@@ -74,7 +74,7 @@ function swap(k) { kit = k; G?.kit(k); if (S) S.kit = k; chose(); }
 function aimAt(i) { face = i; chose(); dirty = true; load(); }
 const move = by => aimAt(order[(order.indexOf(face) + by + order.length) % order.length]);
 function load() {
-  life?.reset(); watch.reset(); day = today(); info = G.open(here.world, day, face); info.of = here.world; if (state) light(state, 1); ground.reset(); trees.reset(info.drop / info.len); built.build(info); scenery.build(info); shade(); notes.lay(G.notes(info), G, info.tones); heavens(); show.on ? show.stage() : attract(); picks(); line();
+  life?.reset(); watch.reset(); day = today(); info = G.open(here.world, day, face); info.of = here.world; if (state) light(state, 1); ground.reset(); trees.reset(info.drop / info.len); built.build(info); scenery.build(info, day); shade(); notes.lay(G.notes(info), G, info.tones); heavens(); show.on ? show.stage() : attract(); picks(); line();
 }
 /** Everything besides trees with a shadow */
 function shade() { trees.also = [...scenery.shadows, ...lifts.shadows, ...village.shadows]; shade.n = village.shadows.length; }
@@ -295,7 +295,7 @@ function facing(d3) {
 }
 /** An animal that has come close, in the picture, with nobody in front of it */
 function close(a) { if (!a.stayed || a.mood === 'flee') return false; p3.copy(a.position); p3.y += .35; p3.project(cam); return p3.z < 1 && Math.abs(p3.x) < .8 && Math.abs(p3.y) < .8 && !animals.veiled(a.position.x, a.position.z, cam.position.x, cam.position.z); }
-const doing = () => { const b = life.busy?.kind, g = scenery.guest; return b === 'lift' ? `On ${life.busy.L.name}` + (g ? ` with ${talk.who(g.v).name}` : '') : b === 'still' ? 'Meditating' : b === 'sit' ? 'Sitting' : b === 'scope' ? 'At the telescope' : S.skins > .5 ? 'On skins' : S.foot > .5 ? S.speed > .3 ? 'Walking' : 'Standing' : S.parked > .5 ? 'Stopped' : phase === 'count' ? 'At the start' : `Riding, ${Math.round(S.speed * 3.6)} km/h`; };
+const doing = () => { const b = life.busy?.kind, g = scenery.guest; return b === 'lift' ? `On ${life.busy.L.name}` + (g ? ` with ${talk.who(g.v).name}` : '') : b === 'still' ? 'Meditating' : b === 'sit' ? 'Sitting' : b === 'scope' ? 'At the telescope' : S.skins > .5 ? 'On skins' : S.foot > .5 ? S.speed > .3 ? 'Walking' : 'Standing' : S.parked > .5 ? 'Stopped' : S.skate > .5 ? 'Skating' : phase === 'count' ? 'At the start' : `Riding, ${Math.round(S.speed * 3.6)} km/h`; };
 /** Where, when, and what it was like */
 function record(id, kind, name) { const c = context({ ...act.env(), trick: null, crash: false }), m = skyNow?.moon; return { id, kind, name, at: Date.now(), hill: hill(), spot: trails[S.trail]?.name && S.out < 9 ? trails[S.trail].name : faceName(face), lat: here.world.lat, lon: here.world.lon, face, tz: HOME.tz, weather: weather().join(', '), moon: m ? m.alt > 0 ? `${Math.round(m.lit * 100)}% lit` : 'Below the horizon' : '', music: state?.beat ? `${c.key}, ${c.bpm} beats a minute` : '', doing: doing() }; }
 async function met(kind, name) { const id = `${kind}_${here.world.lat}_${here.world.lon}_${today()}`; if (save.has(id) || keeping.has(id)) return; keeping.add(id); try { const m = record(id, kind, name); if (await save.add(m, await snap())) call(name, 'Kept in Moments', true, 3600); } finally { keeping.delete(id); } }

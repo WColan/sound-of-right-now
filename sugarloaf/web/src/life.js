@@ -1,7 +1,9 @@
 // Everything there is to do on the mountain besides ride it: people to talk to, lifts to ride, fires to sit at, things to throw at and look through.
 import { InstancedMesh, Matrix4, ShaderMaterial, SphereGeometry, Vector3 } from 'three';
 import { GLSL, U } from './light.js';
-import { GARY, HIT, RIVALS, SHOUTS, context } from './talk.js';
+import { GARY, HIT, LOCAL, RIVALS, SHOUTS, context } from './talk.js';
+import { COMMON, SAYS, stranger } from './people.js';
+import { chat } from './chats.js';
 import { TALES } from './tales.js';
 import { WTOS, between } from './radio.js';
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), wrap = a => a - Math.round(a / (2 * Math.PI)) * 2 * Math.PI, WINDS = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'];
@@ -10,7 +12,7 @@ const bearing = az => WINDS[Math.round(((az % 360) + 360) % 360 / 22.5) % 16], B
 const ASK = 13, MORE = 3;
 
 // How much any one person, door or bell has to say, and how long the mountain keeps quiet between remarks to someone riding
-const SITS = [3, 10, 20, 0], LINES = 2, /** How much faster a lift goes while it is hurried */ HASTE = 6, HUSH = [45, 35], NEWS = 22, STILL = [28, 24];
+const SITS = [3, 10, 20, 0], LINES = 2, /** What one person has to say before they come round to the last of it again, and how many people it is since you last sat by someone */ TOLD = 6, LATELY = 40, /** How much faster a lift goes while it is hurried */ HASTE = 6, HUSH = [45, 35], NEWS = 22, STILL = [28, 24];
 
 export class Life {
   /** `on`: what the game does when asked to: env, call, top, fade, kit, jolt */
@@ -28,14 +30,19 @@ export class Life {
   /** Says it, moves as if saying it, and is heard saying it */
   utter(f, words, o = {}) { this.talk.say(f, this.head(f), words, { name: this.talk.who(f.v).name, ...o }); f.act = f.act === 2 || f.act === 3 ? f.act : 1; f.till = this.now + .7 + words.length * .045; this.voice(f.v, words, f.x, f.z); }
   /** One more of a person's own lines, up to as many as anyone has, then the last again */
-  remark(f) { const told = f.told ??= []; if (told.length < (f.most ?? LINES)) { const words = this.talk.deck(this.talk.who(f.v).lines).draw(this.about()); if (words) told.push(words); } return told[told.length - 1]; }
+  remark(f) { const told = f.told ??= []; if (told.length < (f.most ?? TOLD)) { const words = this.thought(f, told); if (words) told.push(words); } return told[told.length - 1]; }
+  /** Something this person hasn't said yet: what only they would say first, then what someone like them might, or anyone here. Nobody else says it until everything else has been said. */
+  thought(f, told) {
+    const p = this.talk.who(f.v), n = told.length, kind = SAYS[p.manner]?.says, rest = kind ? [[kind, LOCAL, COMMON], [LOCAL, COMMON, kind], [COMMON, kind, LOCAL]][(n + Math.floor(f.v * 97)) % 3] : [], c = this.about();
+    for (const list of [...(p.lines && (n < 3 || !kind) ? [p.lines] : []), ...rest]) { const words = this.talk.deck(list).draw(c); if (words && !told.includes(words)) return words; } return '';
+  }
   /** One person says one thing */
   speak(f, list, o = {}) { const words = this.talk.deck(list).draw(this.about()); if (!words) return; this.talk.say(f, this.head(f), words, o); f.act = f.act === 2 || f.act === 3 ? f.act : 1; f.till = this.now + .7 + words.length * .045; this.voice(f.v, words, f.x, f.z); }
   /** A person has a couple of things to say, then says the last one again */
   chat(f) { this.eyes = f; const words = this.remark(f); if (words) this.utter(f, words); }
   /** On the lift you can answer. Two replies follow what the person beside you says, and what they say next depends on which. Saying nothing is fine too: it fades, and Talk brings it back. Small text, so the view stays. */
   line(f) {
-    const b = this.busy, who = this.talk.who(f.v); if (!b.at && b.next && b.left > 26) { b.tale = b.next; b.next = null; b.at = 'a'; this.heard[who.name]++; this.on.heard(this.heard); } const at = b.at && b.tale[b.at], words = at ? typeof at === 'string' ? at : at[0] : b.more-- > 0 ? this.talk.deck(who.lines).draw(this.about()) : ''; if (!words) return;
+    const b = this.busy, who = this.talk.who(f.v); if (!b.at && b.left > 26 && (b.turn = !b.turn)) { b.tale = b.next(); b.at = 'a'; this.on.heard(this.heard); } const at = b.at && b.tale[b.at], words = at ? typeof at === 'string' ? at : at[0] : b.more-- > 0 ? this.thought(f, f.told ??= []) : ''; if (!words) return; if (!at) f.told.push(words);
     const asks = Array.isArray(at); this.talk.say(f, this.head(f), words, { name: who.name, aside: true, stay: asks ? ASK : 2.4 + words.length * .055 }); f.act = 1; f.till = this.now + .7 + words.length * .045; this.voice(f.v, words, f.x, f.z);
     b.due = 0; b.asks = asks ? at : null; b.from = this.now + Math.min(2, .5 + words.length * .016); if (asks) return; b.at = '';
   }
@@ -48,7 +55,7 @@ export class Life {
   find(S, over) {
     let best = null, least = 1e9, chat = null, close = 1e9; const foot = S.foot > .5, seat = this.busy?.kind === 'sit', try_ = (kind, label, x, z, reach, o, less = 0) => { const dx = x - S.x, dz = z - S.z, l = Math.hypot(dx, dz); if (l > reach) return; const score = l - (foot && l > .1 ? (dx * S.fx + dz * S.fz) / l * .9 : 0) + less; if (kind === 'talk') { if (score < close) { close = score; chat = { kind, label, x, z, o }; } } else if (score < least) { least = score; best = { kind, label, x, z, o }; } };
     if (this.busy?.kind === 'still') return []; 
-    if (this.busy?.kind === 'lift') { const g = this.scenery.guest, b = this.busy, r = this.replies; if (r) return r.map((label, i) => ({ kind: 'reply', label, i })); return g && !b.due && !this.talk.now.length && (b.at || b.more > 0) ? [{ kind: 'talk', label: 'Talk', o: g }] : []; }
+    if (this.busy?.kind === 'lift') { const g = this.scenery.guest, b = this.busy, r = this.replies; if (r) return r.map((label, i) => ({ kind: 'reply', label, i })); return g && !b.due && !this.talk.now.length && (b.at || b.more > 0 || b.left > 26) ? [{ kind: 'talk', label: 'Talk', o: g }] : []; }
     for (const [f] of this.scenery.near ?? []) try_('talk', 'Talk', f.x, f.z, foot ? 3.2 : 4.4, f); if (this.amos?.visible) try_('talk', 'Talk to Amos', this.amos.x, this.amos.z, 5, this.amos, -1); if (seat) return chat ? [chat] : [];
     if (foot) for (const t of this.scenery.all ?? []) {
       if (Math.abs(t.z - S.z) > 16 || Math.abs(t.x - S.x) > 16) continue; const k = t.kind;
@@ -104,8 +111,10 @@ export class Life {
   /** Onto the next chair, beside someone going the same way. It takes as long as it really does. */
   board(L) {
     if (!L || this.busy) return; this.target = null; this.on.fade(() => {
-      const pair = L.kind === 'chair'; let v, who; do { v = Math.random(); who = this.talk.who(v).name; } while (who === this.last); this.last = who; const heard = this.heard ??= {}, n = heard[who] = (heard[who] ?? Math.floor(Math.random() * 2)) + 1; this.on.heard(heard);
-      this.scenery.guest = L.kind === 'carpet' ? null : { x: 0, y: 0, z: 0, a: 0, home: 0, v, sit: +pair, act: 0, till: 0, size: 1 }; this.busy = { kind: 'lift', L, k: L.R ? this.lifts.next(L) : 0, s: 0, t: 0, haste: 1, left: 99, tale: TALES[who][n % 2], next: TALES[who][(n + 1) % 2], at: 'a', due: this.now + 5, more: MORE + Math.round(L.minutes) }; this.me.seat = pair ? 'lift' : ''; this.talk.clear(); this.carry(0); this.scenery.gather(this.busy); this.on.aloft(L); });
+      const pair = L.kind === 'chair'; const met = this.met ??= [], p = stranger(new Set([...met, ...(this.scenery.near ?? []).map(q => this.talk.who(q[0].v).name)])), { v, name } = p, heard = this.heard ??= {}; met.push(name); if (met.length > LATELY) met.shift();
+      // The first ten have two of their own to tell. Anyone may tell the rest.
+      let own = TALES[name] ? 2 : 0; const next = () => { if (!own--) { own = 0; return chat(heard); } const n = heard[name] = (heard[name] ?? Math.floor(Math.random() * 2)) + 1; return TALES[name][n % 2]; }, tale = next(); this.on.heard(heard);
+      this.scenery.guest = L.kind === 'carpet' ? null : { x: 0, y: 0, z: 0, a: 0, home: 0, v, sit: +pair, act: 0, till: 0, size: p.size }; this.busy = { kind: 'lift', L, k: L.R ? this.lifts.next(L) : 0, s: 0, t: 0, haste: 1, left: 99, tale, next, turn: true, at: 'a', due: this.now + 5, more: MORE + Math.round(L.minutes) }; this.me.seat = pair ? 'lift' : ''; this.talk.clear(); this.carry(0); this.scenery.gather(this.busy); this.on.aloft(L); });
   }
   /** Held down, the lift hurries, and everything on it. Let go, it eases back. */
   hurry(on, dt) { const b = this.busy; if (b?.kind !== 'lift' || b.done) return; b.haste += ((on || this.held ? HASTE : 1) - b.haste) * (1 - Math.exp(-dt / .7)); b.L.rate = b.L.speed * b.haste; }
@@ -160,6 +169,7 @@ export class Life {
     const due = this.queue.filter(q => q[0] <= now); this.queue = this.queue.filter(q => q[0] > now); due.forEach(q => q[1]()); this.target = live && close && this.busy?.kind !== 'scope' ? this.find(S, over && !foot) : live && mode === 'free' && sp < 6 && !S.air && !(S.down > 0) && !this.busy ? this.find(S, over) : null; this.flight(dt);
     if (this.busy?.kind === 'scope') { const b = this.busy; b.zoom += (1 - b.zoom) * (1 - Math.exp(-dt / .5)); this.sky.zoom = b.list[b.i].land ? 0 : clamp(b.zoom * 1.6 - .5); }
     if (!live) return; if (foot && sp > .4) { this.trod += sp * dt; const skins = S.skins > .5, step = skins ? (.62 + .42 * Math.min(sp, 3.2)) / 2 : (.9 + .4 * Math.min(sp, 8)) / 2; if (this.trod > step) { this.trod -= step; this.sound.hit(16, skins ? .05 : clamp(sp / 7), S.snow); } }
+    if (S.skate > .5) { const k = Math.floor(S.stride * 2 + .25); if (k !== this.strode) { this.strode = k; this.sound.hit(16, .12, S.snow); } }
     if (close) this.murmur(dt, S); else if (sp > 3 && !(S.down > 0)) this.shout(dt, S); if (mode === 'race' && !close && (this.jeer -= dt) < 0) {
       // Each of the others once at most
       const q = rivals.find(r => !this.jeered.has(r.id) && Math.hypot(r.x - S.x, r.z - S.z) < 10 && !(r.down > 0)); if (!q) { this.jeer = .6; return; } this.jeered.add(q.id); const words = this.talk.deck(RIVALS).draw(this.about()); this.talk.say(q.id, () => this.on.rival(q.id), words, { stay: 2.4, aside: true }); this.voice(q.id / 6, words, q.x, q.z); this.jeer = 32 + 20 * Math.random(); this.rest(); }

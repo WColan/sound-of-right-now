@@ -41,9 +41,17 @@ A free ride starts on foot at the base, facing the summit. Every trail and all t
 
 ## Uphill
 
-In free ride, going up takes speed. From 54 km/h a rider climbs 7 to 8 m, from 29 km/h about 2.5 m, and from walking pace almost nothing. Tucking and boosting add little on a slope. Out of speed, the rider comes to a stop across the slope.
+In free ride, coasting up takes speed. From 54 km/h a rider climbs 7 to 8 m, from 29 km/h about 2.5 m. Out of speed, the rider comes to a stop across the slope.
 
-Skins are for climbing: `Put on skins`, standing or stopped on snow. The skis stay on the snow and slide, the heels lift, and the poles are used in turn. A snowboard comes apart into two halves. Straight up they hold to about 28°, less on ice. Steeper slopes need crossing back and forth. Skins climb about 13 m a minute and boots about 9 m. Riding takes them off.
+| Way up | Steepest | Speed on a 15% slope |
+|---|---|---|
+| Skating on skis | 30% | 3.4 m/s |
+| Pushing a snowboard with one foot | 14% | Too steep |
+| Walking, running | 115% | 3.1 m/s, 6 m/s |
+| Skins, hurrying | 52% | 3.6 m/s, 6.5 m/s |
+
+- **Skating**: keep the tuck control held as the speed runs out. From a stop, look up the slope first. Boost lengthens the stride.
+- **Skins**: `Put on skins`, standing or stopped on snow. The skis stay on the snow and slide, the heels lift, and the poles are used in turn. A snowboard comes apart into two halves. Steeper slopes need crossing back and forth. Riding takes them off.
 
 Timed runs start at the top and keep SNOW's handling.
 
@@ -54,6 +62,12 @@ The radio towers stand where they do on the mountain. They have one surprise.
 ## Modes
 
 Time trial, race and tricks run from the top of one trail to the bottom, by way of the trails it leads into.
+
+## People
+
+About 880 people stand and sit around the mountain, no two the same, and a different lot each day. Everyone has a name, clothes, skis or a snowboard, and things to say. 127 of them have lines of their own.
+
+On a lift there is someone new beside you each time, with 43 conversations between them, taken in order so that none repeats until all have been heard. Some are parts of one story, told by different people.
 
 ## Amos
 
@@ -68,7 +82,7 @@ Always Sugarloaf's, wherever the player is. The device's location is never asked
 |  | Keyboard and trackpad | Touch | Xbox, PlayStation | Nintendo Switch |
 |---|---|---|---|---|
 | Steer | A D, ← → | Left thumb | Left stick | Left stick |
-| Tuck for speed | W, ↑ | Left thumb up | Stick up | Stick up |
+| Tuck for speed, skate uphill | W, ↑ | Left thumb up | Stick up | Stick up |
 | Slow, stop | S, ↓ | Left thumb down | Stick down | Stick down |
 | Jump | Hold and release Space | Right side, hold and release | A / ✕ | Hold and release B |
 | Spin, flip | A D W S while holding Space, or in the air | Left thumb while holding | Left stick while holding | Left stick while holding |

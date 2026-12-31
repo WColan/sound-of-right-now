@@ -4,7 +4,7 @@ import { GLSL, U } from './light.js';
 import { SURFACE } from './ground.js';
 import { figure } from './figure.js';
 import { BRASS, DARK, Mold, STEEL, STONE, WARM, WOOD, col, frac, pick, solid } from './mold.js';
-import { FOLK } from './talk.js';
+import { deal } from './people.js';
 
 const GAY = ['#c8412f', '#e0a52a', '#2f7f8a', '#3b5f9a', '#d2602b', '#7a4a8c'];
 /** How to make each thing. `m` is already standing at it. */
@@ -82,11 +82,11 @@ export class Scenery extends Group {
     this.glow = new ShaderMaterial({ vertexShader: GLOW.v, fragmentShader: GLOW.f, uniforms: { ...U, uH: { value: 800 } }, transparent: true, depthWrite: false, blending: 2 }); const card = (f, wide, tall, blend) => new ShaderMaterial({ vertexShader: CARD, fragmentShader: f, uniforms: { ...U, uWide: { value: wide }, uTall: { value: tall } }, transparent: true, depthWrite: false, side: 2, ...blend }); this.flame = card(FLAME, .85, 1.9, { blending: 5, blendSrc: 201, blendDst: 205 }); this.smoke = card(SMOKE, 1.7, 6.5, {});
   }
   clear() { for (const c of [...this.children]) { this.remove(c); c.geometry?.dispose(); c.dispose?.(); } this.guest = null; this.near = []; this.hits = new Map(); }
-  build(info) {
+  build(info, day = 0) {
     this.clear(); const { core } = this, all = core.things(info).filter(t => t.kind !== 'pylon'), size = 320, chunk = new Map(), folk = [], glow = [], dummy = [], shade = [], fires = [], smokes = [];
     const mold = (x, z) => { const k = `${Math.floor(x / size)},${Math.floor(z / size)}`; if (!chunk.has(k)) chunk.set(k, new Mold()); return chunk.get(k); };
     for (const t of all) {
-      t.cap = Math.min(1, Math.max(0, core.snow(t.x, t.z))); if (t.cap < .15) t.cap = 0; const { kind } = t; if (kind === 'person' || kind === 'sitter' || kind === 'calm') folk.push({ calm: kind === 'calm', x: t.x, y: core.height(t.x, t.z) + (kind === 'calm' ? .09 : 0), z: t.z, a: Math.atan2(-t.dx, -t.dz), home: Math.atan2(-t.dx, -t.dz), v: t.v, sit: kind === 'calm' ? 2 : +(kind === 'sitter'), act: 0, till: 0, size: FOLK[Math.floor(t.v * 7919) % FOLK.length].name === 'Pip' ? .64 : .90 + .16 * frac(t.v * 7) }); if (kind === 'dummy') { dummy.push(t); continue; }
+      t.cap = Math.min(1, Math.max(0, core.snow(t.x, t.z))); if (t.cap < .15) t.cap = 0; const { kind } = t; if (kind === 'person' || kind === 'sitter' || kind === 'calm') folk.push({ calm: kind === 'calm', x: t.x, y: core.height(t.x, t.z) + (kind === 'calm' ? .09 : 0), z: t.z, a: Math.atan2(-t.dx, -t.dz), home: Math.atan2(-t.dx, -t.dz), v: t.v, sit: kind === 'calm' ? 2 : +(kind === 'sitter'), act: 0, till: 0, size: 1 }); if (kind === 'dummy') { dummy.push(t); continue; }
       if (kind === 'person' || kind === 'sitter') shade.push([t.x, t.z, 1.7, 0]); if (kind === 'calm') shade.push([t.x, t.z, 1.05, 2]); if (kind === 'seat' || kind === 'cairn') shade.push([t.x, t.z, kind === 'seat' ? .9 : .7, 2]);
       MAKE[kind]?.(mold(t.x, t.z).at(t), t); if (kind === 'fire') { glow.push([t.x, t.y + .7, t.z, 1, .45, .12, 6.5]); fires.push(t.x, t.y + .04, t.z, 1); smokes.push(t.x, t.y + 1.3, t.z, .8); }
       if (kind === 'mast') { glow.push([t.x, t.y + t.h + 3.2, t.z, 1, .10, .05, -9]); shade.push([t.x, t.z, t.h, 0]); }
@@ -95,6 +95,8 @@ export class Scenery extends Group {
     { const m = new Mold().at({ x: 0, y: 0, z: 0, dx: 0, dz: -1, v: .3, cap: 0 }); MAKE.sitter(m); this.stool = new Mesh(m.done(), this.solid); this.stool.visible = false; this.add(this.stool); }
     for (const [list, mat, o] of [[smokes, this.smoke, 12], [fires, this.flame, 13]]) if (list.length) { const g = new InstancedBufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3)); g.setIndex([0, 1, 2, 0, 2, 3]); g.setAttribute('aF', new InstancedBufferAttribute(new Float32Array(list), 4)); g.instanceCount = list.length / 4; const m = new Mesh(g, mat); m.frustumCulled = false; m.renderOrder = o; this.add(m); }
     this.shadows = shade; for (const m of chunk.values()) if (m.p.length) this.add(new Mesh(m.done(), this.solid));
+    // Who they all are, a different lot each day. Those by the lifts are met first.
+    { const ends = core.map.lifts.flatMap(l => [l.a, l.b]), far = f => ends.reduce((a, [x, z]) => Math.min(a, Math.hypot(x - f.x, z - f.z)), 1e9); deal(folk.map(f => [far(f), f]).sort((a, b) => a[0] - b[0]).map(q => q[1]), day); }
     // People: fine ones nearby, simple ones further off, none beyond that
     this.all = all; this.folks = folk; this.people = folk.length; this.seen = 1e9;
     this.crowds = [[.026, 10], [.045, 48], [.10, 260]].map(([fine, most]) => { const g = figure(fine, true).clone(); g.setAttribute('aQ', new InstancedBufferAttribute(new Float32Array(most * 4), 4)); g.setAttribute('aR', new InstancedBufferAttribute(new Float32Array(most * 4), 4)); const m = new InstancedMesh(g, this.folk, most); m.frustumCulled = false; m.room = most; m.count = 0; this.add(m); return m; });

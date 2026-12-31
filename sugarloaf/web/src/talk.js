@@ -1,10 +1,11 @@
 // What people on the mountain say, and the bubbles they say it in.
 // A line is text, or [when it may be said, text]. {words} are filled in from how things are right now.
 import { AMOS } from './amos.js';
+import { enrol, lines, person } from './people.js';
 const KEYS = ['C', 'D♭', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'], MODES = ['Lydian', 'major', 'Mixolydian', 'Dorian', 'minor', 'Phrygian'];
 const cold = c => c.temp < 2, hot = c => c.temp > 24, weekday = c => !/^S/.test(c.day), moon = c => c.moonUp && c.clear, stars = c => c.night && c.clear;
 
-/** Ten people. Which one someone is never changes. */
+/** The first ten people. Everyone else is in people.js. */
 export const FOLK = [
   { name: 'Ines', lines: [ // keeps the lift going
     'I fix the lift. It fixes me. We take turns.',
@@ -107,9 +108,58 @@ export const FOLK = [
     'I keep a list of everything I’ve seen. You’re between a finch and a different finch.'] },
 ];
 
+enrol(FOLK);
+
+/** What anyone might say here and nowhere else */
+export const LOCAL = lines(`
+That’s the Bigelow Range over there. I’ve been calling it “those ones” for years.
+On a clear day you can see Katahdin from the top. On the other days you can see your gloves.
+I came for a weekend in 1986. I still haven’t unpacked properly.
+You can ski off the back from the summit. You can’t ski back on.
+[windy] {wind} km/h down here. So don’t ask what it’s doing at the summit.
+[windy] They might put the top lift on hold. Sugarloaf keeps its hat on when it wants to.
+[cold] {temp}. That’s what we call “firm” around here.
+[cold] {temp}, and there’s a man over there in shorts. There’s always a man in shorts.
+They say it’s the only place in the East you can ski above the trees. I went up. No trees. I checked.
+The trees at the top are about up to my knee, and older than my grandmother.
+Half these trails are named after logging. The other half feel like it.
+Tote Road goes on for miles. I set off this morning. I’ve had lunch since.
+You can take Tote Road from the top all the way to the bottom. It’s the long way. It’s the right way.
+Hayburner’s where I found out I’m not as good as I thought. It was very fair about it.
+Narrow Gauge isn’t narrow. I don’t know why nobody’s said anything.
+I did Bubblecuffer once. I don’t know what it cuffs. I think it was me.
+There’s a moose about. Big, blue, very polite. He held a door for me.
+Amos shook my hand this morning. I’ve not washed the mitten.
+It’s two and a half hours from the nearest anything. That’s why it’s good.
+If you drive here at night, mind the moose. The other sort. They don’t hold doors.
+You drive round that last bend and there it is, all at once. I say “oh” every time. Every time.
+King Pine side’s quiet. I shouldn’t have told you that.
+I like it over on West Mountain. It’s the slowest lift. You get to finish your sentences.
+[clear] You could count every tree on Bigelow today. I got to nine.
+[snowing] It’s coming in from the north-west. That’s the good direction. I read it on a mug.
+[mild] {temp}. That’s spring. Somebody’ll be cooking something in the car park.
+The river down there’s the Carrabassett. You can spell it however you like. Everybody does.
+I asked for directions and he said “up”. I asked again and he said “upper”.
+Everyone here’s got a sticker of this place on their car. I saw one in Portugal.
+I’ve been up every lift today except one. I’m saving it. It’s good to have something.
+My uncle cut some of these trails. He says that one’s crooked because of a sandwich.
+There’s radio masts on the summit. If you stand still up there you feel like you’re about to be on.
+[stars] No towns out here. That’s why there’s so many stars. They’ve got nowhere else to go.
+[night] The groomers go out about now. From the village they look like slow stars.
+[weekday] {day}. The mountain’s ours. I’d wave at somebody, but there’s only you.
+[weekend] {day}’s the busy one. I had to wait for nearly a whole minute.
+[fast] {top} km/h! I hope that was on something wide.
+The snowfields hold it late. I’ve skied up there in May, in a T-shirt, on my own two sunburnt arms.
+I don’t trust a forecast from anyone who can’t see the summit from their window.
+`);
+
 /** Shouted at someone going past. Short enough to read on the move. */
 export const SHOUTS = [
   'Nice line!', 'Knees! Knees!', 'Left! Other left!', 'That was my sandwich spot!', 'Loud jacket!', 'Don’t tell my chiropractor!', 'I felt that from here!', 'You’re doing amazing. Whatever it is.', 'Go on then!', 'Lovely stuff!', 'Is it always this steep?', 'Wrong way! No, wait. Right way.', 'I could do that! I won’t.', 'Tell the bottom I said hi!', 'You’re in my photo now!', 'Someone’s late!',
+  'Yes! That!', 'Looking good!', 'Save some for me!', 'Room for one more?', 'Mind the ice! It moves!', 'Wave if you’re all right!', 'I’ll have what they’re having!', 'You dropped your— no you didn’t!', 'Beautiful!', 'Send it! Gently!', 'Oh, that’s how you do it!', 'Say hello to Gerald!', 'Have you seen a red pole?', 'Was that the dog?', 'Lunch is at one!', 'Keep going!', 'Bend something!', 'That way’s nicer!', 'Good morning! Or whatever it is!', 'I was just about to do that!', 'Elbows!', 'Show-off! Do it again!', 'Don’t look at me, look at that!', 'Wheeeee!', 'Hiya!', 'You’ve got a fan!', 'It’s all downhill from here!', 'Lovely turn! Have you got another?',
+  [c => c.kmh > 85, 'Somebody’s got a dinner booking!'], [c => c.kmh > 85, 'I’ve lost my eyebrows!'], [c => c.kmh > 95, '{kmh}! My car doesn’t do {kmh}!'], [c => c.kmh > 95, 'Hello-goodbye!'],
+  [c => c.kmh < 25, 'That’s the right speed!'], [c => c.kmh < 25, 'You’ll see more that way!'], [c => c.trick, 'Who taught you that?'], [c => c.trick, 'I felt sick and proud!'], [c => c.trick, 'Encore!'],
+  [c => c.crash, 'Nobody saw! I saw!'], [c => c.crash, 'You found the soft bit!'], [c => c.crash, 'Up you get!'], [c => c.crash, 'I do that one too!'], [c => c.night, 'Follow the shiny bit!'], [c => c.snowing, 'Free refills!'], [c => c.wind > 35, 'What? I can’t hear you!'],
   [c => c.kmh > 85, '{kmh} km/h! I saw that!'], [c => c.kmh > 85, 'Slow d— never mind!'], [c => c.kmh > 95, 'What was that?'], [c => c.kmh > 85, 'Your hat’s still at the top!'],
   [c => c.kmh < 25, 'No rush!'], [c => c.kmh < 25, 'I’ve seen glaciers with more hurry.'], [c => c.kmh < 25, 'Lovely day for a walk!'],
   [c => c.trick, '{trick}! Again!'], [c => c.trick, 'Do that again, I blinked!'], [c => c.trick, 'Ten out of eight!'], [c => c.trick, 'My turn next!'],
@@ -118,9 +168,9 @@ export const SHOUTS = [
   [cold, '{temp} and no scarf?'], [hot, '{temp}! In a helmet!'], [c => c.rain > .05, 'You’re wet! We’re all wet!'], [c => c.snowing, 'It’s going down your neck!'], [c => c.wind > 35, 'Hold on to your face!'],
   [c => c.kit === 1, 'Two planks! Greedy!'], [c => c.boost, 'Is that legal?'],
 ];
-export const RIVALS = ['On your left.', 'You again.', 'See you at the bottom.', 'That’s my line. You can borrow it.', 'I’m not racing. I’m winning.', 'Don’t mind me.', 'I had soup before this. Pray for us both.', 'After you. No, after me.', 'Is that your top speed or your polite one?', 'Tell my mum I was in front.'];
-export const HIT = ['Hey! …Good arm.', 'I’ve got no gloves and a long memory.', 'You’ll never prove it was you. I will.', 'Right in the biscuit.', 'That’s how friendships start.', 'Do it again and I’m telling the mountain.', 'You were aiming at the tree. We’ll say you were aiming at the tree.'];
-export const GARY = ['GARY! NO!', 'He had a family!', 'That took all morning!', 'Gary would’ve wanted this.'];
+export const RIVALS = ['Sorry! Not sorry! Bit sorry!', 'Nice jacket. Bye.', 'I’ve got a sandwich riding on this.', 'Is this the finish? Is that?', 'You first. Then me, slightly before you.', 'My legs have gone. I’m doing this on principle.', 'Don’t look now, I’m catching you.', 'I can hear you smiling.', 'We should do this again. After I win.', 'Watch this bit. I fall over here.', 'Same time tomorrow?', 'I told everyone I was good at this.','On your left.', 'You again.', 'See you at the bottom.', 'That’s my line. You can borrow it.', 'I’m not racing. I’m winning.', 'Don’t mind me.', 'I had soup before this. Pray for us both.', 'After you. No, after me.', 'Is that your top speed or your polite one?', 'Tell my mum I was in front.'];
+export const HIT = ['Oh, it’s like THAT, is it?', 'That went down my neck. All of it.', 'I was having such a nice day.', 'Ten points. Minus nine for the face.', 'My mother’s going to hear about this. She’ll be delighted.', 'You throw like someone with a brother.', 'Lucky shot. Do it again. No, don’t.', 'I felt that in my sandwich.', 'I’d started to trust you.', 'Fresh. Very fresh. Thank you.', 'I’ll get you at the bottom.', 'Is that your best one?','Hey! …Good arm.', 'I’ve got no gloves and a long memory.', 'You’ll never prove it was you. I will.', 'Right in the biscuit.', 'That’s how friendships start.', 'Do it again and I’m telling the mountain.', 'You were aiming at the tree. We’ll say you were aiming at the tree.'];
+export const GARY = ['Not Gary!', 'He was just standing there!', 'I gave him that hat!', 'We’ll build him again. We always do.', 'He never hurt anybody.', 'That’s three Garys this week.', 'He looked so calm.', 'He’s everywhere now. That’s nice, in a way.','GARY! NO!', 'He had a family!', 'That took all morning!', 'Gary would’ve wanted this.'];
 
 /** Everything a line may mention, from the state of the world */
 export function context({ s = {}, w = {}, info, S, hill, tz, sky, kit, trick, crash, aurora }) {
@@ -143,7 +193,7 @@ export class Deck {
 export class Talk {
   constructor(box) { this.box = box; this.now = []; this.decks = new Map(); }
   deck(list) { if (!this.decks.has(list)) this.decks.set(list, new Deck(list)); return this.decks.get(list); }
-  who(v) { return v === 'amos' ? AMOS : FOLK[Math.floor(v * 7919) % FOLK.length]; }
+  who(v) { return v === 'amos' ? AMOS : person(v); }
   /** `at` gives the place in the world to speak from. A speaker's new line replaces their last. */
   /** `aside`: a line of small text at the edge of the sky, for when the slope has to stay in sight. Only ever one thing at a time. */
   say(id, at, words, { name = '', stay = 0, aside = false } = {}) {
