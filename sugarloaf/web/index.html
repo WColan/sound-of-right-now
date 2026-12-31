@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#0b1020">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Sugarloaf">
+<link rel="apple-touch-icon" href="./icon-180.png">
+<link rel="manifest" href="./app.webmanifest">
+<meta name="description" content="Ski and snowboard game on Sugarloaf Mountain, Maine, built from lidar elevation, aerial imagery and mapped trails and lifts.">
+<title>Sugarloaf</title>
+<link rel="stylesheet" href="./src/style.css">
+</head>
+<body class="door">
+<canvas id="view"></canvas>
+<main id="door">
+  <button id="d-menu">Menu</button>
+  <h1>Sugarloaf</h1>
+  <p id="line">&nbsp;</p>
+  <p id="more">&nbsp;</p>
+  <div class="row"><button id="go" class="big">Ride</button><button id="d-map" class="big quiet">Trail map</button></div>
+</main>
+<div id="watch" role="button" aria-label="Title"><span></span></div>
+<div id="talk" aria-live="polite"></div>
+<div id="hud" aria-hidden="true">
+  <div id="speed"><b>0</b><span>km/h</span><div id="boost"><p>Boost <b id="b-pct">0%</b><em id="b-gain"></em></p><div><i id="b-was"></i><i id="b-new"></i><i id="b-now"></i></div></div></div>
+  <div id="tally"><b></b><span></span><small></small></div>
+  <div id="calls"></div><div id="count"></div><dl id="tips"></dl>
+</div>
+<div id="sight" hidden><div><b></b><dl></dl></div></div>
+<div id="timer" role="timer" aria-label="Meditation"></div>
+<div id="chips"></div>
+<button id="b-stop">Menu</button><button id="trail"></button><button id="tuner" hidden>WTOS 105.1 FM<small>Stop</small></button><button id="b-view">View</button><button id="t-boost" aria-label="Boost"><span>Boost</span><span id="t-pct">0%</span></button>
+<section id="stop" class="panel" aria-label="Menu" hidden>
+  <h2 id="s-place">&nbsp;</h2><p id="s-now">&nbsp;</p>
+  <div class="row"><button id="b-on" class="big">Resume</button><button id="b-again" class="big">Restart</button></div>
+  <div class="set"><span>Mode</span><div class="pick" id="modes" role="group" aria-label="Mode"></div></div>
+  <div class="set" id="start-set"><span>Start</span><div class="pick" id="starts" role="group" aria-label="Start"></div></div>
+  <div class="set" id="trail-set"><span id="trail-word">Trail</span><div class="step"><button id="f-prev" aria-label="Previous trail">‹</button><div><b id="f-name"></b><small id="f-more"></small></div><button id="f-next" aria-label="Next trail">›</button></div><button id="b-map">Trail map</button></div>
+  <div class="set"><span>Equipment</span><div class="pick" id="kits" role="group" aria-label="Equipment"></div></div>
+  <div class="set" id="group-set" hidden><span id="group-n"></span><div id="group-list"></div></div>
+  <div class="set"><span>View</span><div class="pick" id="views" role="group" aria-label="View"></div></div>
+  <div class="set"><span>Camera speed</span><div class="pick" id="senses" role="group" aria-label="Camera speed"></div></div>
+  <div class="set"><span>Camera returns</span><div class="pick" id="backs" role="group" aria-label="Camera returns"></div></div>
+  <div class="set" id="radio-set" hidden><span>WTOS 105.1 FM</span><div class="pick"><button id="b-radio">Stop</button></div></div>
+  <details><summary>Controls</summary><dl id="keys"></dl></details>
+  <div class="row"><button id="b-moments">Moments</button><button id="b-data" aria-controls="data">Details</button><button id="b-menu" hidden>Title</button><button id="b-close">Close</button></div>
+  <small><a id="b-sources" href="sources.html" target="_blank" rel="noopener">Sources</a></small>
+</section>
+<section id="done" class="panel" aria-label="Results" hidden><h2></h2><dl></dl><div class="row"><button id="e-again" class="big">Again</button><button id="e-next" class="big">Next trail</button><button id="e-map" class="big">Trail map</button><button id="e-menu" class="big">Title</button></div></section>
+<section id="moments" class="panel album" aria-label="Moments" hidden>
+  <h2>Moments</h2>
+  <div class="row"><button id="m-keep" class="big">Keep this moment</button><button id="m-close" class="big">Close</button><button id="m-copy">Save a copy</button><button id="m-load">Load a copy</button></div><small id="m-where"></small>
+  <div id="m-list"></div><p id="m-none">None yet</p><button id="m-more">More</button><input id="m-file" type="file" accept=".json,application/json" hidden>
+</section>
+<section id="moment" class="panel album" aria-label="Moment" hidden><img id="o-pic" alt=""><div><h2 id="o-name"></h2><dl id="o-rows"></dl><div class="row"><button id="o-go" class="big">Ride this trail</button><button id="o-back" class="big">Back</button><button id="o-drop">Delete</button></div></div></section>
+<aside id="data" aria-label="Details" hidden><dl></dl></aside>
+<section id="map" aria-label="Trail map" hidden><div id="map-view"><canvas id="map-draw"></canvas></div><i id="map-ring" hidden></i><div id="map-bar"><div><b id="map-name"></b><small id="map-more"></small></div><div class="row"><button id="map-go" class="big">Ride</button><button id="map-close" class="big">Close</button></div></div></section>
+<section id="lifts" class="panel" aria-label="Lifts" hidden><h2>Lifts</h2><div id="lift-list"></div><div class="row"><button id="lifts-close" class="big">Close</button></div></section>
+<div id="veil"></div>
+<div id="lost" role="alert" hidden><p>Graphics stopped</p><button id="b-lost" class="big">Reload</button></div>
+<script type="module" src="./src/game.js"></script>
+</body>
+</html>
