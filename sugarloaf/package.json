@@ -1,0 +1,8 @@
+{
+  "name": "sugarloaf",
+  "private": true,
+  "type": "module",
+  "scripts": { "dev": "vite web --port 5292 --strictPort --host 127.0.0.1", "build": "vite build web", "test": "node --test web/test/*.test.mjs" },
+  "dependencies": { "three": "0.188.0" },
+  "devDependencies": { "vite": "^7.3.1" }
+}

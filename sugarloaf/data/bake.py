@@ -119,6 +119,11 @@ ROADS = {"primary": 11, "residential": 7, "service": 5, "unclassified": 7, "pede
 paved = paint(lambda d, to: ([d.line(to(line(e)), fill=255, width=int(ROADS[tag(e, "highway")] / 1.5 + .5)) for e in roads], [d.polygon(to(line(e)), fill=255) for e in lots if len(e["geometry"]) > 3]))
 water = paint(lambda d, to: [d.polygon(to(line(e)), fill=255) for e in OSM if e["type"] == "way" and tag(e, "natural") == "water" and len(e["geometry"]) > 3])
 houses = [e for e in OSM if e["type"] == "way" and tag(e, "building") and len(e["geometry"]) > 3 and tag(e, "building") not in ("roof",)]
+def gap(P, q):   # from a point to an outline, 0 inside it
+    A, B = P, np.roll(P, -1, 0); d = B - A; t = np.clip(((q - A) * d).sum(1) / np.maximum((d * d).sum(1), 1e-9), 0, 1); up = (A[:, 1] > q[1]) != (B[:, 1] > q[1]); x = A[:, 0] + (q[1] - A[:, 1]) * d[:, 0] / np.where(d[:, 1] == 0, 1e-9, d[:, 1])
+    return 0.0 if (up & (q[0] < x)).sum() % 2 else float(np.hypot(*(A + d * t[:, None] - q).T).min())
+# What stands over the end of a lift is its station, which the game draws open, with the chairs going through
+ends = [line(e)[k] for e in lifts_osm for k in (0, -1)]; stations = [e for e in houses if any(gap(line(e)[:-1], q) < 3 for q in ends)]; houses = [e for e in houses if e not in stations]; print("stations", [tag(e, "name") for e in stations])
 built = paint(lambda d, to: [d.polygon(to(line(e)), fill=255) for e in houses])
 # Car parks are mapped by their lanes alone, so the rest comes from the photographs: bare, below the lifts, and not a trail
 ndvi = (A[..., 3] - A[..., 0]) / (A[..., 3] + A[..., 0] + 1); gz = fine[1] + np.arange(fine[3])[:, None] * 1.5

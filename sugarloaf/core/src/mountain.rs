@@ -119,7 +119,8 @@ impl World {
 /// What one corner of the picture needs to know. `ice` below nothing is bare rock.
 #[derive(Clone, Copy, Default)]
 #[repr(C)]
-pub struct Point { pub y: f32, pub coarse: f32, pub nx: f32, pub nz: f32, pub sun: f32, pub piste: f32, pub snow: f32, pub ice: f32 }
+pub struct Point { pub y: f32, pub coarse: f32, pub nx: f32, pub nz: f32, pub sun: f32, pub piste: f32, pub snow: f32, pub ice: f32, /// Metres right of the middle of the nearest trail, and along it; a million where that isn't worked out.
+    pub u: f32, pub d: f32 }
 #[derive(Clone, Copy, Debug)]
 pub struct Tree { pub x: f32, pub z: f32, pub h: f32, /// 0 spruce or fir, 1 birch or maple, 2 boulder
     pub kind: u8 }
@@ -153,6 +154,8 @@ impl Mountain {
     }
     /// The trail nearest to a point, preferring the run chosen
     pub fn nearest(&self, x: f32, z: f32) -> Near { let a = self.along(x, z, None); if a.out < 1.0 && a.d > -20.0 && a.d < self.len + 20.0 { a } else { let b = self.w.nearest(x, z); if a.out < b.out { a } else { b } } }
+    /// Metres left before the closely measured ground ends
+    pub fn edge(&self, x: f32, z: f32) -> f32 { self.w.h[0].within(x, z) }
     pub fn clear(&mut self) { self.kickers.clear(); self.rails.clear(); self.things.clear(); for n in self.near.iter_mut() { n.clear(); } self.trees.borrow_mut().clear(); }
     pub fn add_kicker(&mut self, k: Kicker) { let i = self.kickers.len() as u16; self.note_near(k.x + k.dx * k.len * 0.5, k.z + k.dz * k.len * 0.5, k.len * 0.5 + k.w + 1.0, 0, i); self.kickers.push(k); }
     pub fn add_rail(&mut self, r: Rail) { let i = self.rails.len() as u16; self.note_near((r.a.x + r.b.x) * 0.5, (r.a.z + r.b.z) * 0.5, (r.a - r.b).len() * 0.5, 1, i); self.rails.push(r); }
@@ -227,8 +230,9 @@ impl Mountain {
             let c = (j + 1) * M + i + 1; let n = v3(h[c - 1] - h[c + 1], 2.0 * step, h[c - M] - h[c + M]).unit();
             let (a, b) = ((i / 4).min(Q - 2), (j / 4).min(Q - 2)); let (fx, fy) = (i as f32 / 4.0 - a as f32, j as f32 / 4.0 - b as f32);
             let s = (l[b * Q + a] * (1.0 - fx) + l[b * Q + a + 1] * fx) * (1.0 - fy) + (l[(b + 1) * Q + a] * (1.0 - fx) + l[(b + 1) * Q + a + 1] * fx) * fy;
-            let (x, z) = (x0 + i as f32 * step, z0 + j as f32 * step); out[j * (N + 1) + i] = Point { y, coarse, nx: n.x, nz: n.z, sun: s, piste: self.w.worn(x, z).0, snow: self.snow(x, z), ice: self.wet(x, z) - self.w.is(x, z, ROCK) };
+            let (x, z) = (x0 + i as f32 * step, z0 + j as f32 * step); out[j * (N + 1) + i] = Point { y, coarse, nx: n.x, nz: n.z, sun: s, piste: self.w.worn(x, z).0, snow: self.snow(x, z), ice: self.wet(x, z) - self.w.is(x, z, ROCK), u: 1e6, d: 0.0 };
         } }
+        if step < 2.5 && out.iter().any(|p| p.piste > 0.05) { for (k, p) in out.iter_mut().enumerate() { let q = self.w.nearest(x0 + (k % (N + 1)) as f32 * step, z0 + (k / (N + 1)) as f32 * step); (p.u, p.d) = (q.u, q.d); } }
     }
     /// What stands in this cell, if anything
     pub fn tree(&self, i: i32, j: i32) -> Option<Tree> { let k = (i >> 3, j >> 3); let at = ((j & 7) * 8 + (i & 7)) as usize; if let Some(c) = self.trees.borrow().get(&k) { return c[at]; } let mut c = Box::new([None; 64]); for q in 0..64 { c[q as usize] = self.grow(k.0 * 8 + (q & 7), k.1 * 8 + (q >> 3)); } let t = c[at]; let mut all = self.trees.borrow_mut(); if all.len() > 2500 { all.clear(); } all.insert(k, c); t }

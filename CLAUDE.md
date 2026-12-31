@@ -1,12 +1,13 @@
 # Sound of Right Now — Claude Instructions
 
-## Three Apps in This Repository
+## Apps in This Repository
 
 | App | Folder | Version | README | Deploy | Site |
 |---|---|---|---|---|---|
 | Sound of Right Now (original) | `src/` | `src/version.js` | `README.md` | Built from `main` by Vercel | https://sound-of-right-now.vercel.app |
 | Sound of Now | `now/` | `now/VERSION` | `now/README.md` | `sh deploy.sh now` | https://sound-of-now.vercel.app |
 | SNOW | `ride/` | `ride/VERSION` | `ride/README.md` | `sh deploy.sh snow` | https://snow-now.vercel.app |
+| Sugarloaf | `sugarloaf/` | `sugarloaf/VERSION` | `sugarloaf/README.md` | Not deployed | |
 
 - Work on one app at a time and keep changes inside its folder. Read its README first.
 - Deploy `now/` and `ride/` only with `deploy.sh`. A plain `vercel deploy` here goes to the original site.

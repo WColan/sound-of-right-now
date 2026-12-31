@@ -19,6 +19,8 @@ impl Default for Input { fn default() -> Input { Input { steer: 0.0, pitch: 0.0,
 #[repr(u8)]
 pub enum Kind { Jump, Land, Trick, Crash, Up, RailOn, RailOff, Near, Note, Phrase, Finish, Split, Missed, Smash, Stop, Foot, Brush }
 pub type Event = (Kind, [f32; 8]);
+/// Metres inside the end of the measured ground where a free ride turns back
+const EDGE: f32 = 40.0;
 
 #[derive(Clone, Debug)]
 pub struct Rider {
@@ -95,6 +97,8 @@ impl Rider {
     fn face(&self) -> V3 { let a = self.yaw - 1.45 * self.skid; v3(a.sin(), 0.0, -a.cos()) }
     fn downhill(&self, m: &Mountain) -> f32 { let n = m.ground(self.p.x, self.p.z).1; if n.x * n.x + n.z * n.z > 0.004 { n.x.atan2(-n.z) } else { let g = m.toward(self.at.d, self.at.lane); g.x.atan2(-g.z) } }
 
+    /// Too far away to go on. Riding freely, only the end of the measured ground is; otherwise the run is what counts.
+    fn lost(&self, m: &Mountain) -> bool { if self.open { m.edge(self.p.x, self.p.z) < EDGE } else { self.at.out > 260.0 || self.off_run > 140.0 } }
     pub fn step(&mut self, m: &Mountain, i: Input, ev: &mut Vec<Event>) {
         let dt = DT; let steer = i.steer.clamp(-1.0, 1.0); let ski = self.kit == 1; self.t += dt; let speed = self.v.len(); self.top = self.top.max(speed); self.safe -= dt; self.off_rail -= dt; self.near -= dt; self.brushed -= dt;
         self.landed *= (-dt / 0.35f32).exp(); if !self.air && self.rail < 0 && self.chain_left > 0.0 { self.chain_left -= dt; if self.chain_left <= 0.0 { self.chain = 0; } }
@@ -113,7 +117,9 @@ impl Rider {
         if self.rail < 0 && self.off_rail <= 0.0 { self.catch_rail(m, i.beat, ev); }
         self.bump_into(m, ev);
         self.line(m, ev);
-        let lost = self.at.out > 260.0 || !self.open && self.off_run > 140.0; self.still = if self.v.len() < 0.9 && !self.finished && self.calm < 0.3 && i.brake < 0.1 && !self.parked && !(self.open && self.over) { self.still + dt } else { 0.0 };
+        let lost = self.lost(m); self.still = if self.v.len() < 0.9 && !self.finished && self.calm < 0.3 && i.brake < 0.1 && !self.parked && !(self.open && self.over) { self.still + dt } else { 0.0 };
+        // Out in the woods, coming to a halt is only that: stay there
+        if self.still > 3.0 && self.open && !lost && !self.air && self.at.out > 12.0 { self.still = 0.0; self.parked = true; self.hold = 0.0; self.v = V3::default(); ev.push((Kind::Stop, [0.0; 8])); }
         if (lost || self.still > 3.0) && self.down <= 0.0 { self.recover(m, ev); }
     }
     /// Over the finish
@@ -228,7 +234,7 @@ impl Rider {
         let k = 1.0 - (-dt / if self.air { 0.6 } else { 0.11f32 }).exp(); let vy = self.v.y; self.v.y = 0.0; self.v = self.v.lerp(v, k); let was = self.p; let mut p = self.p + self.v * dt;
         for (gap, to) in [m.obstacle(p).map(|o| (o.0, o.1)), m.wall(p)].into_iter().flatten() { if gap < 0.32 { p = p - to * (0.32 - gap).min(0.12); } }
         for (_, t) in m.things_near(p) { if matches!(t.kind, Kit::Person | Kit::Sitter | Kit::Fire | Kit::Table | Kit::Dummy | Kit::Scope | Kit::Rack | Kit::Calm | Kit::Cairn) { let r = match t.kind { Kit::Fire => 1.0, Kit::Table => 0.95, _ => 0.62 }; let q = v3(p.x - t.x, 0.0, p.z - t.z); let l = q.len(); if l < r && l > 0.01 { p += q * ((r - l) / l); } } }
-        if self.at.out > 220.0 && m.nearest(p.x, p.z).out > self.at.out { p = v3(was.x, p.y, was.z); self.v = V3::default(); }
+        let far = if self.open { let e = m.edge(p.x, p.z); e < EDGE + 20.0 && e < m.edge(was.x, was.z) } else { self.at.out > 220.0 && m.nearest(p.x, p.z).out > self.at.out }; if far { p = v3(was.x, p.y, was.z); self.v = V3::default(); }
         let h = m.floor_height(p); if p.y > h + 0.45 || self.air { let vy = (if self.air { vy } else { 0.0 }) - GA * dt; p.y += vy * dt; self.v.y = vy; self.air = p.y > h; if !self.air { self.landed = (-vy / 11.0).clamp(0.0, 1.0); p.y = h; self.v.y = 0.0; } } else { p.y = h; self.v.y = 0.0; }
         self.air_time = if self.air { self.air_time + dt } else { 0.0 }; let go = v3(p.x - was.x, 0.0, p.z - was.z).len(); self.gait += go; self.p = p; let sp = v3(self.v.x, 0.0, self.v.z).len(); if sp > 0.3 { let to = self.v.x.atan2(-self.v.z); self.yaw += wrap(to - self.yaw, TAU) * (1.0 - (-dt / 0.10f32).exp()); } self.fwd = self.heading(); self.up = self.up.lerp(UP, 0.10).unit();
         self.line(m, ev);
@@ -292,7 +298,7 @@ let k = self.crouch; let w = self.wind; let ski = self.kit == 1; if released { s
             if self.rise >= 1.0 { self.down = 0.0; self.rise = 0.0; self.safe = 1.6; self.still = 0.0; self.v = self.heading().flat(n).unit() * 3.2; ev.push((Kind::Up, [0.0; 8])); }
         }
         self.fwd = self.heading().flat(self.up).unit();
-        if self.at.out > 260.0 { self.recover(m, ev); }
+        if self.lost(m) { self.recover(m, ev); }
     }
 }
 
@@ -403,6 +409,14 @@ mod tests {
     }
     #[test]
     fn hitting_a_tree_hurts() { let m = bare(like(2, 9.0)); let mut hit = 0; for k in 0..20 { let mut r = Rider::start(&m, 0.0, 0); r.open = true; let mut ev = vec![]; while r.t < 40.0 { let mut i = follow(&m, &r, &Style::plain()); if r.t > 10.0 { i.steer = if (r.t * 0.4 + k as f32) % 2.0 < 1.0 { 0.7 } else { -0.35 }; } r.step(&m, i, &mut ev); } hit += r.falls; } println!("{hit} falls in 20 careless runs"); assert!(hit > 5); }
+    /// Riding freely, the whole mountain is open: far from every trail nothing moves you but the slope
+    #[test]
+    fn free_to_go_anywhere() {
+        let m = bare(like(1, 14.0)); let mut far = vec![]; let mut x = -2100.0; while x < 2800.0 { let mut z = -4300.0; while z < 600.0 { if m.edge(x, z) > 400.0 && m.nearest(x, z).out > 330.0 && m.ground(x, z).1.y < 0.97 { far.push((x, z)); } z += 160.0; } x += 160.0; }
+        assert!(far.len() > 20, "{} places far from any trail", far.len()); let mut gone = 0.0f32;
+        for &(x, z) in &far { let mut r = Rider::start(&m, 0.0, 0); r.open = true; r.place(&m, x, z); let down = m.fall(x, z).0; r.yaw = down.x.atan2(-down.z); r.v = down * 6.0; let from = r.p; let mut ev = vec![]; while r.t < 25.0 { let was = r.p; r.step(&m, Input::default(), &mut ev); let l = (r.p - was).len(); assert!(l < 1.2, "moved {l} m in one step at {x}, {z}"); } gone = gone.max((r.p - from).len()); }
+        println!("{} places, up to {gone:.0} m from where it began", far.len()); assert!(gone > 80.0);
+    }
     /// Straight down through bumps at an ordinary pace: jolted, not thrown
     #[test]
     fn moguls_do_not_throw_you() { let w = world(); let i = (0..w.runs.len()).find(|&i| w.trails[i].bumps && w.trails[i].len() > 350.0).unwrap(); let mut c = Course::new(w, i, 3, &tune()); c.m.kickers.clear(); let mut r = Rider::start(&c.m, 0.0, 0); let mut ev = vec![]; let mut air = 0.0; while !r.finished && r.t < 400.0 { let n = follow(&c.m, &r, &Style::plain()); r.step(&c.m, n, &mut ev); if r.air { air += DT; } } println!("trail {i}: {:.0} s, {air:.1} in the air, {} falls", r.t, r.falls); assert!(air / r.t < 0.15 && r.falls == 0); }

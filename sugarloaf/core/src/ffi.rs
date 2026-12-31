@@ -29,7 +29,7 @@ pub unsafe extern "C" fn ride_new(world: *const f64, unix: f64, day: i32, run: i
     let m = WORLD.expect("ride_world comes first"); let c = Course::new(m, (run.max(0) as usize).min(m.runs.len() - 1), day as i64, &theme(&s)); let r = Rider::start(&c.m, 0.0, 0); let mut close: HashMap<(i32, i32), Vec<u16>> = HashMap::new(); for (k, n) in c.notes.iter().enumerate() { close.entry(square(n.p)).or_default().push(k as u16); }
     Box::into_raw(Box::new(Game { was: r.clone(), taken: vec![0; c.notes.len()], close, c, r, i: Input::default(), left: 0.0, next: 0, streak: 0, got: 0, whole: 0, rivals: vec![], going: false, auto: 0, ace: Ace::default(), ev: vec![], out: vec![], tile: vec![Point::default(); (N + 1) * (N + 1)], list: Vec::with_capacity(7 * MOST), st: [0.0; RIDER], kit: 0, splits: 0, seat: None }))
 }
-const MOST: usize = 14000;
+const MOST: usize = 26000;
 fn square(p: V3) -> (i32, i32) { ((p.x / 16.0).floor() as i32, (p.z / 16.0).floor() as i32) }
 #[no_mangle] pub unsafe extern "C" fn ride_free(g: *mut Game) { drop(Box::from_raw(g)); }
 /// To the top: 0 snowboard or 1 skis, how many rivals, and whether the ride goes on past the finish
@@ -54,7 +54,7 @@ pub unsafe extern "C" fn ride_restart(g: *mut Game, kit: i32, rivals: i32, open:
 /// Sit somewhere, facing a way. Nothing moves the rider until they get up.
 #[no_mangle] pub unsafe extern "C" fn ride_sit(g: *mut Game, x: f32, y: f32, z: f32, yaw: f32) { (*g).seat = Some((v3(x, y, z), yaw)); }
 /// Stand up, on foot, on the ground at a point
-#[no_mangle] pub unsafe extern "C" fn ride_stand(g: *mut Game, x: f32, z: f32) { let g = &mut *g; if g.seat.take().is_none() { return; } let r = &mut g.r; r.place(&g.c.m, x, z); r.v = V3::default(); r.foot = true; r.parked = false; r.air = false; g.was = r.clone(); }
+#[no_mangle] pub unsafe extern "C" fn ride_stand(g: *mut Game, x: f32, z: f32) { let g = &mut *g; let Some((_, yaw)) = g.seat.take() else { return }; let r = &mut g.r; r.place(&g.c.m, x, z); r.yaw = yaw; r.fwd = v3(yaw.sin(), 0.0, -yaw.cos()); r.v = V3::default(); r.foot = true; r.parked = false; r.air = false; g.was = r.clone(); }
 /// Every light back, and the finish ahead again, without moving the rider
 #[no_mangle] pub unsafe extern "C" fn ride_renew(g: *mut Game) { let g = &mut *g; g.taken.fill(0); g.next = 0; g.streak = 0; g.got = 0; g.whole = 0; g.splits = 0; g.r.renew(); g.was = g.r.clone(); }
 /// Fill some of the boost
@@ -129,7 +129,7 @@ pub unsafe extern "C" fn ride_step(g: *mut Game, secs: f32) -> *const f32 { let 
 #[no_mangle] pub unsafe extern "C" fn ride_things(g: *mut Game) -> *const f32 { let g = &mut *g; g.list.clear(); for t in &g.c.m.things { g.list.extend([t.kind as u8 as f32, t.x, t.y, t.z, t.dx, t.dz, t.w, t.l, t.h, t.tilt, t.v, t.top as u8 as f32]); } g.list.as_ptr() }
 /// Seven numbers a note: place, tone, taken, which note, lane
 #[no_mangle] pub unsafe extern "C" fn ride_notes(g: *mut Game) -> *const f32 { let g = &mut *g; g.list.clear(); for n in &g.c.notes { g.list.extend([n.p.x, n.p.y, n.p.z, n.tone as f32, g.taken[n.id as usize] as f32, n.id as f32, n.lane as f32]); } g.list.as_ptr() }
-/// 33 by 33 points of eight numbers: height, height one level coarser, normal x and z, sun, piste, snow, ice
+/// 33 by 33 points of ten numbers, in the order of `Point` in mountain.rs
 #[no_mangle] pub unsafe extern "C" fn ride_tile(g: *mut Game, x: f32, z: f32, size: f32, sx: f32, sy: f32, sz: f32) -> *const f32 { let g = &mut *g; g.c.m.tile(x, z, size, v3(sx, sy, sz), &mut g.tile); g.tile.as_ptr() as *const f32 }
 /// Trees and rocks within `r` metres: x, y, z, height, variation, kind, snow
 #[no_mangle]

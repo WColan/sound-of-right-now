@@ -96,6 +96,17 @@
         "ride/dist-artifact"
       ],
       "port": 5293
+    },
+    {
+      "name": "sugarloaf",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "--prefix",
+        "sugarloaf",
+        "run",
+        "dev"
+      ],
+      "port": 5292
     }
   ]
 }

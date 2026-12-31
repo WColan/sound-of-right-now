@@ -6,4 +6,3 @@ live/
 # Copied or built by build.sh
 web/public/now.wasm
 web/public/world.bin.gz
-web/public/sources.html
