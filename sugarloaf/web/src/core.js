@@ -29,6 +29,8 @@ export async function core() {
     /** Carried on something, set down on foot, everything ahead again, and boost given */
     sit: (a, b, c, yaw) => x.ride_sit(g, a, b, c, yaw), stand: (a, b) => x.ride_stand(g, a, b), skins: on => x.ride_skins(g, +on), renew: () => x.ride_renew(g), treat: k => x.ride_treat(g, k), kit: k => x.ride_kit(g, k),
     step: s => named(STATE, f(x.ride_step(g, s), STATE.length)), rival: k => named(STATE, f(x.ride_rival(g, k), STATE.length)),
+    /** Those who have come along, in places 1 to 4: how they ride is a style from people.js */
+    pal: (k, a, b, yaw, kit, foot, w) => x.ride_mate(g, k, a, b, yaw, kit, foot, w.side, w.ahead, w.swing, w.beat, w.most, w.flair, w.hop, w.tuck, w.seed), palAway: k => x.ride_mate_away(g, k), palOff: k => x.ride_mate_off(g, k), palSit: (k, a, b, c, yaw) => x.ride_mate_sit(g, k, a, b, c, yaw), palStand: (k, a, b) => x.ride_mate_stand(g, k, a, b), palState(k) { const p = x.ride_mate_state(g, k); return p ? named(STATE, f(p, STATE.length)) : null; },
     events() { const c = x.ride_events(g), a = f(x.ride_out(g), c * 9), o = []; for (let i = 0; i < c; i++) o.push([EVENT[a[i * 9]], ...a.slice(i * 9 + 1, i * 9 + 9)]); return o; },
     height: (a, b) => x.ride_height(g, a, b), snow: (a, b) => x.ride_snow(g, a, b),
     /** A point `u` metres right of the middle of a trail, the way it goes there, half its width, and the day's line. Lane 0 is the run; lane i + 1 is trail i. */

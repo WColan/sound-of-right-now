@@ -107,9 +107,9 @@ export class Scenery extends Group {
   /** Knocked over: returns where */
   smash(i) { const h = this.hits.get(i); if (!h || h.gone) return null; h.gone = true; const [im, k, , d] = h; this.m4.makeScale(0, 0, 0); im.setMatrixAt(k, this.m4); im.instanceMatrix.needsUpdate = true; return d; }
   again() { for (const h of this.hits?.values() ?? []) { const [im, k, m] = h; h.gone = false; im.setMatrixAt(k, m); im.instanceMatrix.needsUpdate = true; } }
-  /** Choose which people to draw, and how finely. A guest, such as someone beside you on the lift, always comes first. */
+  /** Choose which people to draw, and how finely. A guest, such as someone beside you on the lift, always comes first. Those who have come along are drawn elsewhere (group.js). */
   gather({ x, z }) {
-    this.seen = z; this.seenX = x; const n = [0, 0, 0], list = []; this.near = []; for (const f of this.folks) { const l = Math.hypot(f.x - x, f.z - z); if (l < 420) list.push([l, f]); } list.sort((a, b) => a[0] - b[0]); if (this.guest) list.unshift([0, this.guest]);
+    this.seen = z; this.seenX = x; const n = [0, 0, 0], list = []; this.near = []; for (const f of this.folks) { if (f.left) continue; const l = Math.hypot(f.x - x, f.z - z); if (l < 420) list.push([l, f]); } list.sort((a, b) => a[0] - b[0]); if (this.guest && !this.guest.own) list.unshift([0, this.guest]);
     for (const [l, f] of list) { let k = l < 17 ? 0 : l < 42 ? 1 : 2; while (k < 2 && n[k] >= this.crowds[k].room) k++; if (n[k] >= this.crowds[k].room) break; const g = this.crowds[k].geometry.attributes, i = n[k]++; g.aQ.array.set([f.x, f.y, f.z, f.a], i * 4); g.aR.array.set([f.v, f.sit, f.act, f.size], i * 4); if (k < 2 && !f.calm) this.near.push([f, k, i]); }
     this.crowds.forEach((m, k) => { m.count = n[k]; m.geometry.attributes.aQ.needsUpdate = m.geometry.attributes.aR.needsUpdate = true; });
   }

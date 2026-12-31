@@ -67,6 +67,8 @@ Time trial, race and tricks run from the top of one trail to the bottom, by way 
 
 About 880 people stand and sit around the mountain, no two the same, and a different lot each day. Everyone has a name, clothes, skis or a snowboard, and things to say. 127 of them have lines of their own.
 
+Anyone can be asked to ride with you: stand near them and choose Invite. About one in eight says no, and means it for ten minutes. Up to four come along. Each has their own way of riding, on skis or a snowboard: straight and fast, long carves, short turns, slow and careful, and so on. They follow where you go, wait when you stop, catch up when they are left behind, take the lift with you (one beside you, the rest on the next chairs) and sit down at a fire when you do. The menu lists the group and how each of them rides. To part, choose Say goodbye there or beside them. Going back to the title ends the group. Timed runs and races are ridden without them, and they never change your own run.
+
 On a lift there is someone new beside you each time, with 43 conversations between them, taken in order so that none repeats until all have been heard. Some are parts of one story, told by different people.
 
 ## Amos
@@ -105,6 +107,7 @@ Always Sugarloaf's, wherever the player is. The device's location is never asked
 | Walk | W A S D | Left thumb | Left stick | Left stick |
 | Run | Shift | Thumb further | Right trigger | ZL or ZR |
 | Talk, use | E, F | Buttons | A / ✕, B / ○ | A, B |
+| Invite | G | Button | RB / R1 | R |
 | Skins on, off | T | Button | B / ○ | B |
 | Throw a snowball | J | Button | X / □ | Y |
 | Look around | Click and drag, or two fingers | Drag, right side | Right stick | Right stick |
@@ -137,6 +140,8 @@ venv/bin/python data/bake.py src look    # Writes the two files, and pictures to
 |---|---|
 | `data/fetch.py` `bake.py` `geo.py` | Downloads the sources and makes the mountain |
 | `core/src/mountain.rs` | The measured mountain: height, cover, trails and walls at any point |
+| `core/src/mate.rs` | Those who ride with you |
+| `web/src/people.js`, `chats.js`, `group.js` | Who there is, conversations on the lift, and the group |
 | `core/src/course.rs` | The day's ramps, rails, notes and people |
 | `core/src/ride.rs` | Riding, as in SNOW, with the whole mountain open |
 | `web/src/ground.js` `plants.js` `village.js` | Snow and distance, trees, buildings |
