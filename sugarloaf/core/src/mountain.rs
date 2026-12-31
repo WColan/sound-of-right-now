@@ -17,9 +17,9 @@ pub struct Thing { pub kind: Kit, pub x: f32, pub y: f32, pub z: f32, pub dx: f3
 pub enum Kit { House, Cabin, Logs, Person, Sitter, Fire, Table, Lamp, Flag, Dummy, Machine, Tent, Crate, Fence, Arch, Boat, Tower, Stall, Rack, Lights, Block, Hut, Scope,
     /// Someone sitting still, a flat stone to sit on (`h` 1 among others, 0 alone), and stones piled beside it
     Calm, Seat, Cairn,
-    /// What holds up a lift
-    Pylon }
-impl Kit { pub fn solid(self) -> bool { use Kit::*; matches!(self, House | Cabin | Logs | Machine | Tent | Crate | Boat | Tower | Stall | Block | Hut | Pylon) } }
+    /// What holds up a lift, and a radio tower
+    Pylon, Mast }
+impl Kit { pub fn solid(self) -> bool { use Kit::*; matches!(self, House | Cabin | Logs | Machine | Tent | Crate | Boat | Tower | Stall | Block | Hut | Pylon | Mast) } }
 
 /// Metres between the points of a trail
 pub const STEP: f32 = 4.0;

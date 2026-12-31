@@ -4,7 +4,7 @@ export const N = 32, POINT = 10;
 const STATE = ['x', 'y', 'z', 'fx', 'fy', 'fz', 'ux', 'uy', 'uz', 'vx', 'vy', 'vz', 'lean', 'crouch', 'air', 'airTime', 'spin', 'slip', 'load', 'landed', 'finished', 'turned', 'd', 'above', 'flip', 'grab', 'rail', 'down', 'meter', 'boost', 'score', 'chain', 'chainLeft', 'kit', 't', 'top', 'best', 'falls', 'snow', 'eta', 'got', 'streak', 'whole', 'place', 'rise', 'calm', 'wet', 'fell', 'tuck', 'skid', 'windx', 'windy', 'parked', 'foot', 'gait', 'hold', 'aim', /** Trail underfoot, metres outside it, metres outside the run, metres along that trail */ 'trail', 'out', 'off', 'at'];
 const INFO = ['len', 'drop', 'par', 'points', 'notes', 'jumps', 'rails', 'tones', 'lanes', 'things', 'marks'];
 /** What can stand on the mountain, in the order of `Kit` in mountain.rs */
-export const KIT = ['house', 'cabin', 'logs', 'person', 'sitter', 'fire', 'table', 'lamp', 'flag', 'dummy', 'machine', 'tent', 'crate', 'fence', 'arch', 'boat', 'tower', 'stall', 'rack', 'lights', 'block', 'hut', 'scope', 'calm', 'seat', 'cairn', 'pylon'];
+export const KIT = ['house', 'cabin', 'logs', 'person', 'sitter', 'fire', 'table', 'lamp', 'flag', 'dummy', 'machine', 'tent', 'crate', 'fence', 'arch', 'boat', 'tower', 'stall', 'rack', 'lights', 'block', 'hut', 'scope', 'calm', 'seat', 'cairn', 'pylon', 'mast'];
 export const EVENT = ['jump', 'land', 'trick', 'crash', 'up', 'railOn', 'railOff', 'near', 'note', 'phrase', 'finish', 'split', 'missed', 'smash', 'stop', 'foot', 'brush'];
 export const RATE = ['green', 'blue', 'black', 'double'];
 const named = (keys, a) => { const o = {}; for (let i = 0; i < keys.length; i++) o[keys[i]] = a[i]; o.speed = Math.hypot(o.vx, o.vy, o.vz); return o; };

@@ -10,7 +10,8 @@ import { Village } from './village.js';
 import { Lifts } from './lifts.js';
 import { Signs, mark } from './signs.js';
 import { Amos } from './amos.js';
-import { LIFT, RATES, TrailMap, about } from './map.js';
+import { LIFT, RATES, TrailMap, about, sort } from './map.js';
+import { Radio, WTOS } from './radio.js';
 import { Falling, Notes, Spray, Track } from './effects.js';
 import { Sky, lights } from './sky.js';
 import { Life } from './life.js';
@@ -126,12 +127,16 @@ const boost = {
     for (const e of [box, $('t-boost')]) { e.classList.toggle('on', !!using); e.classList.toggle('full', m > .995); e.classList.toggle('none', m < .005); e.classList.toggle('dry', !!asked && m < .005); }
   },
 };
-/** The trail underfoot and how hard it is, always in sight. Off the trails, the nearest one and how far. Tapping it opens the map. */
+/** The mark for a lift: two seats on a rope */
+function chair() { const c = document.createElement('canvas'); c.width = 44; c.height = 48; c.className = 'mark'; const g = c.getContext('2d'); g.fillStyle = '#c01f2e'; g.beginPath(); g.roundRect(3, 5, 38, 38, 9); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 3.2; g.lineCap = g.lineJoin = 'round'; g.beginPath(); g.moveTo(9, 15); g.lineTo(35, 11); g.moveTo(22, 13); g.lineTo(22, 22); g.moveTo(13, 35); g.lineTo(13, 22); g.lineTo(31, 22); g.lineTo(31, 35); g.moveTo(13, 31); g.lineTo(31, 31); g.stroke(); return c; }
+/** On a lift, which one, and how long is left. Otherwise the trail underfoot and how hard it is, always in sight. Off the trails, the nearest one and how far. Tapping it opens the map. */
 const where = { on: -2, was: -2, wait: 0, text: '', reset() { this.on = this.was = -2; this.wait = 0; this.text = ''; }, tick(dt) {
+  const b = life.busy; if (b?.kind === 'lift') { const { L } = b, s = b.left > 90 ? `${Math.round(b.left / 60)} min` : `${Math.max(1, Math.round(b.left / 10)) * 10} s`, more = `${sort(L)} · ${count(G.height(L.ax, L.az))} to ${count(G.height(L.bx, L.bz))} m · ${s} left`; if (b.done || this.text === more) return; this.text = more; this.put(chair(), L.name, more); return; }
   const i = S.trail; if (i < 0 || !trails[i]) return; if (i !== this.was) { this.was = i; this.wait = this.on < 0 ? 0 : .45; } if (i !== this.on && (this.wait -= dt) <= 0) this.on = i; if (i !== this.on) return;
   const off = S.out > (this.off ? 3 : 9), hard = RATES[RATE[trails[i].rate]], more = off ? `${hard} · ${count(Math.max(1, Math.round(S.out / 10)) * 10)} m away` : hard; this.off = off; if (!off && S.out < 2 && trails[i].name && run && !run.ways.includes(trails[i].name)) run.ways.push(trails[i].name);
-  if (this.text === i + more) return; this.text = i + more; const s = document.createElement('small'); s.textContent = more; $('trail').replaceChildren(sign(i), document.createTextNode(faceName(i)), s);
-} };
+  if (this.text === i + more) return; this.text = i + more; this.put(sign(i), faceName(i), more);
+}, put(mark, name, more) { const s = document.createElement('small'); s.textContent = more; $('trail').replaceChildren(mark, document.createTextNode(name), s); } };
+const radio = new Radio((...a) => call(...a, true));
 $('trail').onclick = () => { $('trail').blur(); chart.open(); };
 const plus = n => mode === 'free' ? '' : ` +${n}`;
 function happen([what, a, b, c, d, e, f, g, h]) {
@@ -199,8 +204,8 @@ let slow = 0, good = 0;
 function adapt(ms) { if (ms > 100) return; if (ms > 21) { slow++; good = 0; } else { slow = Math.max(0, slow - .4); good++; } if (slow > 30 && q > .5) { q = Math.max(.5, q * .87); slow = 0; adapt.wait = Math.min(7200, (adapt.wait || 1200) * 2); } if (good > (adapt.wait || 1200) && q < 1) { q = Math.min(1, q / .87); good = 0; } }
 let told = 0, boosting = 0; const BASE = { free: 0, trial: .24, race: .34, tricks: .16 };
 function tell() {
-  if (now - told < .03 || !sound.node) return; told = now; const title = phase === 'door' && !show.on, on = (title || show.on || phase === 'ride' || phase === 'count' || (phase === 'done' && $('done').hidden)) && !paused, s = clamp(S.speed / 33), k = clamp(S.speed / 26) ** 1.5; const flow = phase === 'count' ? .2 : clamp(BASE[mode] + k * .44 + Math.min(.22, S.chain * .055) + S.boost * .18 + Math.min(.12, S.streak * .012)) * (1 - .8 * clamp(S.calm) * clamp(1.3 - S.speed / 14));
-  sound.tell([on ? s : 0, on && !title ? flow : 0, S.air && S.airTime > .12 ? 1 : 0, clamp(S.slip / 6), S.rail, S.boost, S.down > 0 ? 1 : 0, 1 - S.snow, S.lean, on ? 1 : 0, title ? 0 : 1, life.hush]); if (S.boost && !boosting && on && !title) sound.hit(10); boosting = S.boost;
+  if (now - told < .03 || !sound.node) return; told = now; const title = phase === 'door' && !show.on, on = (title || show.on || phase === 'ride' || phase === 'count' || (phase === 'done' && $('done').hidden)) && !paused, s = clamp(S.speed / 33), k = clamp(S.speed / 26) ** 1.5; const flow = phase === 'count' ? .2 : clamp(BASE[mode] + k * .44 + Math.min(.22, S.chain * .055) + S.boost * .18 + Math.min(.12, S.streak * .012)) * (radio.on ? 0 : 1) * (1 - .8 * clamp(S.calm) * clamp(1.3 - S.speed / 14));
+  sound.tell([on ? s : 0, on && !title ? flow : 0, S.air && S.airTime > .12 ? 1 : 0, clamp(S.slip / 6), S.rail, S.boost, S.down > 0 ? 1 : 0, 1 - S.snow, S.lean, on ? 1 : 0, title || radio.on ? 0 : 1, life.hush]); if (S.boost && !boosting && on && !title) sound.hit(10); boosting = S.boost;
 }
 /** Everything on screen fades while someone sits, and comes back when they touch anything */
 let touched = 0; for (const n of ['pointerdown', 'pointermove', 'keydown', 'touchstart']) addEventListener(n, () => { touched = performance.now(); }, { passive: true, capture: true });
@@ -218,8 +223,9 @@ function hands(i, dt) {
 /** Buttons for what can be done right here */
 function chips() {
   const box = $('chips'), on = phase === 'ride' && !paused, c = on ? life.chips(S, run.over) : []; if (on && run.over && !life.busy && S.speed < 8) { c.push({ key: 'R', pad: '⧉', label: 'Again', act: () => fade(begin) }); c.push({ key: 'N', pad: 'LB', label: 'Next trail', act: next }); } if (on && board.may) { c.push({ key: 'C', pad: 'LB', label: 'Lifts', act: () => board.open() }); c.push({ key: 'M', pad: '⧉', label: 'Trail map', act: () => chart.open() }); }
-  const how = input.kind, sign = how + c.map(x => x.key + x.label).join(); if (chips.sign === sign) return; chips.sign = sign; body.classList.toggle('choice', c.length > 0); box.classList.toggle('aloft', life.busy?.kind === 'lift'); box.replaceChildren(...c.map(x => { const b = document.createElement('button'); if (how !== 'Touch') { const k = document.createElement('kbd'); k.textContent = how === 'Keyboard' ? x.key : input.mark(x.pad); b.append(k); } b.append(x.label); b.onpointerdown = e => e.stopPropagation(); b.onclick = () => { b.blur(); x.act(); }; return b; }));
+  const how = input.kind, sign = how + c.map(x => x.key + x.label).join(); if (chips.sign === sign) return; chips.sign = sign; body.classList.toggle('choice', c.length > 0); box.classList.toggle('aloft', life.busy?.kind === 'lift'); box.replaceChildren(...c.map(x => { const b = document.createElement('button'); if (how !== 'Touch') { const k = document.createElement('kbd'); k.textContent = how === 'Keyboard' ? x.key : input.mark(x.pad); b.append(k); } b.append(x.label); b.onpointerdown = e => { e.stopPropagation(); x.hold?.(true); }; b.onclick = () => { b.blur(); x.act?.(); }; return b; }));
 }
+for (const n of ['pointerup', 'pointercancel', 'blur']) addEventListener(n, () => { if (life) life.held = false; });
 /** Every lift, nearest first. Choosing one goes to its foot and onto the next chair. */
 const board = { get on() { return !$('lifts').hidden; }, get may() { return mode === 'free' && phase === 'ride' && !paused && !life.busy && S.down <= 0 && (S.foot > .5 || S.parked > .5 || S.calm > .3 && S.speed < 6); },
   open() {
@@ -235,7 +241,7 @@ $('lifts-close').onclick = () => board.close();
 const rim = { near: false, tick() { const g = G.cover[0], far = (g.n - 1) * g.step, l = Math.min(S.x - g.x0, g.x0 + far - S.x, S.z - g.z0, g.z0 + far - S.z); if (l < 160 && !this.near) call('Edge of map', `${Math.max(10, Math.round((l - 40) / 10) * 10)} m`); this.near = l < (this.near ? 260 : 160); } };
 const next = () => fade(() => { face = after(); chose(); load(); begin(); });
 let fading = false, off = false; function fade(f) { if (fading) return false; fading = true; $('veil').classList.add('on'); setTimeout(() => { try { f(); } finally { $('veil').classList.remove('on'); fading = false; } }, params.has('still') ? 0 : 420); return true; }
-const act = {
+const act = { radio,
   env: () => ({ s: state, w: here.world, info, S, hill: hill(), tz: HOME.tz, sky: skyNow, kit, aurora, face }), call, fade, jolt: k => { jolt = Math.max(jolt, k); }, kit: swap, ride: () => { fake = { with: { jump: 1 }, left: .15 }; }, off: () => { fake = { with: { pitch: 1 }, left: 1.3 }; }, heard: h => save.put('heard', h), rival: id => { const r = field.at?.[id - 1] ?? S; return { x: r.x, y: r.y + 2.15, z: r.z }; },
   /** Off the lift: on foot where it ends. The same ride goes on. */
   top(L) { const was = run, had = S.meter, [x, z, yaw] = lifts.off(L); mode = 'free'; begin(() => land(x, z, yaw)); if (was) { Object.assign(run, { ways: was.ways, top: was.top, air: was.air }); G.treat(had - S.meter); } call(L.name, `${count(G.height(L.bx, L.bz))} m`, true); },
@@ -254,8 +260,8 @@ $('b-lost').onclick = () => location.reload();
 function tick(ms, draw = true) {
   const raw = ms - (last || ms), dt = clamp(raw / 1000, 0, .05); last = ms; input.playing = (phase === 'ride' || phase === 'count') && !paused && !map?.on; const quiet = ready && S && calm(); input.walk = ready && S && phase === 'ride' && (S.foot > .5 || !!life.busy); input.stay = !!quiet; input.air = !!S?.air; input.speed = S?.speed ?? 0; input.eta = S?.eta ?? 9; input.over = phase === 'ride' && (!!run?.over || board.may); const i = input.read(dt); if (!ready || !S) return; map.point(input.last === 'Controller' ? input.push : [0, 0], dt); const t0 = performance.now(); now = ms / 1000 % 3600;
   if (raw > 0 && raw < 1000) { log.t.push(raw); if (log.t.length > 600) log.t.shift(); if (!document.hidden) adapt(raw); } size(); U.uT.value = now; spray.material.uniforms.uNow.value = now; spray.material.uniforms.uH.value = gl.domElement.height * 1.0; const b = sound.beat; U.uBeat.value = b === 9 ? .3 : Math.exp(-3.2 * (b < 0 ? b + sound.len : b) / sound.len);
-  if (!paused && !gone) {
-    if (phase === 'count') counting(dt); lifts.move(dt); life.carry(dt); if (phase === 'ride' && (!params.has('auto') || quiet)) { hands(i, dt); i.beat = b; i.view = way + input.turn; G.input(i); } else if (!show.on) G.auto(); S = G.step(dt); const ev = G.events(); if (phase === 'ride') { run.tape.add(S); if (S.air) run.air += dt; rim.tick(); } ev.forEach(happen);
+  radio.hush(paused || phase === 'door', dt); if (!paused && !gone) {
+    if (phase === 'count') counting(dt); life.hurry(i.boost > .5, dt); lifts.move(dt); life.carry(dt); if (phase === 'ride' && (!params.has('auto') || quiet)) { hands(i, dt); i.beat = b; i.view = way + input.turn; G.input(i); } else if (!show.on) G.auto(); S = G.step(dt); const ev = G.events(); if (phase === 'ride') { run.tape.add(S); if (S.air) run.air += dt; rim.tick(); if (radio.passing(S) && !radio.on) call(WTOS.name, 'Radio tower', true); } ev.forEach(happen);
     if (phase === 'door' && S.finished && !show.on) attract(); show.tick(dt); look(dt); me.pose(S, dt, true); notes.lean(S); track.add(S, now); spray.from(S, dt, now);
     const others = []; for (let k = 0; k < field.n; k++) { const r = G.rival(k); others.push(Object.assign(r, { id: k + 1 })); rivals[k].pose(r, dt); U.uOthers.value[k].set(r.x, r.y, r.z, 1); if (Math.hypot(r.x - S.x, r.z - S.z) < 60) spray.from(r, dt, now, .35); }
     if (run?.ghost && phase === 'ride') { const o = run.ghost.at(S.t); ghost.visible = !!o && !o.over && Math.hypot(o.x - S.x, o.z - S.z) > 1.2; if (o) ghost.pose(o, dt); }
@@ -339,12 +345,12 @@ async function start() {
 function pause(on = !paused) { if (phase !== 'ride' && phase !== 'count') return; if (!on && dirty) return start(); paused = on; $('stop').hidden = !on; body.classList.toggle('still', on); if (on) { sound.volume(0); picks(); list($('keys'), { ...GUIDE[input.kind], ...Object.fromEntries(Object.entries(WALK[input.kind]).filter(([k]) => !/Pause|Look/.test(k))) }); $('b-on').focus({ focusVisible: input.last !== 'Touch' }); } else { document.activeElement?.blur?.(); input.clear(); sound.wake()?.catch(() => {}); } }
 /** The same panel, from the title */
 function menu(on = !menuOpen) { menuOpen = on; $('stop').hidden = !on; $('door').classList.toggle('under', on); if (on) { picks(); list($('keys'), GUIDE[input.kind]); $('b-on').focus({ focusVisible: input.last !== 'Touch' }); } else $('go').focus({ focusVisible: false }); }
-const again = () => { if (phase === 'door' || map?.on || board.on) return; begin(); }, title = () => { sound.wake()?.catch(() => {}); $('stop').hidden = $('done').hidden = true; menuOpen = dirty = false; $('door').classList.remove('under'); mode = 'free'; from = 'base'; attract(); picks(); line(); };
+const again = () => { if (phase === 'door' || map?.on || board.on) return; begin(); }, title = () => { radio.stop(); sound.wake()?.catch(() => {}); $('stop').hidden = $('done').hidden = true; menuOpen = dirty = false; $('door').classList.remove('under'); mode = 'free'; from = 'base'; attract(); picks(); line(); };
 function set() { if (!ready) return; $('door').classList.remove('under'); start(); }
 /** The map, over whatever was there, and back to it */
 const chart = {
   /** Opened in the middle of a ride, it pauses it, and shows where you are */
-  open() { if (map.on) return; const riding = phase === 'ride' && !paused; this.from = riding ? 'ride' : !$('stop').hidden ? 'stop' : !$('done').hidden ? 'done' : ''; if (phase === 'count') return; if (riding) { paused = true; body.classList.add('still'); } else if (this.from) $(this.from).hidden = true; map.me = phase === 'ride' ? S : null; map.open(phase === 'ride' && trails[where.on] ? where.on : face); },
+  open() { if (map.on) return; const riding = phase === 'ride' && !paused; this.from = riding ? 'ride' : !$('stop').hidden ? 'stop' : !$('done').hidden ? 'done' : ''; if (phase === 'count') return; if (riding) { paused = true; body.classList.add('still'); } else if (this.from) $(this.from).hidden = true; map.me = phase === 'ride' ? S : null; map.open(phase === 'ride' && life.busy?.kind === 'lift' ? LIFT + life.busy.L.i : phase === 'ride' && trails[where.on] ? where.on : face); },
   close() { const back = this.from; map.close(); if (back === 'ride') { paused = false; body.classList.remove('still'); input.clear(); return; } if (back === 'stop') phase === 'door' ? menu(true) : $('stop').hidden = false; else if (back) $(back).hidden = false; $(back === 'stop' ? 'b-map' : phase === 'done' ? 'e-map' : 'd-map').focus({ focusVisible: false }); },
   /** A lift is boarded at once. A trail begins at its top. */
   async ride() { const L = map.lift && lifts.all[map.at - LIFT]; map.close(); menuOpen = false; $('door').classList.remove('under'); if (L) { if (phase !== 'ride' || mode !== 'free') { mode = 'free'; from = 'base'; await start(); } else { paused = false; body.classList.remove('still'); $('stop').hidden = true; sound.wake()?.catch(() => {}); } if (life.busy) life.leave(true); return life.board(L); } if (mode === 'free') from = 'trail'; if (map.at !== face) aimAt(map.at); set(); },
@@ -363,7 +369,7 @@ const middle = () => { if (map?.on) return chart.close(); if (board.on || album.
 input.on = { view: change, chart: middle, pause: () => map?.on ? chart.close() : board.on ? board.close() : album.on ? album.back() : phase === 'door' ? menu() : phase === 'done' ? 0 : pause(), again, any: () => phase === 'door' && !menuOpen && !map?.on && set(), act: k => phase === 'ride' && !paused && (life.act(k) || S.foot > .5 || !!life.busy), toss: () => { if (phase === 'ride' && !paused) life.toss(); }, pick: i => phase === 'ride' && !paused && life.pick(i), next: () => { if (board.may) board.open(); else if (phase === 'ride' && !paused && run.over && !life.busy) next(); }, nav, press: () => { if (!input.playing) { const f = document.activeElement; f?.matches?.('button,summary') ? f.click() : nav(0, 1); } }, back: () => { if (map?.on) chart.close(); else if (board.on) board.close(); else if (album.on) album.back(); else if (menuOpen) menu(false); else if (paused) pause(false); else if (phase === 'done') title(); } };
 // A controller's buttons bring the title back too, and do nothing else that time
 for (const k in input.on) { const f = input.on[k]; input.on[k] = (...a) => { touched = performance.now(); return show.on ? (show.stop(), true) : f(...a); }; }
-document.addEventListener('visibilitychange', () => { if (params.has('still')) return; if (document.hidden && !paused) { if (phase === 'ride' || phase === 'count') pause(true); else sound.volume(0); } else if (!document.hidden) { save.back(); if (sound.node) lock(); if (!paused && sound.node) sound.wake()?.catch(() => {}); } });
+document.addEventListener('visibilitychange', () => { if (document.hidden) radio.away(); if (params.has('still')) return; if (document.hidden && !paused) { if (phase === 'ride' || phase === 'count') pause(true); else sound.volume(0); } else if (!document.hidden) { save.back(); if (sound.node) lock(); if (!paused && sound.node) sound.wake()?.catch(() => {}); } });
 sound.onNote = e => sky.note(e, sound.latency); sound.onState = s => { state = s; };
 setInterval(() => { if (paused || !sound.node || !opened || document.hidden) return; if (sound.ctx.state !== 'running') { sound.ctx.resume().catch(() => {}); return; } if (performance.now() - sound.heard > 6000 || Math.abs(Date.now() / 1000 - sound.clock) > 3) sound.play(here.world); }, 4000);
 

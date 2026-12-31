@@ -33,10 +33,18 @@ fn park(m: &mut Mountain, r: &mut Rng, lane: usize) {
     }
 }
 
+/// The radio towers on the summit and the huts beside them, as the aerial photograph has them: where, half their size, height. The first is WTOS, 105.1 FM, whose aerials the FCC has at 1,324 m.
+const MASTS: [(f32, f32, f32, f32); 4] = [(-3.7, 14.6, 1.5, 38.0), (-68.7, 27.6, 1.1, 24.0), (-39.3, 74.5, 1.1, 27.0), (18.2, -0.5, 0.7, 7.0)];
+const HUTS: [(f32, f32, f32, f32, f32); 3] = [(5.6, 11.6, 6.2, 2.4, 0.12), (-76.4, 25.2, 1.7, 1.5, 0.35), (-33.6, 67.4, 4.4, 1.8, 0.62)];
+fn towers(m: &mut Mountain) {
+    for (i, (x, z, w, h)) in MASTS.into_iter().enumerate() { let y = m.w.land(x, z); m.add_thing(Thing { kind: Kit::Mast, x, y, z, dx: 0.0, dz: -1.0, w, l: w, h, tilt: 0.0, v: i as f32, top: false }); }
+    for (x, z, w, l, a) in HUTS { let y = m.w.land(x, z); m.add_thing(Thing { kind: Kit::Block, x, y, z, dx: a.sin(), dz: -a.cos(), w, l, h: 3.0, tilt: 0.0, v: 0.7, top: false }); }
+}
+
 fn build(m: &mut Mountain, r: &mut Rng) {
     m.clear(); m.set_bends(0.26 * r.range(0.85, 1.15), r.range(68.0, 92.0), r.range(0.0, 6.28), r.range(38.0, 52.0), r.range(0.0, 6.28));
     for l in &m.w.lifts { let k = m.w; for t in &l.towers { m.add_thing(Thing { kind: Kit::Pylon, x: t[0], y: k.land(t[0], t[1]), z: t[1], dx: 0.0, dz: -1.0, w: 0.42, l: 0.42, h: 9.0, tilt: 0.0, v: 0.0, top: false }); } }
-    for lane in 1..m.lanes.len() { if m.lanes[lane].park > 0 { park(m, r, lane); } }
+    towers(m); for lane in 1..m.lanes.len() { if m.lanes[lane].park > 0 { park(m, r, lane); } }
     dress(m, r); quiet(m);
 }
 

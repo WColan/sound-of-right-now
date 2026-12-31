@@ -26,6 +26,15 @@ const MAKE = {
     const N = 26, P = [[.07, .125], [.125, .155], [.163, .215], [.172, .285], [.158, .287], [.148, .22], [.11, .165], [0, .150]], lie = [[.3, -.95], [.72, -.7], [.97, -.25], [.9, .4], [-.6, .8], [-.95, .3], [-.6, .8], [0, 1]]; for (let k = 0; k < 7; k++) for (let i = 0; i < N; i++) { const g = [[k, i], [k + 1, i], [k + 1, i + 1], [k, i + 1]]; m.quad(...g.map(([j, n]) => [Math.cos(n / N * 6.2832) * P[j][0], P[j][1], 2.5 + Math.sin(n / N * 6.2832) * P[j][0]]), k > 3 ? BRASS.map(x => x * (k > 4 ? .5 : 1.2)) : BRASS, { cap: 0, f: 0, n: g.map(([j, n]) => [Math.cos(n / N * 6.2832) * lie[j][0], lie[j][1], Math.sin(n / N * 6.2832) * lie[j][0]]) }); }
     m.tube([.25, .135, 2.40], [.27, .15, 2.62], .012, .012, WOOD, { sides: 7, cap: 0 }); m.tube([.27, .15, 2.62], [.275, .155, 2.70], .022, .022, col('#7a2f2a'), { sides: 9, cap: 0, end: col('#7a2f2a') });
   },
+  // A steel lattice, narrower to the top, white with ice where the wind reaches it. The first carries the radio station's aerials.
+  mast(m, { w, h, v }) {
+    const ice = col('#d5dadd'), leg = u => w * (1 - .62 * u), tone = u => STEEL.map((x, k) => x + (ice[k] - x) * Math.min(1, u * 1.25)), n = Math.round(h / 3), C = [[-1, -1], [1, -1], [1, 1], [-1, 1]], at = (c, u) => [c[0] * leg(u), u * h, c[1] * leg(u)], thick = .035 + .022 * w, o = { sides: 5, cap: 0, thin: 1 };
+    for (let i = 0; i < n; i++) { const a = i / n, b = (i + 1) / n; for (let k = 0; k < 4; k++) { const c = C[k], d = C[(k + 1) % 4]; m.tube(at(c, a), at(c, b), thick * 1.7, thick * 1.6, tone(b), { sides: 6, cap: 0, thin: 1 }); m.tube(at(c, a), at(d, b), thick, thick, tone(b), o); m.tube(at(d, a), at(c, b), thick, thick, tone(b), o); m.tube(at(c, b), at(d, b), thick, thick, tone(b), o); } }
+    for (const c of C) m.box([c[0] * w, -.5, c[1] * w], [.35, .75, .35], STONE); m.tube([0, h - .5, 0], [0, h + 3.2, 0], .06, .035, ice, { sides: 6, cap: 0 });
+    const dish = (y, a, r) => { const s = leg(y / h) + .35, x = Math.cos(a), z = Math.sin(a); m.tube([x * s * .6, y, z * s * .6], [x * (s + .45), y, z * (s + .45)], r, r * .92, ice, { sides: 16, end: col('#eef1f2') }); }; if (h > 20) { dish(h * .36, .5, .75); dish(h * .47, 2.7, .55); dish(h * .60, 4.4, .65); }
+    if (v < .5) for (let i = 0; i < 8; i++) { const y = h - 9.4 + i * 1.15, s = leg(y / h); m.tube([0, y, -s], [0, y, -s - 1.15], .05, .05, ice, { sides: 6, cap: 0 }); for (const e of [-1, 1]) { m.tube([0, y, -s - 1.15], [e * .42, y + .30, -s - 1.35], .045, .045, ice, { sides: 6, cap: 0 }); m.tube([0, y, -s - 1.15], [e * .42, y - .30, -s - .95], .045, .045, ice, { sides: 6, cap: 0 }); } }
+    m.box([0, h + 3.2, 0], [.13, .16, .13], [1, .06, .03], { cap: 0, e: 1, f: 1 });
+  },
   calm(m, { v }) { m.tube([0, -.05, 0], [0, .11, 0], .30, .27, col(pick(GAY, frac(v * 5))), { sides: 18, cap: 0, end: col(pick(GAY, frac(v * 5))) }); },
   cairn(m, { v }) { let y = -.04; for (let i = 0; i < 6; i++) { const r = .27 - .036 * i, f = .52 + .16 * frac(v * 7 + i * .37); y += r * f * .86; m.ball([.03 * Math.sin(i * 2.4 + v * 9), y, .03 * Math.cos(i * 3.1 + v * 5)], r, STONE.map((x, k) => x * (.82 + .32 * frac(v * 11 + i * .61))), { rough: .10, flat: f, f: 10, foot: .15, cap: i === 5 ? undefined : 0 }); y += r * f * .86; } },
 };
@@ -80,6 +89,7 @@ export class Scenery extends Group {
       t.cap = Math.min(1, Math.max(0, core.snow(t.x, t.z))); if (t.cap < .15) t.cap = 0; const { kind } = t; if (kind === 'person' || kind === 'sitter' || kind === 'calm') folk.push({ calm: kind === 'calm', x: t.x, y: core.height(t.x, t.z) + (kind === 'calm' ? .09 : 0), z: t.z, a: Math.atan2(-t.dx, -t.dz), home: Math.atan2(-t.dx, -t.dz), v: t.v, sit: kind === 'calm' ? 2 : +(kind === 'sitter'), act: 0, till: 0, size: FOLK[Math.floor(t.v * 7919) % FOLK.length].name === 'Pip' ? .64 : .90 + .16 * frac(t.v * 7) }); if (kind === 'dummy') { dummy.push(t); continue; }
       if (kind === 'person' || kind === 'sitter') shade.push([t.x, t.z, 1.7, 0]); if (kind === 'calm') shade.push([t.x, t.z, 1.05, 2]); if (kind === 'seat' || kind === 'cairn') shade.push([t.x, t.z, kind === 'seat' ? .9 : .7, 2]);
       MAKE[kind]?.(mold(t.x, t.z).at(t), t); if (kind === 'fire') { glow.push([t.x, t.y + .7, t.z, 1, .45, .12, 6.5]); fires.push(t.x, t.y + .04, t.z, 1); smokes.push(t.x, t.y + 1.3, t.z, .8); }
+      if (kind === 'mast') { glow.push([t.x, t.y + t.h + 3.2, t.z, 1, .10, .05, -9]); shade.push([t.x, t.z, t.h, 0]); }
       if (['logs', 'crate', 'block'].includes(kind)) shade.push([t.x, t.z, Math.max(t.h, Math.max(t.w, t.l) * 1.5), 2]);
     }
     { const m = new Mold().at({ x: 0, y: 0, z: 0, dx: 0, dz: -1, v: .3, cap: 0 }); MAKE.sitter(m); this.stool = new Mesh(m.done(), this.solid); this.stool.visible = false; this.add(this.stool); }

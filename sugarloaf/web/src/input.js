@@ -7,13 +7,13 @@ export const GUIDE = {
   Touch: { Steer: 'Left thumb', 'Tuck for speed': 'Left thumb up', 'Slow, stop': 'Left thumb down', Jump: 'Hold right side, let go', 'Spin, flip': 'Left thumb while holding', Grab: 'Swipe while holding', Boost: 'Button', 'Get off': 'Stop, then keep thumb down', 'Look around': 'Drag, top of screen' },
 };
 export const WALK = {
-  Keyboard: { Walk: 'W A S D', Run: 'Shift', 'Talk, use': 'E', 'Throw a snowball': 'J', 'Look around': 'Drag, or two fingers', Ride: 'Space', Lifts: 'C', 'Trail map': 'M', Pause: 'Esc' },
-  Controller: { Walk: 'Left stick', Run: 'Right trigger', 'Talk, use': 'A / ✕', 'Throw a snowball': 'X / □', 'Look around': 'Right stick', Ride: 'Y / △', Lifts: 'LB / L1', 'Trail map': 'View / Create', Pause: 'Menu / Options' },
-  Nintendo: { Walk: 'Left stick', Run: 'ZL or ZR', 'Talk, use': 'A', 'Throw a snowball': 'Y', 'Look around': 'Right stick', Ride: 'X', Lifts: 'L', 'Trail map': '−', Pause: '+' },
+  Keyboard: { Walk: 'W A S D', Run: 'Shift', 'Faster lift': 'Hold Shift', 'Talk, use': 'E', 'Throw a snowball': 'J', 'Look around': 'Drag, or two fingers', Ride: 'Space', Lifts: 'C', 'Trail map': 'M', Pause: 'Esc' },
+  Controller: { Walk: 'Left stick', Run: 'Right trigger', 'Faster lift': 'Hold left trigger', 'Talk, use': 'A / ✕', 'Throw a snowball': 'X / □', 'Look around': 'Right stick', Ride: 'Y / △', Lifts: 'LB / L1', 'Trail map': 'View / Create', Pause: 'Menu / Options' },
+  Nintendo: { Walk: 'Left stick', Run: 'ZL or ZR', 'Faster lift': 'Hold ZL', 'Talk, use': 'A', 'Throw a snowball': 'Y', 'Look around': 'Right stick', Ride: 'X', Lifts: 'L', 'Trail map': '−', Pause: '+' },
   Touch: { Walk: 'Left thumb', Run: 'Thumb further', 'Look around': 'Drag, right side' },
 };
 // Nintendo's letters sit the other way round: A is on the right and B at the bottom, X at the top and Y on the left
-const NINTENDO = /Vendor: 057e|^0?57e-|Nintendo|Joy-?Con|^Pro Controller|Switch/i, MARKS = { X: 'Y', Y: 'X', LB: 'L', RB: 'R', '⧉': '−' };
+const NINTENDO = /Vendor: 057e|^0?57e-|Nintendo|Joy-?Con|^Pro Controller|Switch/i, MARKS = { X: 'Y', Y: 'X', LB: 'L', RB: 'R', LT: 'ZL', '⧉': '−' };
 const dead = v => Math.abs(v) < .12 ? 0 : Math.sign(v) * (Math.abs(v) - .12) / .88, smooth = (a, b, x) => { x = Math.min(1, Math.max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
 // Finer near the middle, more so at speed. `f`: 0 slow, 1 fast
 const soft = (x, f) => { const k = .74 - .10 * f; return x * (k + (1 - k) * x * x); };

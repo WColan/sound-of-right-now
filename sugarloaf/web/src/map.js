@@ -6,6 +6,8 @@ const $ = i => document.getElementById(i), INK = ['#2fc46b', '#4aa0ff', '#0b0d12
 const WEST = -2290, EAST = 1660, NORTH = -3960, SOUTH = 330, AWAY = .52, TALL = .92, LOW = 380;
 /** Lifts are chosen by this much more than their place in the list */
 export const LIFT = 1000;
+/** What a lift is */
+export const sort = l => ({ chair: `${l.seats}-seat chair`, tbar: 'T-bar', carpet: 'Carpet' })[l.kind];
 export const RATES = { green: 'Easier', blue: 'More difficult', black: 'Most difficult', double: 'Extremely difficult' };
 
 export class TrailMap {
@@ -58,7 +60,7 @@ export class TrailMap {
     const names = new Set(), order = trails.map((t, i) => i).filter(i => trails[i].name).sort((a, b) => trails[b].len - trails[a].len); for (const i of [this.at, this.over]) { const t = i >= LIFT ? lifts[i - LIFT] : trails[i]; if (!t || names.has(t.name)) continue; names.add(t.name); if (i >= LIFT) put(i, t.name, this.path(i), 16, '#fff', '#c01f2e', -1, true); else put(i, t.name, this.path(i), 16, '#14161c', '#ffffff', t.rate, true); }
     lifts.forEach((l, i) => names.has(l.name) || put(LIFT + i, l.name, this.ropes[i], 12, '#fff', '#a81a28')); for (const i of order) if (!names.has(trails[i].name)) { names.add(trails[i].name); put(i, trails[i].name, this.lines[i], 12, '#14161c', '#ffffffc8', trails[i].rate); }
     if (this.me) { const [x, y] = this.spot(this.me.x, core.height(this.me.x, this.me.z), this.me.z); g.beginPath(); g.arc(x * k, y * k, 8, 0, 7); g.fillStyle = '#ff7a1a'; g.fill(); g.lineWidth = 3; g.strokeStyle = '#fff'; g.stroke(); }
-    const l = this.lift && lifts[this.at - LIFT]; $('map-name').textContent = l ? l.name : trails[this.at].name || 'Unnamed trail'; $('map-more').textContent = l ? [{ chair: `${l.seats}-seat chair`, tbar: 'T-bar', carpet: 'Carpet' }[l.kind], `${Math.round(l.length).toLocaleString()} m, ↑ ${l.rise} m`, `${l.minutes} min`].join(' · ') : about(core.map, this.at); $('map-go').textContent = l ? 'Board' : 'Ride';
+    const l = this.lift && lifts[this.at - LIFT]; $('map-name').textContent = l ? l.name : trails[this.at].name || 'Unnamed trail'; $('map-more').textContent = l ? [sort(l), `${Math.round(l.length).toLocaleString()} m, ↑ ${l.rise} m`, `${l.minutes} min`].join(' · ') : about(core.map, this.at); $('map-go').textContent = l ? 'Board' : 'Ride';
   }
 }
 /** The facts about a trail and the run it is part of */

@@ -3,13 +3,14 @@ import { InstancedMesh, Matrix4, ShaderMaterial, SphereGeometry, Vector3 } from 
 import { GLSL, U } from './light.js';
 import { GARY, HIT, RIVALS, SHOUTS, context } from './talk.js';
 import { TALES } from './tales.js';
+import { REACH, WTOS } from './radio.js';
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), wrap = a => a - Math.round(a / (2 * Math.PI)) * 2 * Math.PI, WINDS = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'];
 const bearing = az => WINDS[Math.round(((az % 360) + 360) % 360 / 22.5) % 16], BALLS = 12;
 // How long a question waits, and how much there is to say once a conversation is over, with one more for each minute up
 const ASK = 13, MORE = 3;
 
 // How much any one person, door or bell has to say, and how long the mountain keeps quiet between remarks to someone riding
-const SITS = [3, 10, 20, 0], LINES = 2, HUSH = [45, 35], NEWS = 22, STILL = [28, 24];
+const SITS = [3, 10, 20, 0], LINES = 2, /** How much faster a lift goes while it is hurried */ HASTE = 6, HUSH = [45, 35], NEWS = 22, STILL = [28, 24];
 
 export class Life {
   /** `on`: what the game does when asked to: env, call, top, fade, kit, jolt */
@@ -53,6 +54,7 @@ export class Life {
       if (Math.abs(t.z - S.z) > 16 || Math.abs(t.x - S.x) > 16) continue; const k = t.kind;
       if (k === 'fire' || k === 'table') try_('sit', 'Sit', t.x, t.z, k === 'fire' ? 4 : 2.6, t); else if (k === 'rack') try_('swap', S.kit > .5 ? 'Swap to snowboard' : 'Swap to skis', t.x, t.z, 2.6, t); else if (k === 'scope') try_('look', 'Look', t.x, t.z, 2.2, t); else if (k === 'seat') try_('still', 'Meditate', t.x, t.z, 2.6, t);
     }
+    { const r = this.on.radio; if (this.close || r.on) try_('radio', `${r.on ? 'Turn off' : 'Listen to'} ${WTOS.name}`, WTOS.x, WTOS.z, REACH, r, 4); }
     // Any lift can be boarded from its foot, and once a run is over the nearest one can be from anywhere
     const [L, far] = this.lifts.nearest(S.x, S.z); if (far < 18) try_('lift', L.name, L.ax - L.fz * L.W, L.az + L.fx * L.W, 24, L); if (!best && over) best = { kind: 'lift', label: L.name, o: L }; return [chat, best].filter(Boolean);
   }
@@ -60,14 +62,14 @@ export class Life {
   chips(S, over) {
     const b = this.busy, c = [], add = (key, pad, label, act, reply) => c.push({ key, pad, label, act, reply }), t = this.target; (t || []).forEach((q, i) => add(i ? 'F' : 'E', i ? 'B' : 'A', q.label, () => this.act(i), q.kind === 'reply'));
     if (b?.kind === 'still' && !b.on) SITS.forEach((m, i) => add(String(i + 1), ['A', 'X', 'B', 'RB'][i], m ? `${m} min` : 'Open', () => this.pick(i)));
-    if (b?.kind === 'scope') { if (b.list.length > 1) add('E', 'A', 'Next', () => this.act()); add('Space', 'Y', 'Close', () => this.leave()); } else if (b) add('Space', 'Y', b.kind === 'lift' ? 'Skip' : 'Stand', () => this.leave());
+    if (b?.kind === 'scope') { if (b.list.length > 1) add('E', 'A', 'Next', () => this.act()); add('Space', 'Y', 'Close', () => this.leave()); } else if (b) { if (b.kind === 'lift' && !b.done) c.push({ key: 'Shift', pad: 'LT', label: 'Hold for speed', hold: on => { this.held = on; } }); add('Space', 'Y', b.kind === 'lift' ? 'Skip' : 'Stand', () => this.leave()); }
     else if (S.foot > .5) { add('Space', 'Y', 'Ride', () => this.on.ride()); add('J', 'X', 'Throw', () => this.toss()); } else if (S.parked > .5) add('S', '↓', 'Get off', () => this.on.off()); return c;
   }
   act(i = 0) {
     const b = this.busy; if (b?.kind === 'scope') { b.i = (b.i + 1) % b.list.length; this.aim(); return true; } if (b?.kind === 'still') return !b.on && this.pick(i ? 2 : 0); const t = this.target?.[i]; if (!t) return false; const o = t.o, S = this.S;
     if (t.kind === 'talk') { if (b?.kind === 'lift') this.line(o); else this.chat(o); }
     if (t.kind === 'reply') return this.answer(t.i);
-    if (t.kind === 'sit') this.sit(o);
+    if (t.kind === 'sit') this.sit(o); if (t.kind === 'radio') o.toggle();
     if (t.kind === 'swap') { this.on.kit(S.kit > .5 ? 0 : 1); this.sound.hit(14, this.side(o.x, o.z)); }
     if (t.kind === 'look') this.scope(o); if (t.kind === 'still') this.settle(o); if (t.kind === 'lift') this.board(o); return true;
   }
@@ -101,13 +103,15 @@ export class Life {
   board(L) {
     if (!L || this.busy) return; this.target = null; this.on.fade(() => {
       const pair = L.kind === 'chair'; let v, who; do { v = Math.random(); who = this.talk.who(v).name; } while (who === this.last); this.last = who; const heard = this.heard ??= {}, n = heard[who] = (heard[who] ?? Math.floor(Math.random() * 2)) + 1; this.on.heard(heard);
-      this.scenery.guest = L.kind === 'carpet' ? null : { x: 0, y: 0, z: 0, a: 0, home: 0, v, sit: +pair, act: 0, till: 0, size: 1 }; this.busy = { kind: 'lift', L, k: L.R ? this.lifts.next(L) : 0, s: 0, t: 0, left: 99, tale: TALES[who][n % 2], next: TALES[who][(n + 1) % 2], at: 'a', due: this.now + 5, more: MORE + Math.round(L.minutes) }; this.me.seat = pair ? 'lift' : ''; this.talk.clear(); this.carry(0); this.scenery.gather(this.busy); this.on.aloft(L); });
+      this.scenery.guest = L.kind === 'carpet' ? null : { x: 0, y: 0, z: 0, a: 0, home: 0, v, sit: +pair, act: 0, till: 0, size: 1 }; this.busy = { kind: 'lift', L, k: L.R ? this.lifts.next(L) : 0, s: 0, t: 0, haste: 1, left: 99, tale: TALES[who][n % 2], next: TALES[who][(n + 1) % 2], at: 'a', due: this.now + 5, more: MORE + Math.round(L.minutes) }; this.me.seat = pair ? 'lift' : ''; this.talk.clear(); this.carry(0); this.scenery.gather(this.busy); this.on.aloft(L); });
   }
+  /** Held down, the lift hurries, and everything on it. Let go, it eases back. */
+  hurry(on, dt) { const b = this.busy; if (b?.kind !== 'lift' || b.done) return; b.haste += ((on || this.held ? HASTE : 1) - b.haste) * (1 - Math.exp(-dt / .7)); b.L.rate = b.L.speed * b.haste; }
   /** Keep whoever is on the lift in the chair, or on the snow behind the bar */
   carry(dt) {
     const b = this.busy; if (b?.kind !== 'lift') return; b.t += dt; const { L } = b, g = this.scenery.guest; let c;
-    if (L.R) c = this.lifts.chair(L, b.k); else { b.s += L.speed * dt; const f = Math.min(1, b.s / L.len); c = { x: L.ax + (L.bx - L.ax) * f, z: L.az + (L.bz - L.az) * f, turn: Math.atan2(-L.fx, -L.fz), f }; } if (b.t < 1 && c.f > 1.5) c.f = 0;
-    const s = Math.sin(c.turn), k = Math.cos(c.turn), put = x => ({ x: c.x + x * k, z: c.z - x * s }), chair = L.kind === 'chair', at = put(g ? -.42 : 0); b.left = (1 - c.f) * L.len / L.speed; Object.assign(b, at, { y: chair ? c.y - 3.02 : this.core.height(at.x, at.z), yaw: -c.turn, f: c.f });
+    if (L.R) c = this.lifts.chair(L, b.k); else { b.s += L.speed * b.haste * dt; const f = Math.min(1, b.s / L.len); c = { x: L.ax + (L.bx - L.ax) * f, z: L.az + (L.bz - L.az) * f, turn: Math.atan2(-L.fx, -L.fz), f }; } if (b.t < 1 && c.f > 1.5) c.f = 0;
+    const s = Math.sin(c.turn), k = Math.cos(c.turn), put = x => ({ x: c.x + x * k, z: c.z - x * s }), chair = L.kind === 'chair', at = put(g ? -.42 : 0); b.left = (1 - c.f) * L.len / L.speed / b.haste; Object.assign(b, at, { y: chair ? c.y - 3.02 : this.core.height(at.x, at.z), yaw: -c.turn, f: c.f });
     if (g) { const q = put(.42); Object.assign(g, q, { y: chair ? c.y - 2.5 - .42 * g.size : this.core.height(q.x, q.z), home: c.turn }); if (!b.was) { g.a = c.turn; b.was = true; } } this.core.sit(b.x, b.y, b.z, b.yaw); if (c.f > .992 && !b.done) this.leave();
   }
   scope(t) {
@@ -119,7 +123,7 @@ export class Life {
   aim() { const b = this.busy, o = b.list[b.i], v = this.v; if (o.land) v.set(o.land.x - b.at.x, o.land.y - b.at.y, o.land.z - b.at.z).normalize(); else this.sky.toward(o.body.az, o.body.alt, v); b.dir = v.clone(); b.zoom = Math.min(b.zoom, .35); if (!o.land) this.sky.focus(v, o.k); else this.sky.focus(v, 0); this.on.shown(o); }
   /** Back on your feet. Off the lift means at the top. */
   leave(quiet) {
-    const b = this.busy; if (!b) return; if (b.kind === 'lift') { if (b.done && !quiet) return; b.done = true; const end = () => { this.busy = null; this.me.seat = ''; this.scenery.guest = null; this.scenery.seen = 1e9; }; if (quiet) return end(); return this.on.fade(() => { end(); this.on.top(b.L); }); }
+    const b = this.busy; if (!b) return; if (b.kind === 'lift') { if (b.done && !quiet) return; b.done = true; const end = () => { b.L.rate = b.L.speed; this.held = false; this.busy = null; this.me.seat = ''; this.scenery.guest = null; this.scenery.seen = 1e9; }; if (quiet) return end(); return this.on.fade(() => { end(); this.on.top(b.L); }); }
     this.busy = null; this.me.seat = ''; if (b.kind === 'still') { this.animals.end(this.S); if (!quiet) this.core.stand(b.x + Math.sin(b.yaw) * .85, b.z - Math.cos(b.yaw) * .85); } if (b.kind === 'sit') { this.scenery.stool.visible = false; if (!quiet) this.core.stand(b.x - Math.sin(b.yaw) * .9, b.z + Math.cos(b.yaw) * .9); } if (b.kind === 'scope') { this.sky.zoom = 0; this.on.shown(null); } if (!quiet) this.mute = true;
   }
 
