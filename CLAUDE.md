@@ -7,13 +7,13 @@
 | Sound of Right Now (original) | `src/` | `src/version.js` | `README.md` | Built from `main` by Vercel | https://sound-of-right-now.vercel.app |
 | Sound of Now | `now/` | `now/VERSION` | `now/README.md` | `sh deploy.sh now` | https://sound-of-now.vercel.app |
 | SNOW | `ride/` | `ride/VERSION` | `ride/README.md` | `sh deploy.sh snow` | https://snow-now.vercel.app |
-| Sugarloaf | `sugarloaf/` | `sugarloaf/VERSION` | `sugarloaf/README.md` | Not deployed | |
+| Sugarloaf | `sugarloaf/` | `sugarloaf/VERSION` | `sugarloaf/README.md` | `sh deploy.sh sugarloaf` | https://snow-loaf.vercel.app |
 
 - Work on one app at a time and keep changes inside its folder. Read its README first.
-- Deploy `now/` and `ride/` only with `deploy.sh`. A plain `vercel deploy` here goes to the original site.
+- Deploy `now/`, `ride/` and `sugarloaf/` only with `deploy.sh`. A plain `vercel deploy` here goes to the original site.
 - Everything below "Versioning" describes the original app only.
 
-**Shared code.** SNOW uses `now/core` (the music engine), files in `now/web/src`, `now/artifact/places.json`, and the map and credits in `now/web/public`. A change there can affect SNOW the next time it is built, so also run `npm test` in `ride/`. Changes in `ride/` never affect Sound of Now.
+**Shared code.** SNOW uses `now/core` (the music engine), files in `now/web/src`, `now/artifact/places.json`, and the map and credits in `now/web/public`. A change there can affect SNOW the next time it is built, so also run `npm test` in `ride/`. Changes in `ride/` never affect Sound of Now. Sugarloaf also builds from `now/`, and `people.js`, `chats.js` and `group.js` in its `web/src` are the same files as in `ride/web/src`: change both.
 
 **Tests.** `npm test` at the root for the original app, and in `ride/` for SNOW. `cargo test --release` in `now/core` or `ride/core` for the engines.
 
@@ -25,7 +25,7 @@
 
 Before any deployment to Vercel — no exceptions, no reminders needed — always do both of these:
 
-1. **Bump the version** of the app being deployed: `src/version.js`, `now/VERSION` or `ride/VERSION`. Leave the other two alone.
+1. **Bump the version** of the app being deployed: `src/version.js`, `now/VERSION`, `ride/VERSION` or `sugarloaf/VERSION`. Leave the others alone.
    - Format: `YYYY.MM.DD.N` (CalVer — use today's date, increment `N` if multiple releases on same day).
    - Example: `'2026.03.13.1'`
 
