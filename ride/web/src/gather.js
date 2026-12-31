@@ -31,7 +31,7 @@ export class Circle {
     this.side = this.clear(0); life.sound.hit(20, +this.first); on.staged(life.busy.yaw);
   }
   /** Whoever that is, at the fire or having come down with you */
-  person(name) { const { company: c, scenery, talk } = this.life; return c.on && c.name === name ? c.f : scenery.folks.find(f => f.party && !f.left && talk.who(f.v).name === name); }
+  person(name) { const { company: c, scenery, talk, group } = this.life; return c.on && c.name === name ? c.f : group?.with.find(m => m.p.name === name)?.f ?? scenery.folks.find(f => f.party && !f.left && talk.who(f.v).name === name); }
   /** How far away and how high, so that the ring fits across the picture */
   frame() { const k = innerWidth / innerHeight, R = k > 1 ? 6.8 : 9.6; return { R, up: k > 1 ? 2.25 : 4.3, lens: clamp(2 * atan(3.35 / R / k) * D, 44, 74), wide: k > 1 }; }
   place(a, out) { const { R, up } = this.frame(), { core } = this.life, x = this.m.x + sin(a) * R, z = this.m.z + cos(a) * R; return out.set(x, max(core.height(x, z) + .9, this.m.y + up * (this.face ? .9 : 1)), z); }
@@ -57,13 +57,13 @@ export class Circle {
   }
   /** A hand up from everybody, seen from across the fire with the mountain behind */
   pose() {
-    const { life } = this, c = life.company, up = new Vector3(0, 1, 0); life.talk.clear(); life.scenery.look = null; for (const f of life.scenery.folks) if (f.party) { f.act = 4; f.till = life.now + HOLD + 2; } if (c.on) c.body.hail = { to: up, arm: 1, wave: true }; life.me.hail = { to: up, arm: 1, wave: true };
+    const { life } = this, c = life.company, up = new Vector3(0, 1, 0); life.talk.clear(); life.scenery.look = null; for (const f of life.scenery.folks) if (f.party) { f.act = 4; f.till = life.now + HOLD + 2; } if (c.on) c.body.hail = { to: up, arm: 1, wave: true }; for (const m of life.group?.with ?? []) m.body.hail = { to: up, arm: 1, wave: true }; life.me.hail = { to: up, arm: 1, wave: true };
     this.face = true; this.cut = true; this.turned = this.t; this.side = this.clear(PI, .6);
   }
   keep(seen = true) { if (this.kept) return; this.kept = true; const { life } = this; if (!seen) return; life.heard.fire++; life.on.heard(life.heard); life.sound.hit(20, 2); life.on.gathered(this.note, this.first); }
   /** Over, and everyone stays where they are */
   end() { if (!this.on) return; const { life } = this; this.stop(); life.talk.clear(); life.mute = true; life.on.resumed(true); }
-  stop() { const { life } = this; this.kept = true; this.on = false; this.asks = null; this.lines = []; life.scenery.look = life.me.hail = life.company.body.hail = null; for (const f of life.scenery.folks ?? []) if (f.party && f.act === 4) f.act = f.till = 0; }
+  stop() { const { life } = this; this.kept = true; this.on = false; this.asks = null; this.lines = []; life.scenery.look = life.me.hail = life.company.body.hail = null; for (const m of life.group?.with ?? []) m.body.hail = null; for (const f of life.scenery.folks ?? []) if (f.party && f.act === 4) f.act = f.till = 0; }
   cancel() { if (this.on) this.stop(); }
   /** For the corner, from when everyone is there until you have been */
   aim(S, info, over) { const t = this.life.scenery.party; if (!t || this.times !== undefined || !this.life.live || this.life.busy) return null; const l = hypot(t.x - S.x, t.z - S.z); return { what: 'Everyone is at the fire', now: S.d > info.len ? l < 4 ? 'Here' : `${Math.round(l / 5) * 5} m away` : 'Past the finish', on: over || this.life.close || S.speed < .4 }; }

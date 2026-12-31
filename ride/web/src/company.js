@@ -2,17 +2,14 @@
 import { Vector3 } from 'three';
 import { ALL, INVITES, Pact, can, friends } from './invite.js';
 import { ORDER } from './gather.js';
-import { FOLK } from './talk.js';
+import { colours } from './group.js';
+import { named } from './people.js';
 import { Rider } from './rider.js';
-const frac = x => x - Math.floor(x), mix = (a, b, t) => a + (b - a) * t, hue = h => { const q = [0, .33, .67].map(o => .5 + .5 * Math.cos(6.2832 * (h + o))), m = q.reduce((a, b) => a + b * .33, 0); return q.map(x => mix(m, x, .8)); };
-/** The same colours as in the crowd, where the graphics chip works them out (scenery.js) */
-/** Someone to be met anywhere, for a person whose clothes were never noted down */
-const fresh = name => { const i = FOLK.findIndex(f => f.name === name); return (i + FOLK.length * ((i * 317 + 83) % Math.floor(7919 / FOLK.length)) + .5) / 7919; };
-const colours = v => [hue(frac(v * 17)).map(x => x * mix(.10, .62, frac(v * 31))), hue(frac(v * 23 + .4)).map(x => x * .55), [[.05, .20], [.06, .17], [.08, .14]].map(([a, b]) => mix(a, b, frac(v * 53))), hue(frac(v * 71)).map(x => x * .55)];
+const frac = x => x - Math.floor(x);
 
 export class Company {
   /** `game`: day, sees (is this place in the picture), and what to do once something has been kept */
-  constructor({ core, scenery, talk, game }) { Object.assign(this, { core, scenery, talk, game }); this.body = new Rider(1); this.body.visible = false; this.body.land = (x, z) => core.height(x, z); this.had = {}; this.seen = {}; this.refused = new Set(); this.wish = ''; this.next = null; this.slip = new Vector3(); this.f = this.pact = null; this.here = this.away = false; }
+  constructor({ core, scenery, talk, game }) { Object.assign(this, { core, scenery, talk, game }); this.body = new Rider(1); this.body.visible = false; this.body.land = (x, z) => core.height(x, z); this.had = {}; this.seen = {}; this.refused = new Set(); this.wish = ''; this.next = null; this.slip = new Vector3(); this.f = this.pact = null; this.here = this.away = false; this.others = () => false; }
   get name() { return this.pact?.name ?? ''; }
   /** With you now, rather than about to be or on their way */
   get on() { return this.here && !this.away; }
@@ -22,7 +19,7 @@ export class Company {
   get label() { return this.on ? `With ${this.name}${this.pact.done ? '' : `: ${this.pact.of.plain}`}` : ''; }
   get friends() { return friends(this.had); }
   /** As they were last time, or someone to be met anywhere */
-  like(name) { const v = this.seen[name]; return v > 0 && v < 1 && this.talk.who(v).name === name ? v : fresh(name); }
+  like(name) { const v = this.seen[name]; return v > 0 && v < 1 && this.talk.who(v).name === name ? v : named(name).v; }
   /** All ten, once there has been an ending with each */
   get party() { return this.friends.length === ALL ? ORDER.map(name => ({ name, v: this.like(name) })) : null; }
   /** One person at a time, once a day each, and only what could be done right now */
@@ -40,8 +37,8 @@ export class Company {
   /** Someone you know, asked along from the menu */
   summon(S, foot) { const name = this.wish; if (this.here) this.drop(); this.pact = new Pact(name, true); this.dress({ x: S.x, y: S.y, z: S.z, a: 0, v: this.like(name) }); this.again(S, foot); }
   dress(f) { this.away = false; this.f = { x: f.x, y: f.y, z: f.z, a: f.a, home: f.a, v: f.v, size: this.name === 'Pip' ? .64 : .90 + .16 * frac(f.v * 7), sit: 0, act: 0, till: 0, own: true }; }
-  /** There can't be two of anybody */
-  hide(also) { for (const f of this.scenery.folks ?? []) f.left = this.here && this.talk.who(f.v).name === this.name || !!also?.(f); this.scenery.seen = 1e9; }
+  /** There can't be two of anybody. `others`: whether someone is missing because they are in the group (group.js). */
+  hide(also) { for (const f of this.scenery.folks ?? []) { f.taken = this.here && this.talk.who(f.v).name === this.name || !!also?.(f); f.left = f.taken || this.others(f); } this.scenery.seen = 1e9; }
   join(x, z, yaw, foot) {
     if (!this.pact) return; const { of } = this.pact, b = this.body; this.core.mate(x, z, yaw, of.kit, +foot, this.pact.ended ? 0 : of.pace ?? 0); b.hail = null; colours(this.f.v).forEach((c, i) => b.wear[i].setRGB(...c)); b.size = this.f.size; b.seat = b.was = ''; b.visible = true; this.here = true; this.last = null; this.slip.set(0, 0, 0); this.hide();
   }

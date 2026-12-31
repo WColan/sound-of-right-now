@@ -1,7 +1,7 @@
 //! Plain C interface. The sound engine's own functions (`now_*`) are exported alongside.
 use crate::course::*;
 use crate::drive::*;
-use crate::mate::Mate;
+use crate::mate::{Mate, Way};
 use crate::math::*;
 use crate::mountain::*;
 use crate::ride::*;
@@ -14,7 +14,8 @@ struct Rival { r: Rider, was: Rider, s: Style }
 pub struct Game { c: Course, r: Rider, was: Rider, i: Input, left: f32, taken: Vec<u8>, next: usize, streak: u32, got: u32, whole: u32, rivals: Vec<Rival>, going: bool, /// 0 the player, 1 along the day's line, 2 on their best day
     auto: u8, ace: Ace, ev: Vec<Event>, out: Vec<f32>, tile: Vec<Point>, list: Vec<f32>, st: [f32; RIDER], kit: u8, splits: usize, /// Being taken somewhere, sitting: the page says where
     seat: Option<(V3, f32)>, /// Someone who has come along
-    mate: Option<Mate> }
+    mate: Option<Mate>, /// Others who have come along, in places 1 to 4
+    pals: [Option<Mate>; 5] }
 
 unsafe fn facts(world: *const f64, unix: f64) -> (Facts, Sense) {
     let w = World::from_slice(std::slice::from_raw_parts(world, now_core::world::FIELDS.len()));
@@ -29,7 +30,7 @@ unsafe fn facts(world: *const f64, unix: f64) -> (Facts, Sense) {
 pub unsafe extern "C" fn ride_new(world: *const f64, unix: f64, day: i32, face: i32) -> *mut Game {
     let (f, s) = facts(world, unix);
     let c = Course::new(&f, FACES[face.rem_euclid(FACES.len() as i32) as usize], day as i64, &theme(&s)); let r = Rider::start(&c.m, 0.0, 0);
-    Box::into_raw(Box::new(Game { was: r.clone(), taken: vec![0; c.count], c, r, i: Input::default(), left: 0.0, next: 0, streak: 0, got: 0, whole: 0, rivals: vec![], going: false, auto: 0, ace: Ace::default(), ev: vec![], out: vec![], tile: vec![Point::default(); (N + 1) * (N + 1)], list: Vec::with_capacity(7 * 6000), st: [0.0; RIDER], kit: 0, splits: 0, seat: None, mate: None }))
+    Box::into_raw(Box::new(Game { was: r.clone(), taken: vec![0; c.count], c, r, i: Input::default(), left: 0.0, next: 0, streak: 0, got: 0, whole: 0, rivals: vec![], going: false, auto: 0, ace: Ace::default(), ev: vec![], out: vec![], tile: vec![Point::default(); (N + 1) * (N + 1)], list: Vec::with_capacity(7 * 6000), st: [0.0; RIDER], kit: 0, splits: 0, seat: None, mate: None, pals: Default::default() }))
 }
 #[no_mangle] pub unsafe extern "C" fn ride_free(g: *mut Game) { drop(Box::from_raw(g)); }
 /// To the top: 0 snowboard or 1 skis, how many rivals, and whether the ride goes on past the finish
@@ -57,10 +58,17 @@ pub unsafe extern "C" fn ride_restart(g: *mut Game, kit: i32, rivals: i32, open:
 #[no_mangle] pub unsafe extern "C" fn ride_stand(g: *mut Game, x: f32, z: f32) { let g = &mut *g; if g.seat.take().is_none() { return; } let r = &mut g.r; r.p = v3(x, g.c.m.height(x, z), z); r.v = V3::default(); r.foot = true; r.parked = false; r.air = false; g.was = r.clone(); }
 /// Someone to come along, from a point, on foot or not. `pace`: the fastest they will go in metres a second, 0 for as fast as the player.
 #[no_mangle] pub unsafe extern "C" fn ride_mate(g: *mut Game, x: f32, z: f32, yaw: f32, kit: i32, foot: i32, pace: f32) { let g = &mut *g; g.mate = Some(Mate::new(&g.c.m, kit as u8, x, z, yaw, foot != 0, pace, &g.r)); }
+/// One of a group, up to four besides: in which place, where, 0 snowboard or 1 skis, on foot or not, and how they ride (see `Way` in mate.rs)
+#[no_mangle] pub unsafe extern "C" fn ride_pal(g: *mut Game, k: i32, x: f32, z: f32, yaw: f32, kit: i32, foot: i32, side: f32, ahead: f32, swing: f32, beat: f32, most: f32, flair: f32, hop: f32, tuck: f32, seed: i32) { let g = &mut *g; let k = k as usize; g.pals[k] = Some(Mate::new(&g.c.m, kit as u8, x, z, yaw, foot != 0, 0.0, &g.r).join(k, Way { side, ahead, swing, beat: beat.max(0.5), most, flair, hop, tuck, seed: seed as u32 })); }
+#[no_mangle] pub unsafe extern "C" fn ride_pal_away(g: *mut Game, k: i32) { if let Some(q) = &mut (*g).pals[k as usize] { q.seat = None; q.away = true; } }
+#[no_mangle] pub unsafe extern "C" fn ride_pal_off(g: *mut Game, k: i32) { (*g).pals[k as usize] = None; }
+#[no_mangle] pub unsafe extern "C" fn ride_pal_sit(g: *mut Game, k: i32, x: f32, y: f32, z: f32, yaw: f32) { if let Some(q) = &mut (*g).pals[k as usize] { q.seat = Some((v3(x, y, z), yaw)); q.r.p = v3(x, y, z); q.was.p = q.r.p; } }
+#[no_mangle] pub unsafe extern "C" fn ride_pal_stand(g: *mut Game, k: i32, x: f32, z: f32) { let g = &mut *g; if let Some(q) = &mut g.pals[k as usize] { q.stand(&g.c.m, x, z); } }
+#[no_mangle] pub unsafe extern "C" fn ride_pal_state(g: *mut Game, k: i32) -> *const f32 { let g = &mut *g; let Some(q) = &g.pals[k as usize] else { return std::ptr::null() }; let t = if g.going && q.seat.is_none() { g.left / DT } else { 1.0 }; g.list.clear(); g.list.resize(RIDER, 0.0); tell(&mut g.list, &q.was, &q.r, t, &g.c.m); g.list.as_ptr() }
 #[no_mangle] pub unsafe extern "C" fn ride_mate_away(g: *mut Game) { if let Some(q) = &mut (*g).mate { q.seat = None; q.away = true; } }
 #[no_mangle] pub unsafe extern "C" fn ride_mate_off(g: *mut Game) { (*g).mate = None; }
 #[no_mangle] pub unsafe extern "C" fn ride_mate_sit(g: *mut Game, x: f32, y: f32, z: f32, yaw: f32) { if let Some(q) = &mut (*g).mate { q.seat = Some((v3(x, y, z), yaw)); } }
-#[no_mangle] pub unsafe extern "C" fn ride_mate_stand(g: *mut Game, x: f32, z: f32) { let g = &mut *g; if let Some(q) = &mut g.mate { if q.seat.take().is_some() { q.r.p = v3(x, g.c.m.height(x, z), z); q.r.v = V3::default(); q.r.foot = true; q.r.parked = false; q.was = q.r.clone(); } } }
+#[no_mangle] pub unsafe extern "C" fn ride_mate_stand(g: *mut Game, x: f32, z: f32) { let g = &mut *g; if let Some(q) = &mut g.mate { q.stand(&g.c.m, x, z); } }
 /// As `ride_rival`, or nothing if nobody has
 #[no_mangle] pub unsafe extern "C" fn ride_mate_state(g: *mut Game) -> *const f32 { let g = &mut *g; let t = if g.going { g.left / DT } else { 1.0 }; let Some(q) = &g.mate else { return std::ptr::null() }; g.list.clear(); g.list.resize(RIDER, 0.0); tell(&mut g.list, &q.was, &q.r, t, &g.c.m); g.list.as_ptr() }
 /// Fill some of the boost
@@ -83,8 +91,9 @@ fn caught(q: V3, v: V3) -> bool {
 
 impl Game {
     /// Everything as it is before anyone has moved
-    fn top(&mut self, open: bool) { let g = self; g.seat = None; g.mate = None; g.r = Rider::start(&g.c.m, 0.0, g.kit); g.r.open = open; g.was = g.r.clone(); g.left = 0.0; g.taken.fill(0); g.next = 0; g.streak = 0; g.got = 0; g.whole = 0; g.ev.clear(); g.out.clear(); g.going = false; g.splits = 0; }
-    fn tick(&mut self) { self.turn(); if self.going { if let Some(q) = &mut self.mate { q.tick(&self.c.m, &self.r, self.seat.is_some(), self.i.view); } } }
+    fn top(&mut self, open: bool) { let g = self; g.seat = None; g.mate = None; g.pals = Default::default(); g.r = Rider::start(&g.c.m, 0.0, g.kit); g.r.open = open; g.was = g.r.clone(); g.left = 0.0; g.taken.fill(0); g.next = 0; g.streak = 0; g.got = 0; g.whole = 0; g.ev.clear(); g.out.clear(); g.going = false; g.splits = 0; }
+    fn tick(&mut self) { self.turn(); if self.going { let (m, me, seated, view) = (&self.c.m, &self.r, self.seat.is_some(), self.i.view); if let Some(q) = &mut self.mate { q.tick(m, me, &[], seated, view); }
+        for k in 1..self.pals.len() { let Some(mut q) = self.pals[k].take() else { continue }; let o: Vec<_> = self.mate.iter().chain(self.pals.iter().flatten()).filter(|q| q.seat.is_none()).map(|q| (q.r.p, q.r.v)).collect(); q.tick(m, me, &o, seated, view); self.pals[k] = Some(q); } } }
     fn turn(&mut self) {
         let Game { c, r, was, i, rivals, ev, taken, .. } = self; let m = &c.m; *was = r.clone(); if !self.going { return; }
         if let Some((p, yaw)) = self.seat { r.p = p; r.v = V3::default(); r.yaw = yaw; r.fwd = v3(yaw.sin(), 0.0, -yaw.cos()); r.up = UP; r.t += DT; return Self::others(m, r, rivals); }
@@ -213,7 +222,7 @@ mod tests {
     /// Company never counts: the same run, with and without them, comes out the same, and so does the race
     #[test]
     fn company_changes_nothing() { unsafe {
-        let g = ride_new(world().as_ptr(), 1798380000.0, 20814, 8); let mut ends = vec![]; for with in [false, true] { ride_restart(g, 0, 5, 0); if with { ride_mate(g, 3.0, 1.0, 0.0, 1, 0, 0.0); } ride_go(g); ride_auto(g); let mut place = 0.0; for _ in 0..60 * 240 { place = *ride_step(g, 1.0 / 60.0).add(43); if (*g).r.finished { break; } } assert_eq!(ride_mate_state(g).is_null(), !with); ends.push(((*g).r.t, (*g).r.score, place)); } assert_eq!(ends[0], ends[1]);
+        let g = ride_new(world().as_ptr(), 1798380000.0, 20814, 8); let mut ends = vec![]; for with in [false, true] { ride_restart(g, 0, 5, 0); if with { ride_mate(g, 3.0, 1.0, 0.0, 1, 0, 0.0); for k in 1..4 { ride_pal(g, k, -2.0 * k as f32, 1.0, 0.0, k % 2, 0, 3.0, 2.0, 2.0, 4.0, 0.0, 0.5, 0.5, 0.0, k); } } ride_go(g); ride_auto(g); let mut place = 0.0; for _ in 0..60 * 240 { place = *ride_step(g, 1.0 / 60.0).add(43); if (*g).r.finished { break; } } assert_eq!(ride_mate_state(g).is_null(), !with); ends.push(((*g).r.t, (*g).r.score, place)); } assert_eq!(ends[0], ends[1]);
         // Sitting beside you, then back on their feet
         ride_restart(g, 0, 0, 1); ride_mate(g, 3.0, 1.0, 0.0, 0, 1, 0.0); ride_go(g); ride_sit(g, 0.0, 5.0, 0.0, 0.0); ride_mate_sit(g, 2.0, 5.0, 0.0, 0.5); for _ in 0..60 { ride_step(g, 1.0 / 60.0); } let q = ride_mate_state(g); assert!(*q == 2.0 && *q.add(1) == 5.0); ride_mate_stand(g, 2.0, 1.0); ride_step(g, 0.1); assert!((*g).mate.as_ref().unwrap().r.foot); ride_mate_off(g); assert!(ride_mate_state(g).is_null()); ride_free(g);
     } }

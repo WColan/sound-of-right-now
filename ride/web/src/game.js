@@ -9,6 +9,8 @@ import { Scenery } from './scenery.js';
 import { Falling, Notes, Spray, Track } from './effects.js';
 import { Sky, lights } from './sky.js';
 import { Life } from './life.js';
+import { names } from './group.js';
+import { MOST } from './people.js';
 import { Animals } from './animals.js';
 import { Talk, context } from './talk.js';
 import { mountain } from './names.js';
@@ -69,12 +71,14 @@ function today() { const tz = here.place?.tz; let d; try { d = new Date().toLoca
 function picks() {
   const fill = (id, list, at, set) => { const box = $(id); while (box.children.length < list.length) { const b = document.createElement('button'), i = box.children.length; b.onclick = () => set(i); box.append(b); } list.forEach((t, i) => { const b = box.children[i]; b.textContent = t; b.setAttribute('aria-pressed', i === at); }); }, M = Object.keys(MODES), b = save.best(key());
   fill('modes', M.map(m => MODES[m]), M.indexOf(mode), i => { mode = M[i]; dirty = true; picks(); }); fill('kits', KITS, kit, i => { swap(i); picks(); }); fill('views', VIEWS.map(v => v.name), view, i => { see(i); picks(); });
-  $('f-name').textContent = faceName(face); $('f-more').textContent = info ? `${(info.len / 1000).toFixed(1)} km, ↓ ${count(info.drop)} m` + (mode === 'free' || !b ? '' : `, best ${timed(mode) ? clock(b.v) : count(b.v)}`) : ''; $('b-on').textContent = phase === 'door' || dirty ? 'Ride' : 'Resume'; $('b-again').hidden = $('b-menu').hidden = phase === 'door' || dirty; const w = phase === 'door' ? '' : life?.company.label ?? ''; $('s-with').hidden = !w; $('s-with').firstChild.textContent = w; $('b-alone').hidden = life?.busy?.kind === 'lift'; people();
+  $('f-name').textContent = faceName(face); $('f-more').textContent = info ? `${(info.len / 1000).toFixed(1)} km, ↓ ${count(info.drop)} m` + (mode === 'free' || !b ? '' : `, best ${timed(mode) ? clock(b.v) : count(b.v)}`) : ''; $('b-on').textContent = phase === 'door' || dirty ? 'Ride' : 'Resume'; $('b-again').hidden = $('b-menu').hidden = phase === 'door' || dirty; const w = phase === 'door' ? '' : life?.company.label ?? ''; $('s-with').hidden = !w; $('s-with').firstChild.textContent = w; $('b-alone').hidden = life?.busy?.kind === 'lift'; people(); group();
 }
 /** Everyone there has been an ending with. Any of them can be asked along. */
+/** Whoever else has come along */
+function group() { const g = life?.group.rows ?? []; $('group-set').hidden = !g.length; $('group-n').textContent = `Group, ${life?.number ?? 0} of ${MOST}`; $('group-list').replaceChildren(...g.map(({ m, name, how }) => { const d = document.createElement('div'), t = document.createElement('b'), s = document.createElement('small'), b = document.createElement('button'); t.textContent = name; s.textContent = how; b.textContent = 'Say goodbye'; b.hidden = life.busy?.kind === 'lift'; b.onclick = () => { life.farewell(m); picks(); }; d.append(t, s, b); return d; })); }
 function people() {
   const c = life?.company, all = c?.friends ?? [], box = $('people'); $('s-people').hidden = !all.length || mode !== 'free'; $('s-count').textContent = `People, ${all.length} of ${ALL}`; if (box.sign !== all.join()) { box.sign = all.join(); box.replaceChildren(...all.map(n => { const b = document.createElement('button'); b.textContent = n; b.onclick = () => { const on = c.on && c.name === n; if (on) life.part(); c.wish = on || c.wish === n ? '' : n; picks(); }; return b; })); }
-  for (const b of box.children) { b.setAttribute('aria-pressed', c.wish ? c.wish === b.textContent : c.on && c.name === b.textContent); b.disabled = life.busy?.kind === 'lift'; }
+  for (const b of box.children) { b.setAttribute('aria-pressed', c.wish ? c.wish === b.textContent : c.on && c.name === b.textContent); b.disabled = life.busy?.kind === 'lift' || !life.room && !life.group.with.some(m => m.p.name === b.textContent); }
 }
 function swap(k) { kit = k; G?.kit(k); if (S) S.kit = k; chose(); }
 /** Another location of this place */
@@ -83,7 +87,7 @@ function load() {
   life?.company.drop(); life?.reset(); watch.reset(); day = today(); info = G.open(here.world, day, face); info.of = here.world; infos[face] = info; line(); lanes = G.lanes(info); U.uRock.value.set(...ROCK[face]); U.uSpot.value.set(+(face === 6), +(face === 4 && info.line > 0), +(face === 7), 0); if (state) light(state, 1); ground.reset(); trees.reset(info.drop / info.len); built.build(info); built.fly(life?.company.friends ?? []); furnish(); notes.lay(G.notes(info), G, info.tones); heavens(); show.on ? show.stage() : attract(); picks(); line();
 }
 /** Buildings and people, with everyone at the last fire once there is an everyone */
-function furnish() { scenery.build(info, face, state?.human ?? .5, laneName, life?.company.party); trees.also = scenery.shadows; }
+function furnish() { scenery.build(info, face, state?.human ?? .5, laneName, life?.company.party, day); trees.also = scenery.shadows; }
 function round() { if (!!life.company.party !== scenery.full) furnish(); }
 async function settle(p) {
   ready = false; if (!await here.go(p)) return false; infos = []; load(); ready = true; const mine = here.n;
@@ -99,7 +103,7 @@ function attract() { const open = menuOpen; if (phase !== 'door' || !show.since)
 function begin() {
   if (!ready) return; document.activeElement?.blur?.(); paused = dirty = false; clear(); if (day !== today()) load(); else round(); phase = 'ride'; dress('on');
   const b = save.best(key()); G.restart(kit, mode === 'race' ? 5 : 0, mode === 'free'); field(mode === 'race' ? 5 : 0); run = { tape: new Tape(), splits: [], best: b, top: null, air: 0, start: null, ways: [], over: false }; run.ghost = mode === 'trial' && b?.run ? new Ghost(b.run, b.kit) : null; ghost.visible = !!run.ghost; if (ghost.visible) ghost.ghost(.42);
-  tips(); S = G.step(0); mode === 'free' ? life.company.again(S) : life.company.drop(); look(1, true); ground.fill(cam.position, U.uSun.value); input.clear(); if (opened) sound.wake()?.catch(() => {}); if (timed(mode)) { phase = 'count'; run.n = 3; run.wait = 1.1; run.prev = null; } else { phase = 'ride'; G.go(); }
+  tips(); S = G.step(0); if (mode === 'free') { life.company.again(S); life.group.again(S); } else life.company.drop(); look(1, true); ground.fill(cam.position, U.uSun.value); input.clear(); if (opened) sound.wake()?.catch(() => {}); if (timed(mode)) { phase = 'count'; run.n = 3; run.wait = 1.1; run.prev = null; } else { phase = 'ride'; G.go(); }
 }
 // The controls, beside the first few starts
 const seen = { ride: 0, walk: 0, ...save.get('seen') };
@@ -234,7 +238,7 @@ let fading = false, off = false; function fade(f) { if (fading) return false; fa
 const act = {
   env: () => ({ s: state, w: here.world, info, S, hill: hill(), tz: here.place?.tz, sky: skyNow, kit, aurora, face }), call, fade, jolt: k => { jolt = Math.max(jolt, k); }, kit: swap, ride: () => { fake = { with: { jump: 1 }, left: .15 }; }, off: () => { fake = { with: { pitch: 1 }, left: 1.3 }; }, heard: h => save.put('heard', h), rival: id => { const r = field.at?.[id - 1] ?? S; return { x: r.x, y: r.y + 2.15, z: r.z }; },
   /** Off the lift: at the top, on foot, with a new run ready */
-  top() { begin(); const x = G.route(-5) + 3.5, z = 5; G.sit(x, G.height(x, z), z, 0); G.step(0); G.stand(x, z); S = G.step(0); life.company.again(S, true); way = 0; look(1, true); ground.fill(cam.position, U.uSun.value); },
+  top() { begin(); const x = G.route(-5) + 3.5, z = 5; G.sit(x, G.height(x, z), z, 0); G.step(0); G.stand(x, z); S = G.step(0); life.company.again(S, true); life.group.again(S); way = 0; look(1, true); ground.fill(cam.position, U.uSun.value); },
   /** On the lift, partway up, seen from in front with the valley behind */
   aloft() { S = G.step(.02); way = wrap(life.busy.yaw + Math.PI - .42); input.tilt = 0; input.looked = -1e9; life.eyes = null; look(1, true); ground.fill(cam.position, U.uSun.value); },
   /** For whoever has come along: the day, whether there is music to turn off, whether somewhere is in the picture, how far outside every trail this is, and what to do once something has happened */
@@ -269,7 +273,7 @@ function tick(ms, draw = true) {
     if (phase === 'door' && S.finished && !show.on) attract(); show.tick(dt); look(dt); me.pose(S, dt, true); notes.lean(S); track.add(S, now); spray.from(S, dt, now);
     const others = []; for (let k = 0; k < field.n; k++) { const r = G.rival(k); others.push(Object.assign(r, { id: k + 1 })); rivals[k].pose(r, dt); U.uOthers.value[k].set(r.x, r.y, r.z, 1); if (Math.hypot(r.x - S.x, r.z - S.z) < 60) spray.from(r, dt, now, .35); }
     if (run?.ghost && phase === 'ride') { const o = run.ghost.at(S.t); ghost.visible = !!o && !o.over && Math.hypot(o.x - S.x, o.z - S.z) > 1.2; if (o) ghost.pose(o, dt); }
-    const along = life.company.tick(dt, S); if (along) spray.from(along, dt, now, .35); life.tick(dt, now, S, { live: phase === 'ride', over: !!run?.over, mode, rivals: others, view: way, tilt: input.tilt, glance }); life.breathe(dt, i); if (life.scene.on) { U.uLamp.value.x = eye.x; U.uLamp.value.y = eye.y + .5; U.uLamp.value.z = eye.z; U.uLampDir.value.copy(aim).sub(eye).normalize(); } U.uLamp.value.w = (light.lamp || 0) * (1 - .9 * life.hush); if (!field.n) U.uOthers.value.forEach((o, k) => { const a = animals.list[k]; if (a) o.set(a.position.x, a.position.y - .8 + a.k.body[0][1] * (1 - .6 * a.lie), a.position.z, 0); else o.set(0, -9999, 0, 0); }); if (along) U.uOthers.value[4].set(along.x, along.y, along.z, 1); field.at = others; if (state) falling.update(cam, state, dt);
+    const along = life.company.tick(dt, S); if (along) spray.from(along, dt, now, .35); const pals = life.group.tick(dt, S); if (life.ending.on) { pals.length = 0; for (const m of life.group.with) m.body.visible = false; } else for (const m of life.group.list) if (m.here) m.body.visible = true; for (const r of pals) if (Math.hypot(r.x - S.x, r.z - S.z) < 60) spray.from(r, dt, now, .35); life.tick(dt, now, S, { live: phase === 'ride', over: !!run?.over, mode, rivals: others, view: way, tilt: input.tilt, glance }); life.breathe(dt, i); if (life.scene.on) { U.uLamp.value.x = eye.x; U.uLamp.value.y = eye.y + .5; U.uLamp.value.z = eye.z; U.uLampDir.value.copy(aim).sub(eye).normalize(); } U.uLamp.value.w = (light.lamp || 0) * (1 - .9 * life.hush); if (!field.n) U.uOthers.value.forEach((o, k) => { const r = k < 4 && pals[k], a = animals.list[k]; if (r) o.set(r.x, r.y, r.z, 1); else if (a) o.set(a.position.x, a.position.y - .8 + a.k.body[0][1] * (1 - .6 * a.lie), a.position.z, 0); else o.set(0, -9999, 0, 0); }); if (along) U.uOthers.value[4].set(along.x, along.y, along.z, 1); field.at = others; if (state) falling.update(cam, state, dt);
   }
   tell(); const t1 = performance.now(); log.left = ground.update(cam.position, U.uSun.value, phase === 'ride' ? 2.5 : 6); trees.update(gl, t.set(S.x, S.y, S.z)); log.make = Math.max(log.make * .98, performance.now() - t1);
   scenery.update(now, gl.domElement.height); sky.update(gl.domElement.height); talk.update(paused ? 0 : dt, cam, v, gl.w, gl.h); chips(); stillness(); body.classList.toggle('calm', calm()); body.classList.toggle('walk', !!input.walk); gl.info.reset(); if (phase === 'ride' && !paused) outlook(); if (draw) { gl.render(scene, cam); if (shot) { const { ok } = shot; shot = null; photo(gl.domElement).then(ok, () => ok(null)); } } log.js = log.js * .95 + (performance.now() - t0) * .05; if (phase !== 'door') hud(dt, i.boost > .5);
@@ -292,8 +296,8 @@ function facing(d3) {
 }
 /** An animal that has come close, in the picture, with nobody in front of it */
 function close(a) { if (!a.stayed || a.mood === 'flee') return false; p3.copy(a.position); p3.y += .35; p3.project(cam); return p3.z < 1 && Math.abs(p3.x) < .8 && Math.abs(p3.y) < .8 && !animals.veiled(a.position.x, a.position.z, cam.position.x, cam.position.z); }
-function doing() { const b = life.busy?.kind, g = scenery.guest, c = life.company, w = c.on && b !== 'lift' ? ` with ${c.name}` : ''; return alone(b, g).replace(/(,|$)/, `${w}$1`); }
-function alone(b, g) { return b === 'lift' ? 'On the lift' + (g ? ` with ${talk.who(g.v).name}` : '') : b === 'still' ? 'Meditating' : b === 'sit' ? 'Sitting' : b === 'scope' ? 'At the telescope' : S.foot > .5 ? S.speed > .3 ? 'Walking' : 'Standing' : S.parked > .5 ? 'Stopped' : phase === 'count' ? 'At the start' : `Riding, ${Math.round(S.speed * 3.6)} km/h`; }
+function doing() { const b = life.busy?.kind, g = scenery.guest, c = life.company, all = [...c.on ? [c.name] : [], ...life.group.with.map(m => m.p.name)], w = all.length && (b !== 'lift' || g?.own) ? ` with ${names(all)}` : ''; return alone(b, g).replace(/(,|$)/, `${w}$1`); }
+function alone(b, g) { return b === 'lift' ? 'On the lift' + (g && !g.own ? ` with ${talk.who(g.v).name}` : '') : b === 'still' ? 'Meditating' : b === 'sit' ? 'Sitting' : b === 'scope' ? 'At the telescope' : S.foot > .5 ? S.speed > .3 ? 'Walking' : 'Standing' : S.parked > .5 ? 'Stopped' : phase === 'count' ? 'At the start' : `Riding, ${Math.round(S.speed * 3.6)} km/h`; }
 /** Where, when, and what it was like */
 function record(id, kind, name) { const c = context({ ...act.env(), trick: null, crash: false }), m = skyNow?.moon; return { id, kind, name, at: Date.now(), hill: hill(), spot: faceName(face), from: named(), lat: here.world.lat, lon: here.world.lon, face, tz: here.place?.tz, weather: weather().join(', '), moon: m ? m.alt > 0 ? `${Math.round(m.lit * 100)}% lit` : 'Below the horizon' : '', music: state?.beat ? `${c.key}, ${c.bpm} beats a minute` : '', doing: doing() }; }
 /** What was just kept, for a few seconds: the picture, its name, and how many people that makes */
@@ -359,7 +363,7 @@ async function start(p) {
 function pause(on = !paused) { if (phase !== 'ride' && phase !== 'count') return; if (!on && dirty) return start(); paused = on; $('stop').hidden = !on; body.classList.toggle('still', on); if (on) { sound.volume(0); picks(); list($('keys'), { ...GUIDE[input.last], ...Object.fromEntries(Object.entries(WALK[input.last]).filter(([k]) => !/Pause|Look/.test(k))) }); $('b-on').focus({ focusVisible: input.last !== 'Touch' }); } else { document.activeElement?.blur?.(); input.clear(); sound.wake()?.catch(() => {}); } }
 /** The same panel, from the title */
 function menu(on = !menuOpen) { menuOpen = on; $('stop').hidden = !on; $('door').classList.toggle('under', on); if (on) { picks(); list($('keys'), GUIDE[input.last]); $('b-on').focus({ focusVisible: input.last !== 'Touch' }); } else $('go').focus({ focusVisible: false }); }
-const again = () => { if (phase === 'door' || $('find').open) return; begin(); }, title = () => { sound.wake()?.catch(() => {}); $('stop').hidden = $('done').hidden = true; menuOpen = dirty = false; $('door').classList.remove('under'); mode = 'free'; attract(); picks(); };
+const again = () => { if (phase === 'door' || $('find').open) return; begin(); }, title = () => { sound.wake()?.catch(() => {}); $('stop').hidden = $('done').hidden = true; menuOpen = dirty = false; $('door').classList.remove('under'); mode = 'free'; life.group.clear(); attract(); picks(); };
 async function away(p) { if (!await settle(p) || !opened) return; try { await opened; } catch { opened = null; return; } sound.wake()?.catch(() => {}); sound.play(here.world); }
 /** Taken to another place in the world, and to any of its locations */
 const elsewhere = () => { const from = ELSEWHERE.filter(p => p.name !== here.place?.name), to = from[Math.floor(Math.random() * from.length)]; opened ??= sound.open(); fade(async () => { face = Math.floor(Math.random() * COUNT); if (phase !== 'door') dirty = true; await away({ ...to }); }); };
@@ -373,7 +377,7 @@ function nav(dx, dy) {
   for (const b of all) { if (b === from) continue; const [u, w] = mid(b), a = (u - x) * dx + (w - y) * dy, c = Math.abs((u - x) * dy) + Math.abs((w - y) * dx); if (a > 6 && a + c * (dy ? .4 : 4) < least) { least = a + c * (dy ? .4 : 4); win = b; } } win?.focus({ focusVisible: true });
 }
 $('b-view').onclick = change;
-input.on = { view: change, pause: () => album.on ? album.back() : phase === 'door' ? menu() : phase === 'done' ? 0 : pause(), again, any: () => phase === 'door' && !menuOpen && set(), act: k => phase === 'ride' && !paused && (life.act(k) || S.foot > .5 || !!life.busy), toss: () => { if (phase === 'ride' && !paused) life.toss(); }, pick: i => phase === 'ride' && !paused && life.pick(i), next: () => { if (phase === 'ride' && !paused && run.over && !life.busy) next(); }, nav, press: () => { if (!input.playing) { const f = document.activeElement; f?.matches?.('button') ? f.click() : nav(0, 1); } }, back: () => { if ($('find').open) $('find').close(); else if (album.on) album.back(); else if (menuOpen) menu(false); else if (paused) pause(false); else if (phase === 'done') title(); } };
+input.on = { invite: () => phase === 'ride' && !paused && (life.busy?.kind === 'still' ? life.pick(3) : life.invite()), view: change, pause: () => album.on ? album.back() : phase === 'door' ? menu() : phase === 'done' ? 0 : pause(), again, any: () => phase === 'door' && !menuOpen && set(), act: k => phase === 'ride' && !paused && (life.act(k) || S.foot > .5 || !!life.busy), toss: () => { if (phase === 'ride' && !paused) life.toss(); }, pick: i => phase === 'ride' && !paused && life.pick(i), next: () => { if (phase === 'ride' && !paused && run.over && !life.busy) next(); }, nav, press: () => { if (!input.playing) { const f = document.activeElement; f?.matches?.('button') ? f.click() : nav(0, 1); } }, back: () => { if ($('find').open) $('find').close(); else if (album.on) album.back(); else if (menuOpen) menu(false); else if (paused) pause(false); else if (phase === 'done') title(); } };
 // A controller's buttons bring the title back too, and do nothing else that time
 for (const k in input.on) { const f = input.on[k]; input.on[k] = (...a) => { touched = performance.now(); return show.on ? (show.stop(), true) : f(...a); }; }
 $('b-find').onclick = () => { $('find').showModal(); $('q').value = ''; $('hits').replaceChildren(); $('q').focus(); }; $('find').onclick = e => e.target === $('find') && $('find').close();

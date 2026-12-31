@@ -6,8 +6,8 @@ export const GUIDE = {
   Touch: { Steer: 'Left thumb', 'Tuck for speed': 'Left thumb up', 'Slow, stop': 'Left thumb down', Jump: 'Hold right side, let go', 'Spin, flip': 'Left thumb while holding', Grab: 'Swipe while holding', Boost: 'Button', 'Get off': 'Stop, then keep thumb down', 'Look around': 'Drag, top of screen' },
 };
 export const WALK = {
-  Keyboard: { Walk: 'W A S D', Run: 'Shift', 'Talk, use': 'E', 'Throw a snowball': 'J', 'Look around': 'Drag, or two fingers', Ride: 'Space', Pause: 'Esc' },
-  Controller: { Walk: 'Left stick', Run: 'Right trigger', 'Talk, use': 'A / ✕', 'Throw a snowball': 'X / □', 'Look around': 'Right stick', Ride: 'Y / △', Pause: 'Menu / Options' },
+  Keyboard: { Walk: 'W A S D', Run: 'Shift', 'Talk, use': 'E', Invite: 'G', 'Throw a snowball': 'J', 'Look around': 'Drag, or two fingers', Ride: 'Space', Pause: 'Esc' },
+  Controller: { Walk: 'Left stick', Run: 'Right trigger', 'Talk, use': 'A / ✕', Invite: 'RB / R1', 'Throw a snowball': 'X / □', 'Look around': 'Right stick', Ride: 'Y / △', Pause: 'Menu / Options' },
   Touch: { Walk: 'Left thumb', Run: 'Thumb further', 'Look around': 'Drag, right side' },
 };
 const dead = v => Math.abs(v) < .12 ? 0 : Math.sign(v) * (Math.abs(v) - .12) / .88, smooth = (a, b, x) => { x = Math.min(1, Math.max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
@@ -23,7 +23,7 @@ export class Input {
       if (e.target.closest?.('input,dialog') || e.metaKey || e.ctrlKey) return; const k = KEYS[e.code];
       if (k && this.playing) { if (e.target.closest?.('button')) e.target.blur(); this.last = 'Keyboard'; e.preventDefault(); if (k === 'x' && !e.repeat && this.on.act?.(0)) return; if (k === 'f') { if (!e.repeat) this.on.act?.(1); return; } if (k > 0 && this.walk) { if (!e.repeat) this.on.toss?.(); return; } this.keys.add(k); }
       if (this.playing && !e.repeat && DIGIT.test(e.code)) this.on.pick?.(e.code.slice(-1) - 1);
-      if (!e.repeat) { if (e.code === 'KeyR') this.on.again?.(); if (e.code === 'KeyV') this.on.view?.(); if (e.code === 'KeyN') this.on.next?.(); if (e.code === 'Escape' || e.code === 'KeyP') this.on.pause?.(); if (!this.playing && (e.code === 'Space' || e.code === 'Enter') && !e.target.closest?.('button')) { this.last = 'Keyboard'; this.on.any?.(); e.preventDefault(); } }
+      if (!e.repeat) { if (e.code === 'KeyR') this.on.again?.(); if (e.code === 'KeyV') this.on.view?.(); if (e.code === 'KeyN') this.on.next?.(); if (this.playing && e.code === 'KeyG') this.on.invite?.(); if (e.code === 'Escape' || e.code === 'KeyP') this.on.pause?.(); if (!this.playing && (e.code === 'Space' || e.code === 'Enter') && !e.target.closest?.('button')) { this.last = 'Keyboard'; this.on.any?.(); e.preventDefault(); } }
       if (!this.playing && /^Arrow/.test(e.code)) { this.on.nav?.((k === 'r') - (k === 'l'), (k === 'd') - (k === 'u')); e.preventDefault(); }
     });
     addEventListener('keyup', e => this.keys.delete(KEYS[e.code])); for (const n of ['blur', 'orientationchange']) addEventListener(n, () => this.clear());
@@ -104,7 +104,7 @@ export class Input {
       if (x || y || p.buttons.some(q => q.pressed)) { this.last = 'Controller'; this.live = p; }
       const u = dead(p.axes[2] || 0), w = dead(p.axes[3] || 0); if (u || w) { this.rs = [u, w]; this.last = 'Controller'; this.live = p; }
       if (x) px = x; if (y) i.pitch = y; i.jump = Math.max(i.jump, this.walk ? b(3) : b(0)); i.brake = Math.max(i.brake, b(6)); i.boost = Math.max(i.boost, b(7)); const g = this.walk ? 0 : b(2) > .5 ? 1 : b(3) > .5 ? 2 : b(1) > .5 ? 5 : 0; if (g) i.grab = b(4) > .5 || b(5) > .5 ? { 1: 3, 2: 4, 5: 6 }[g] : g;
-      const hit = (id, v, f, ...a) => { id = p.index + '/' + id; if (v && !this.was[id]) this.on[f]?.(...a); this.was[id] = v; }; hit(0, b(0) > .5, this.playing && this.walk ? 'act' : 'press', 0); hit(2, b(2) > .5 && this.walk, 'toss'); hit(1, b(1) > .5, this.playing && this.walk ? 'act' : 'back', 1); hit(9, b(9) > .5, 'pause'); hit(8, b(8) > .5, 'again'); hit(4, b(4) > .5 && this.over, 'next'); hit(5, b(5) > .5 && this.walk, 'pick', 3); hit(11, b(11) > .5, 'view'); hit('l', x < -.6, 'nav', -1, 0); hit('r', x > .6, 'nav', 1, 0); hit('u', y < -.6, 'nav', 0, -1); hit('d', y > .6, 'nav', 0, 1);
+      const hit = (id, v, f, ...a) => { id = p.index + '/' + id; if (v && !this.was[id]) this.on[f]?.(...a); this.was[id] = v; }; hit(0, b(0) > .5, this.playing && this.walk ? 'act' : 'press', 0); hit(2, b(2) > .5 && this.walk, 'toss'); hit(1, b(1) > .5, this.playing && this.walk ? 'act' : 'back', 1); hit(9, b(9) > .5, 'pause'); hit(8, b(8) > .5, 'again'); hit(4, b(4) > .5 && this.over, 'next'); hit(5, b(5) > .5 && this.playing && (this.walk || this.stay), 'invite'); hit(11, b(11) > .5, 'view'); hit('l', x < -.6, 'nav', -1, 0); hit('r', x > .6, 'nav', 1, 0); hit('u', y < -.6, 'nav', 0, -1); hit('d', y > .6, 'nav', 0, 1);
     }
     const quick = this.air || i.jump > 0 || this.walk; this.px += ((quick ? px : soft(px, this.pace)) - this.px) * ease(quick ? .03 : .045); if (Math.abs(this.px) > .01) i.steer = this.px; if (this.walk) { i.boost = Math.max(i.boost, i.brake); i.brake = 0; }
     this.pushed = !!(i.steer || i.pitch || i.jump || this.rs[0] || this.rs[1]); return i;
