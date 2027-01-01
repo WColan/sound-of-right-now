@@ -47,7 +47,7 @@ void main(){if(uShow<.999&&hash(gl_FragCoord.xy)>uShow)discard;vec3 v=vP-cameraP
  a*=.80+.40*fur*mix(.5,1.,near);float gloss=0.;float nose=length((o-uNose)*vec3(1.,1.2,1.));if(nose<uEye.w*1.7){a=vec3(.02);gloss=.4;}
  float eye=length(vec3(x,o.y,o.z)-uEye.xyz);float glint=0.;if(eye<uEye.w*1.5&&d<30.){float r=eye/uEye.w;vec3 iris=uKind<.5?vec3(.075,.035,.012):uKind<1.5?vec3(.15,.062,.010):vec3(.045,.022,.010);a=mix(vec3(.004),iris,smoothstep(.55,.75,r)*smoothstep(1.45,1.1,r));gloss=1.;glint=smoothstep(.55,.30,length(vec3(x,o.y,o.z)-uEye.xyz-vec3(.4,.52,-.30)*uEye.w)/uEye.w);}else a*=1.-.35*smoothstep(uEye.w*2.6,uEye.w*1.5,eye);
  n=normalize(n+(vec3(vn(q.xy*1.7),vn(q.yz*1.7),vn(q.zx*1.7))-.5)*.55*near*(1.-gloss));float nl=dot(n,uSun),w=max((nl+.35)/1.35,0.),rim=pow(1.-max(dot(n,-e),0.),2.6);
- vec3 c=a*(uKey*w+uAmb*(.70+.34*n.y)+lamp(vP,n)*.6);c+=(a*.8+.04)*rim*(uAmb*.9+uKey*.5*max(dot(e,uSun)+.2,0.));c+=glint*(uAmb*.9+uKey*.25+.02);if(gloss>0.){vec3 r=reflect(e,n);c+=skyBase(vec3(r.x,abs(r.y)+.1,r.z))*gloss*(.035+.45*pow(1.-max(dot(n,-e),0.),4.))+uKey*pow(max(dot(r,uSun),0.),60.)*.6*gloss+lamp(vP,n)*pow(max(dot(n,-e),0.),40.)*.7;}
+ vec3 c=a*(uKey*w*sunlit(vP,.05)+uAmb*(.70+.34*n.y)+bounce(n)+lamp(vP,n)*.6);c+=(a*.8+.04)*rim*(uAmb*.9+uKey*.5*max(dot(e,uSun)+.2,0.));c+=glint*(uAmb*.9+uKey*.25+.02);if(gloss>0.){vec3 r=reflect(e,n);c+=skyBase(vec3(r.x,abs(r.y)+.1,r.z))*gloss*(.035+.45*pow(1.-max(dot(n,-e),0.),4.))+uKey*pow(max(dot(r,uSun),0.),60.)*.6*gloss+lamp(vP,n)*pow(max(dot(n,-e),0.),40.)*.7;}
  gl_FragColor=vec4(show(air(c,v,d)),1.);}`;
 const M = () => new Matrix4(), R = M(), A = M(), C = M();
 

@@ -1,6 +1,6 @@
 // Every building at the resort, on its measured outline. Windows and boards are painted on by the graphics chip.
 import { BufferAttribute, BufferGeometry, Color, Group, Mesh, ShaderMaterial, ShapeUtils, Vector2 } from 'three';
-import { GLSL, U } from './light.js';
+import { GLSL, LEAN, U } from './light.js';
 import { SURFACE } from './ground.js';
 import { DARK, Mold, STEEL, col, solid } from './mold.js';
 
@@ -9,7 +9,7 @@ const VERT = `attribute vec4 aW,aB;attribute float aV;varying vec3 vP,vN;varying
 const FRAG = `precision highp float;varying vec3 vP,vN;varying vec4 vW,vB;varying float vV;${GLSL}${SURFACE}
 void main(){vec3 v=vP-cameraPosition;float d=length(v);vec3 e=v/d,n=normalize(vN);if(dot(n,e)>0.)n=-n;
  if(vB.w<.5&&n.y>.3){gl_FragColor=vec4(show(air(surface(vP,n,vec4(1.,0.,1.,0.),d,e),v,d)),1.);return;}
- float near=exp(-d/30.),sh=shade(vP);vec2 q=vW.xy;vec3 a=vB.rgb,l=uKey*max(dot(n,uSun),0.)*sh+uAmb*(.60+.40*n.y)*(.60+.40*smoothstep(0.,2.4,q.y))+lamp(vP,n),c;
+ float near=exp(-d/30.),sh=shade(vP);vec2 q=vW.xy;vec3 a=vB.rgb,l=uKey*max(dot(n,uSun),0.)*sh+(uAmb*(.60+.40*n.y)+bounce(n))*(.60+.40*smoothstep(0.,2.4,q.y))+lamp(vP,n),c;
  if(vB.w<.5)a*=.8;
  else if(vB.w<1.5){float b=q.y/.19,f=fract(b),w=fwidth(b);a*=(.86+.22*hash(vec2(floor(b),floor(q.x/3.1+vV*9.))))*(1.-.42*smoothstep(.16+w,.02,min(f,1.-f))*smoothstep(1.1,.3,w))*(.92+.16*vn(vec2(q.x*2.,q.y*24.)));}
  else if(vB.w<2.5){vec2 b=vec2(q.x/.42,q.y/.13);b.x+=mod(floor(b.y),2.)*.5;vec2 w=fwidth(b),f=abs(fract(b)-.5)*2.;float m=max(smoothstep(.93-w.x*2.,1.,f.x),smoothstep(.80-w.y*2.,1.,f.y))*smoothstep(1.,.3,max(w.x,w.y));a*=.82+.34*hash(floor(b));a=mix(a,vec3(.42,.40,.38),m*.6);}
@@ -47,7 +47,7 @@ export class Village extends Group {
     // The roof: as high at each point as it is far in from the edge, which makes ridges and hips of any outline
     const over = summit ? .15 : small ? .35 : .6, R = P.map((p, i) => { const a = P[(i + n - 1) % n], b = P[(i + 1) % n], u = p.clone().sub(a).normalize(), w = b.clone().sub(p).normalize(), m = new Vector2(u.y + w.y, -u.x - w.x), k = m.length(); if (k < .2) return p.clone(); m.divideScalar(k); return p.clone().addScaledVector(m, over / Math.max(.45, m.x * u.y - m.y * u.x)); });
     const edge = q => { let m = 1e9; for (let i = 0; i < n; i++) { const a = R[i], b = R[(i + 1) % n], dx = b.x - a.x, dy = b.y - a.y, t = Math.min(1, Math.max(0, ((q.x - a.x) * dx + (q.y - a.y) * dy) / (dx * dx + dy * dy || 1))); m = Math.min(m, Math.hypot(q.x - a.x - dx * t, q.y - a.y - dy * t)); } return m; }, lift = q => eave + .12 + Math.min(rise, edge(q) * pitch);
-    let T = ShapeUtils.triangulateShape(R, []).map(t => t.map(i => R[i])); const step = summit ? 99 : Math.min(3.2, Math.max(1.3, Math.sqrt(size) / 11)), mid = (a, b) => a.clone().add(b).multiplyScalar(.5);
+    let T = ShapeUtils.triangulateShape(R, []).map(t => t.map(i => R[i])); const step = summit ? 99 : Math.min(3.2, Math.max(1.3, Math.sqrt(size) / 11)) * (LEAN ? 2 : 1), mid = (a, b) => a.clone().add(b).multiplyScalar(.5);
     for (let k = 0; k < 7; k++) { let split = false; const next = []; for (const [a, b, e] of T) { const L = [a.distanceTo(b) > step, b.distanceTo(e) > step, e.distanceTo(a) > step], s = L[0] + L[1] + L[2]; if (!s) { next.push([a, b, e]); continue; } split = true; const ab = mid(a, b), be = mid(b, e), ea = mid(e, a); if (s === 3) next.push([a, ab, ea], [ab, b, be], [ea, be, e], [ab, be, ea]); else { const [A, B, C, m, l] = L[0] ? L[1] ? [a, b, e, ab, be] : L[2] ? [e, a, b, ea, ab] : [a, b, e, ab] : L[1] ? L[2] ? [b, e, a, be, ea] : [b, e, a, be] : [e, a, b, ea]; if (l) next.push([m, B, l], [A, m, l], [A, l, C]); else next.push([A, m, C], [m, B, C]); } } T = next; if (!split) break; }
     const seen = new Map(), at = q => { const k = `${q.x.toFixed(2)},${q.y.toFixed(2)}`; let r = seen.get(k); if (!r) { const e = .5, y = lift(q), g = [lift(new Vector2(q.x - e, q.y)) - lift(new Vector2(q.x + e, q.y)), 2 * e, lift(new Vector2(q.x, q.y - e)) - lift(new Vector2(q.x, q.y + e))], l = Math.hypot(...g); seen.set(k, r = [[q.x, y, q.y], g.map(x => x / l)]); } return r; }, O = [0, 9, 0, 0];
     for (const t of T) { const [a, b, e] = t.map(at); tri(a[0], b[0], e[0], [a[1], b[1], e[1]], [O, O, O], 0); }

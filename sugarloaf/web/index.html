@@ -40,6 +40,8 @@
   <div id="speed"><b>0</b><span>km/h</span><div id="boost"><p>Boost <b id="b-pct">0%</b><em id="b-gain"></em></p><div><i id="b-was"></i><i id="b-new"></i><i id="b-now"></i></div></div></div>
   <div id="tally"><b></b><span></span><small></small></div>
   <div id="calls"></div><div id="count"></div><dl id="tips"></dl>
+  <div id="pact"><b></b><small></small></div>
+  <div id="run"><b></b><dl></dl></div>
 </div>
 <div id="sight" hidden><div><b></b><dl></dl></div></div>
 <div id="timer" role="timer" aria-label="Meditation"></div>
@@ -51,12 +53,15 @@
   <div class="set"><span>Mode</span><div class="pick" id="modes" role="group" aria-label="Mode"></div></div>
   <div class="set" id="start-set"><span>Start</span><div class="pick" id="starts" role="group" aria-label="Start"></div></div>
   <div class="set" id="trail-set"><span id="trail-word">Trail</span><div class="step"><button id="f-prev" aria-label="Previous trail">‹</button><div><b id="f-name"></b><small id="f-more"></small></div><button id="f-next" aria-label="Next trail">›</button></div><button id="b-map">Trail map</button></div>
+  <div class="set" id="asks-set" hidden><span>Amos’s requests</span><dl id="asks"></dl></div>
   <div class="set"><span>Equipment</span><div class="pick" id="kits" role="group" aria-label="Equipment"></div></div>
+  <details><summary>Rider</summary><div id="wear"></div></details>
   <div class="set" id="group-set" hidden><span id="group-n"></span><div id="group-list"></div></div>
   <div class="set"><span>View</span><div class="pick" id="views" role="group" aria-label="View"></div></div>
   <div class="set"><span>Camera speed</span><div class="pick" id="senses" role="group" aria-label="Camera speed"></div></div>
   <div class="set"><span>Camera returns</span><div class="pick" id="backs" role="group" aria-label="Camera returns"></div></div>
   <div class="set" id="radio-set" hidden><span>WTOS 105.1 FM</span><div class="pick"><button id="b-radio">Stop</button></div></div>
+  <details><summary>Log</summary><dl id="book"></dl></details>
   <details><summary>Controls</summary><dl id="keys"></dl></details>
   <div class="row"><button id="b-moments">Moments</button><button id="b-data" aria-controls="data">Details</button><button id="b-menu" hidden>Title</button><button id="b-close">Close</button></div>
   <small><a id="b-sources" href="sources.html" target="_blank" rel="noopener">Sources</a></small>
@@ -69,7 +74,7 @@
 </section>
 <section id="moment" class="panel album" aria-label="Moment" hidden><img id="o-pic" alt=""><div><h2 id="o-name"></h2><dl id="o-rows"></dl><div class="row"><button id="o-go" class="big">Ride this trail</button><button id="o-back" class="big">Back</button><button id="o-drop">Delete</button></div></div></section>
 <aside id="data" aria-label="Details" hidden><dl></dl></aside>
-<section id="map" aria-label="Trail map" hidden><div id="map-view"><canvas id="map-draw"></canvas></div><i id="map-ring" hidden></i><div id="map-bar"><div><b id="map-name"></b><small id="map-more"></small></div><div class="row"><button id="map-go" class="big">Ride</button><button id="map-close" class="big">Close</button></div></div></section>
+<section id="map" aria-label="Trail map" hidden><div id="map-view"><canvas id="map-draw"></canvas></div><i id="map-ring" hidden></i><div id="map-bar"><div><b id="map-name"></b><small id="map-more"></small></div><small id="map-count"></small><div class="row"><button id="map-go" class="big">Ride</button><button id="map-close" class="big">Close</button></div></div></section>
 <section id="lifts" class="panel" aria-label="Lifts" hidden><h2>Lifts</h2><div id="lift-list"></div><div class="row"><button id="lifts-close" class="big">Close</button></div></section>
 <div id="veil"></div>
 <div id="lost" role="alert" hidden><p>Graphics stopped</p><button id="b-lost" class="big">Reload</button></div>

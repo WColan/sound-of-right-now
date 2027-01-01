@@ -1,5 +1,6 @@
 // What people have put on the mountain besides buildings and lifts: fires, tables, racks, flags, and the people themselves.
 import { BufferAttribute, BufferGeometry, Group, InstancedBufferAttribute, InstancedBufferGeometry, InstancedMesh, Matrix4, Mesh, Points, ShaderMaterial, Vector3 } from 'three';
+import { SHORT } from './view.js';
 import { GLSL, U } from './light.js';
 import { SURFACE } from './ground.js';
 import { figure } from './figure.js';
@@ -41,23 +42,25 @@ const MAKE = {
 
 /** People: one figure, posed by the graphics chip. They face the trail, cheer as you pass and step back if you come too close.
  *  aR: who, sitting, what they are doing (1 talking, 2 hand out, 3 just hit, 4 arms up), size */
-const PEOPLE = { v: `attribute vec3 aW;attribute vec4 aQ,aR;varying vec3 vP,vN,vO;varying vec4 vI;uniform vec4 uRider;uniform float uBeat;uniform float uT;
+const PEOPLE = { v: `attribute vec3 aW;attribute vec4 aQ,aR;varying vec3 vP,vN,vO;varying vec4 vI;uniform vec4 uRider;uniform float uBeat;uniform float uT;uniform float uKit;
 vec3 spin(vec3 p,float a,int ax){float s=sin(a),c=cos(a);return ax==0?vec3(p.x,p.y*c-p.z*s,p.y*s+p.z*c):vec3(p.x*c-p.y*s,p.x*s+p.y*c,p.z);}
-float ph,ch,wv,sit,talk,five,hit,calm;vec3 swing(vec3 p,float a){float s=sin(a),c=cos(a);return vec3(p.x*c-p.z*s,p.y,p.x*s+p.z*c);}
+float ph,ch,wv,sit,talk,five,hit,calm,ride;vec3 swing(vec3 p,float a){float s=sin(a),c=cos(a);return vec3(p.x*c-p.z*s,p.y,p.x*s+p.z*c);}
 vec3 joint(float b,vec3 p,bool n){
- if(b>1.5&&b<2.5){vec3 o=n?vec3(0.):vec3(0.,1.53,0.);p=spin(p-o,mix(.05*sin(uT*1.1+ph),-.13+.012*sin(uT*.8+ph),calm)+talk*.10*sin(uT*7.+ph)-hit*.5,0);float a=.22*sin(uT*.43+ph*2.)*(1.-talk)*(1.-calm),s=sin(a),c=cos(a);p.xz=mat2(c,-s,s,c)*p.xz;p+=o;}
- if(b>2.5&&b<8.5){float s=b<5.5?-1.:1.,lap=calm>.5?.49:sit*.55*(1.-ch);vec3 o=n?vec3(0.):vec3(s*.185,1.405,.01);float right=step(0.,s),up=mix(calm>.5?-.50+.012*sin(uT*.8+ph):-.66+.03*sin(uT*1.3+ph),1.75+.28*wv*s,ch);up=mix(up,.95+.10*sin(uT*3.),five*right);float say=talk*(.5+.5*sin(uT*2.3+ph+s*1.4));float a=(up+say*.35)*s;p=p-o;p=spin(p,a,1);p=spin(p,say*.75+five*right*.5+lap+hit*1.1,0);
+ if(b>1.5&&b<2.5){vec3 o=n?vec3(0.):vec3(0.,1.53,0.);p=spin(p-o,mix(.05*sin(uT*1.1+ph),-.13+.012*sin(uT*.8+ph),calm)+talk*.10*sin(uT*7.+ph)-hit*.5,0);float a=mix(.22*sin(uT*.43+ph*2.)*(1.-talk)*(1.-calm),uKit<.5?-1.15:0.,ride),s=sin(a),c=cos(a);p.xz=mat2(c,-s,s,c)*p.xz;p+=o;}
+ if(b>2.5&&b<8.5){float s=b<5.5?-1.:1.,lap=ride>.5?.62:calm>.5?.49:sit*.55*(1.-ch);vec3 o=n?vec3(0.):vec3(s*.185,1.405,.01);float right=step(0.,s),up=mix(calm>.5?-.50+.012*sin(uT*.8+ph):-.66+.03*sin(uT*1.3+ph),1.75+.28*wv*s,ch);up=mix(up,.95+.10*sin(uT*3.),five*right);if(ride>.5)up=uKit<.5?-.12:-.52;float say=talk*(.5+.5*sin(uT*2.3+ph+s*1.4));float a=(up+say*.35)*s;p=p-o;p=spin(p,a,1);p=spin(p,say*.75+five*right*.5+lap+hit*1.1,0);
   if(mod(b-3.,3.)>.5&&say+five*right>.01){vec3 e=n?vec3(0.):spin(spin(vec3(s*.205,-.19,0.),a,1),say*.75+five*right*.5+lap+hit*1.1,0);p=spin(p-e,say*.95,0)+e;}p+=o;}
+ if(ride>.5){if(b<8.5&&b>.5){vec3 o=n?vec3(0.):vec3(0.,.98,0.);p=spin(p-o,-.52,0)+o;}if(b>8.5){float s=b<11.5?-1.:1.,q=mod(b-9.,3.);vec3 h=n?vec3(0.):vec3(s*.1,.92,0.),k=n?vec3(0.):vec3(s*.115,.52,-.01),f=n?vec3(0.):vec3(s*.115,.09,.03);if(q>1.5)p=spin(p-f,.42,0)+f;if(q>.5)p=spin(p-k,-1.17,0)+k;p=spin(p-h,.75,0)+h;}return p;}
  if(b>8.5&&calm>.5){float s=b<11.5?-1.:1.;vec3 h=n?vec3(0.):vec3(s*.1,.92,0.),k=n?vec3(0.):vec3(s*.115,.52,-.01);bool low=mod(b-9.,3.)>.5;vec3 q=swing(spin((low?k:p)-h,1.32,0),s*.80)+h;return low?swing(spin(p-k,1.50,0),-s*(s>0.?1.66:1.28))+q:q;}
  if(b>8.5&&sit>.5){float s=b<11.5?-1.:1.;vec3 h=n?vec3(0.):vec3(s*.1,.92,0.),k=n?vec3(0.):vec3(s*.115,.52,-.01);if(mod(b-9.,3.)>.5)p=spin(p-k,-1.35,0)+k;p=spin(p-h,1.35,0)+h;}return p;}
-void main(){vec3 at=aQ.xyz;float d=distance(at,uRider.xyz);ph=aR.x*40.;sit=min(aR.y,1.);calm=step(1.5,aR.y);talk=step(.5,aR.z)*step(aR.z,1.5);five=step(1.5,aR.z)*step(aR.z,2.5);hit=step(2.5,aR.z)*step(aR.z,3.5);wv=sin(uT*(8.+aR.x*3.)+ph);
- ch=smoothstep(42.,16.,d)*step(.18,aR.x)*(1.-calm)*(1.-sit*.6)*uRider.w*(1.-five)*(1.-talk);ch=clamp(ch*(.75+.35*sin(uT*1.3+ph)),0.,1.);ch=max(ch,step(3.5,aR.z));
- vec3 a=joint(aW.x,position,false),b=joint(aW.y,position,false),p=mix(a,b,aW.z),n=normalize(mix(joint(aW.x,normal,true),joint(aW.y,normal,true),aW.z));
- p.y-=mix(sit*.50,.79,calm);p.y+=calm*.007*sin(uT*.8+ph)*smoothstep(1.0,1.4,position.y);p.y+=(1.-sit)*(abs(wv)*.13*ch*step(.45,fract(aR.x*13.))+uBeat*.022);p.x+=(.03*(1.-calm)*sin(uT*.9+ph)+talk*.02*sin(uT*2.1))*p.y;p.z+=hit*.10*p.y;p*=aR.w;float c=cos(aQ.w),s=sin(aQ.w);mat2 r=mat2(c,-s,s,c);p.xz=r*p.xz;n.xz=r*n.xz;
+void main(){vec3 at=aQ.xyz;float d=distance(at,uRider.xyz);ph=aR.x*40.;ride=step(4.4,aR.z);sit=min(aR.y,1.)*(1.-ride);calm=step(1.5,aR.y);talk=step(.5,aR.z)*step(aR.z,1.5);five=step(1.5,aR.z)*step(aR.z,2.5);hit=step(2.5,aR.z)*step(aR.z,3.5);wv=sin(uT*(8.+aR.x*3.)+ph);
+ ch=smoothstep(42.,16.,d)*step(.18,aR.x)*(1.-calm)*(1.-sit*.6)*uRider.w*(1.-five)*(1.-talk);ch=clamp(ch*(.75+.35*sin(uT*1.3+ph)),0.,1.);ch=max(ch,step(3.5,aR.z))*(1.-ride);
+ vec3 at0=position;if(uKit<.5&&uKit>-.5&&at0.y<-.008&&sit>.5)at0.xz=vec2(-at0.z,at0.x);vec3 a=joint(aW.x,at0,false),b=joint(aW.y,at0,false),p=mix(a,b,aW.z),n=normalize(mix(joint(aW.x,normal,true),joint(aW.y,normal,true),aW.z));
+ p.y-=mix(sit*.50,.79,calm)+ride*.150;p.z+=ride*.13;p.y+=calm*.007*sin(uT*.8+ph)*smoothstep(1.0,1.4,position.y);p.y+=(1.-sit)*(abs(wv)*.13*ch*step(.45,fract(aR.x*13.))+uBeat*.022);p.x+=(.03*(1.-calm)*sin(uT*.9+ph)+talk*.02*sin(uT*2.1))*p.y;p.z+=hit*.10*p.y;p*=aR.w;if(ride>.5){p=spin(spin(p,5.5-aR.z,1),aR.y,0);n=spin(spin(n,5.5-aR.z,1),aR.y,0);}float c=cos(aQ.w),s=sin(aQ.w);mat2 r=mat2(c,-s,s,c);p.xz=r*p.xz;n.xz=r*n.xz;
  vec2 off=at.xz-uRider.xz;at.xz+=off/max(length(off),.05)*smoothstep(3.4,.8,length(off))*mix(1.9,.55,five)*uRider.w*(1.-calm);vO=position;vI=vec4(aR.x,talk,d,calm);vP=at+p;vN=n;gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`,
 f: `precision highp float;varying vec3 vP,vN,vO;varying vec4 vI;${GLSL}${SURFACE}vec3 hue(float h){vec3 q=.5+.5*cos(6.2832*(h+vec3(0.,.33,.67)));return mix(vec3(dot(q,vec3(.33))),q,.8);}
 void main(){vec3 v=vP-cameraPosition;float d=length(v);vec3 e=v/d,n=normalize(vN),o=vO;float r=vI.x,x=abs(o.x),near=smoothstep(22.,5.,d);vec3 coat=hue(fract(r*17.))*mix(.10,.62,fract(r*31.)),trim=hue(fract(r*23.+.4))*.55,legs=mix(vec3(.05,.06,.08),vec3(.20,.17,.14),fract(r*53.)),hat=hue(fract(r*71.))*.55,skin=mix(vec3(.20,.10,.06),vec3(.72,.47,.34),fract(r*97.));float fab=1.,gloss=0.;vec3 a;
- if(o.y>1.545&&x<.2){float brim=1.665+.10*smoothstep(-.02,-.12,-o.z)*0.-.055*smoothstep(-.03,.07,o.z);a=skin;fab=.15;
+ if(o.y<-.008){a=hue(fract(r*43.))*.5+.06;fab=.1;}
+ else if(o.y>1.545&&x<.2){float brim=1.665+.10*smoothstep(-.02,-.12,-o.z)*0.-.055*smoothstep(-.03,.07,o.z);a=skin;fab=.15;
   if(o.y>brim){a=hat;fab=.6;float rib=step(o.y,brim+.034);a*=1.-.30*rib*step(.5,fract(atan(o.x,o.z)*9.))*near;if(rib<.5&&fract(r*61.)<.6)a=mix(a,trim,step(.5,fract(o.y*26.+.14*abs(fract(atan(o.x,o.z)*2.6)-.5)*4.)));if(o.y>1.795)a=mix(trim,vec3(.8),.4);}
   else if(o.z<-.02){float lx=x-.040;float goggles=step(.62,fract(r*37.))*(1.-vI.w);if(goggles>.5&&abs(o.y-1.655)<.024&&x<.10){a=vec3(.02);gloss=1.;}else{float blink=step(.04,fract(uT*.23+r*9.))*(1.-vI.w);a=mix(a,vec3(.018),smoothstep(.0135,.0095,length(vec2(lx,(o.y-1.6565)*mix(4.,1.,blink))))*near);a=mix(a,vec3(.95),smoothstep(.0045,.002,length(vec2(lx-.004,o.y-1.661)))*near*blink);}
    float mouth=.0035+vI.y*.012*abs(sin(uT*9.+r*20.));vec2 m=vec2(o.x*.42,o.y-1.594-o.x*o.x*4.5);a=mix(a,vec3(.17,.05,.045),smoothstep(mouth+.003,mouth,length(m))*step(x,.032)*near);a=mix(a,a*vec3(1.25,.72,.70),smoothstep(.030,.008,length(vec2(x-.066,o.y-1.624)))*.55);}}
@@ -67,9 +70,9 @@ void main(){vec3 v=vP-cameraPosition;float d=length(v);vec3 e=v/d,n=normalize(vN
  else if(x>.585)a=mix(skin,vec3(.05),step(.3,fract(r*11.)));
  else{float style=fract(r*29.);a=coat;if(style<.35)a=mix(coat,trim,step(1.24,o.y+.1*x));else if(style<.6)a=mix(coat,trim,step(.5,fract(o.y*7.5)));else if(style<.8)a*=1.-.22*smoothstep(.16,.02,abs(fract(o.y*9.)-.5));a*=1.-.7*smoothstep(.006,.002,x)*step(o.z,0.)*near;a*=1.-.5*smoothstep(.007,.002,abs(o.y-.90))*near;a*=1.-.45*smoothstep(.006,.002,abs(o.y-1.05-.3*(x-.1)))*step(.05,x)*step(x,.15)*step(o.z,-.03)*near;}
  vec3 q=o*vec3(19.,27.,19.),cr=vec3(vn(q.xy+q.z),vn(q.yz+3.),vn(q.zx+q.y*.7+7.))-.5;n=normalize(n+cr*fab*.5*near);
- float nl=dot(n,uSun),wrap=max((nl+.2)/1.2,0.),rim=pow(1.-max(dot(n,-e),0.),3.2);vec3 c=a*(uKey*wrap*mix(shade(vP+vec3(0.,.2,0.)),1.,.3)+uAmb*(.66+.34*n.y)+lamp(vP,n)*.6);c+=(a*.7+.05)*rim*(uAmb*.9+uKey*.4*max(dot(e,uSun),0.));if(gloss>.5){vec3 rf=reflect(e,n);c+=skyBase(vec3(rf.x,abs(rf.y)+.05,rf.z))*.55+trim*.12;}gl_FragColor=vec4(show(air(c,v,d)),1.);}` };
+ float nl=dot(n,uSun),wrap=max((nl+.2)/1.2,0.),rim=pow(1.-max(dot(n,-e),0.),3.2);vec3 c=a*(uKey*wrap*shade(vP)+uAmb*(.66+.34*n.y)+bounce(n)+lamp(vP,n)*.6);c+=(a*.7+.05)*rim*(uAmb*.9+uKey*.4*shade(vP)*max(dot(e,uSun),0.));if(gloss>.5){vec3 rf=reflect(e,n);c+=skyBase(vec3(rf.x,abs(rf.y)+.05,rf.z))*.55+trim*.12;}gl_FragColor=vec4(show(air(c,v,d)),1.);}` };
 
-const GLOW = { v: `attribute vec4 aG;varying vec4 vG;varying float vD;uniform float uH;uniform float uBeat;void main(){vec4 m=viewMatrix*vec4(position,1.);vD=-m.z;vG=aG;gl_Position=projectionMatrix*m;gl_PointSize=clamp(abs(aG.w)*uH/-m.z,0.,240.);}`, f: `precision highp float;varying vec4 vG;varying float vD;uniform float uBeat;${GLSL}void main(){float r=length(gl_PointCoord*2.-1.),a=pow(max(1.-r,0.),2.4)*uAir.z*(vG.w<0.?.45+.8*uBeat:1.);gl_FragColor=vec4(vG.rgb*a*.75*exp(-vD*uAir.x*.8),0.);}` };
+const GLOW = { v: `attribute vec4 aG;varying vec4 vG;varying float vD;uniform float uH;uniform float uBeat;void main(){vec4 m=viewMatrix*vec4(position,1.);vD=-m.z;vG=aG;gl_Position=projectionMatrix*m;gl_PointSize=clamp(abs(aG.w)*uH/-m.z,0.,240.);}`, f: `precision highp float;varying vec4 vG;varying float vD;uniform float uBeat;${GLSL}void main(){float r=length(gl_PointCoord*2.-1.),a=pow(max(1.-r,0.),2.4)*uAir.z*(vG.w<0.?.45+.8*uBeat:1.);gl_FragColor=vec4(vG.rgb*a*.75*exp(-vD*uAir.x*.8),1.);}` };
 // aF: where, and how big. Flames and smoke are drawn on upright cards that turn to face you.
 const CARD = `attribute vec4 aF;varying vec2 vQ;varying vec3 vP;varying float vR;uniform float uWide,uTall;void main(){vec3 a=aF.xyz;vec2 d=normalize(cameraPosition.xz-a.xz);vec3 r=vec3(d.y,0.,-d.x);vQ=position.xy;vR=fract(aF.x*.37+aF.z*.71);vP=a+r*position.x*uWide*aF.w+vec3(0.,(position.y*.5+.5)*uTall*aF.w,0.)+vec3(d.x,0.,d.y)*.12;gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`;
 const FLAME = `precision highp float;varying vec2 vQ;varying vec3 vP;varying float vR;${GLSL}void main(){float y=vQ.y*.5+.5,t=uT*1.5+vR*30.;float w1=vn(vec2(vQ.x*1.9+vR*9.,y*2.4-t*1.4))-.5,w2=vn(vec2(vQ.x*5.5,y*5.-t*2.9)+7.)-.5;float x=vQ.x+(w1*.95+w2*.55)*y;float body=(1.-smoothstep(.0,.62*(1.-y*.86)+.05,abs(x)))*smoothstep(0.,.07,y);float f=body*(1.15-y*1.02)+w2*.95*body-w1*.45*y-.10*body*vn(vec2(vQ.x*9.,y*7.-t*4.));f*=smoothstep(1.,.80,y)*smoothstep(1.,.78,abs(vQ.x));float o=smoothstep(.10,.34,f),c=smoothstep(.48,1.05,f)*.85;vec3 k=mix(vec3(1.05,.20,.02),vec3(1.5,.62,.10),smoothstep(.15,.5,f));k=mix(k,vec3(1.7,1.25,.62),c);
@@ -78,22 +81,24 @@ const SMOKE = `precision highp float;varying vec2 vQ;varying vec3 vP;varying flo
 
 export class Scenery extends Group {
   constructor(core) {
-    super(); this.core = core; const u = () => ({ ...U }); this.solid = solid(); this.solidMany = solid(true); this.folk = new ShaderMaterial({ vertexShader: PEOPLE.v, fragmentShader: PEOPLE.f, uniforms: u() }); this.m4 = new Matrix4();
+    super(); this.core = core; const u = () => ({ ...U }); this.solid = solid(); this.solidMany = solid(true); this.folk = new ShaderMaterial({ vertexShader: PEOPLE.v, fragmentShader: PEOPLE.f, uniforms: { ...U, uKit: { value: -1 } } }); this.m4 = new Matrix4();
     this.glow = new ShaderMaterial({ vertexShader: GLOW.v, fragmentShader: GLOW.f, uniforms: { ...U, uH: { value: 800 } }, transparent: true, depthWrite: false, blending: 2 }); const card = (f, wide, tall, blend) => new ShaderMaterial({ vertexShader: CARD, fragmentShader: f, uniforms: { ...U, uWide: { value: wide }, uTall: { value: tall } }, transparent: true, depthWrite: false, side: 2, ...blend }); this.flame = card(FLAME, .85, 1.9, { blending: 5, blendSrc: 201, blendDst: 205 }); this.smoke = card(SMOKE, 1.7, 6.5, {});
   }
   clear() { for (const c of [...this.children]) { this.remove(c); c.geometry?.dispose(); c.dispose?.(); } this.guest = null; this.near = []; this.hits = new Map(); }
-  build(info, day = 0) {
-    this.clear(); const { core } = this, all = core.things(info).filter(t => t.kind !== 'pylon'), size = 320, chunk = new Map(), folk = [], glow = [], dummy = [], shade = [], fires = [], smokes = [];
+  /** `more`: things besides the engine's, and `party`: people with a place of their own */
+  build(info, day = 0, more = [], party = []) {
+    this.clear(); const { core } = this, all = [...core.things(info).filter(t => t.kind !== 'pylon'), ...more], size = 320, chunk = new Map(), folk = [], glow = [], dummy = [], shade = [], fires = [], smokes = [];
     const mold = (x, z) => { const k = `${Math.floor(x / size)},${Math.floor(z / size)}`; if (!chunk.has(k)) chunk.set(k, new Mold()); return chunk.get(k); };
     for (const t of all) {
-      t.cap = Math.min(1, Math.max(0, core.snow(t.x, t.z))); if (t.cap < .15) t.cap = 0; const { kind } = t; if (kind === 'person' || kind === 'sitter' || kind === 'calm') folk.push({ calm: kind === 'calm', x: t.x, y: core.height(t.x, t.z) + (kind === 'calm' ? .09 : 0), z: t.z, a: Math.atan2(-t.dx, -t.dz), home: Math.atan2(-t.dx, -t.dz), v: t.v, sit: kind === 'calm' ? 2 : +(kind === 'sitter'), act: 0, till: 0, size: 1 }); if (kind === 'dummy') { dummy.push(t); continue; }
-      if (kind === 'person' || kind === 'sitter') shade.push([t.x, t.z, 1.7, 0]); if (kind === 'calm') shade.push([t.x, t.z, 1.05, 2]); if (kind === 'seat' || kind === 'cairn') shade.push([t.x, t.z, kind === 'seat' ? .9 : .7, 2]);
-      MAKE[kind]?.(mold(t.x, t.z).at(t), t); if (kind === 'fire') { glow.push([t.x, t.y + .7, t.z, 1, .45, .12, 6.5]); fires.push(t.x, t.y + .04, t.z, 1); smokes.push(t.x, t.y + 1.3, t.z, .8); }
+      t.cap = Math.min(1, Math.max(0, core.snow(t.x, t.z))); if (t.cap < .15) t.cap = 0; const { kind } = t; if (kind === 'person' || kind === 'sitter' || kind === 'calm') folk.push({ calm: kind === 'calm', x: t.x, y: core.height(t.x, t.z) + (kind === 'calm' ? .09 : 0), z: t.z, a: Math.atan2(-t.dx, -t.dz), home: Math.atan2(-t.dx, -t.dz), v: t.v, sit: kind === 'calm' ? 2 : +(kind === 'sitter'), act: 0, till: 0, size: 1, evening: !!t.evening, taken: !!t.evening, left: !!t.evening }); if (kind === 'dummy') { dummy.push(t); continue; }
+      if ((kind === 'person' || kind === 'sitter') && !t.evening) shade.push([t.x, t.z, 1.7, 0]); if (kind === 'calm') shade.push([t.x, t.z, 1.05, 2]); if (kind === 'seat' || kind === 'cairn') shade.push([t.x, t.z, kind === 'seat' ? .9 : .7, 2]);
+      MAKE[kind]?.(mold(t.x, t.z).at(t), t); if (kind === 'fire') { glow.push([t.x, t.y + .7, t.z, 1, .45, .12, 6.5 * (t.big || 1)]); fires.push(t.x, t.y + .04, t.z, t.big || 1); smokes.push(t.x, t.y + 1.3, t.z, .8 * (t.big || 1)); }
       if (kind === 'mast') { glow.push([t.x, t.y + t.h + 3.2, t.z, 1, .10, .05, -9]); shade.push([t.x, t.z, t.h, 0]); }
       if (['logs', 'crate', 'block'].includes(kind)) shade.push([t.x, t.z, Math.max(t.h, Math.max(t.w, t.l) * 1.5), 2]);
     }
     { const m = new Mold().at({ x: 0, y: 0, z: 0, dx: 0, dz: -1, v: .3, cap: 0 }); MAKE.sitter(m); this.stool = new Mesh(m.done(), this.solid); this.stool.visible = false; this.add(this.stool); }
     for (const [list, mat, o] of [[smokes, this.smoke, 12], [fires, this.flame, 13]]) if (list.length) { const g = new InstancedBufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3)); g.setIndex([0, 1, 2, 0, 2, 3]); g.setAttribute('aF', new InstancedBufferAttribute(new Float32Array(list), 4)); g.instanceCount = list.length / 4; const m = new Mesh(g, mat); m.frustumCulled = false; m.renderOrder = o; this.add(m); }
+    for (const p of party) { folk.push({ party: true, x: p.x, y: core.height(p.x, p.z), z: p.z, a: p.a, home: p.a, v: p.v, size: p.size, sit: 0, act: 0, till: 0 }); shade.push([p.x, p.z, 1.7, 0]); }
     this.shadows = shade; for (const m of chunk.values()) if (m.p.length) this.add(new Mesh(m.done(), this.solid));
     // Who they all are, a different lot each day. Those by the lifts are met first.
     { const ends = core.map.lifts.flatMap(l => [l.a, l.b]), far = f => ends.reduce((a, [x, z]) => Math.min(a, Math.hypot(x - f.x, z - f.z)), 1e9); deal(folk.map(f => [far(f), f]).sort((a, b) => a[0] - b[0]).map(q => q[1]), day); }
@@ -107,15 +112,15 @@ export class Scenery extends Group {
   /** Knocked over: returns where */
   smash(i) { const h = this.hits.get(i); if (!h || h.gone) return null; h.gone = true; const [im, k, , d] = h; this.m4.makeScale(0, 0, 0); im.setMatrixAt(k, this.m4); im.instanceMatrix.needsUpdate = true; return d; }
   again() { for (const h of this.hits?.values() ?? []) { const [im, k, m] = h; h.gone = false; im.setMatrixAt(k, m); im.instanceMatrix.needsUpdate = true; } }
-  /** Choose which people to draw, and how finely. A guest, such as someone beside you on the lift, always comes first. Those who have come along are drawn elsewhere (group.js). */
+  /** Choose which people to draw, and how finely. A guest beside you on the lift is drawn with the skiers (traffic.js), and those who have come along in group.js. */
   gather({ x, z }) {
-    this.seen = z; this.seenX = x; const n = [0, 0, 0], list = []; this.near = []; for (const f of this.folks) { if (f.left) continue; const l = Math.hypot(f.x - x, f.z - z); if (l < 420) list.push([l, f]); } list.sort((a, b) => a[0] - b[0]); if (this.guest && !this.guest.own) list.unshift([0, this.guest]);
-    for (const [l, f] of list) { let k = l < 17 ? 0 : l < 42 ? 1 : 2; while (k < 2 && n[k] >= this.crowds[k].room) k++; if (n[k] >= this.crowds[k].room) break; const g = this.crowds[k].geometry.attributes, i = n[k]++; g.aQ.array.set([f.x, f.y, f.z, f.a], i * 4); g.aR.array.set([f.v, f.sit, f.act, f.size], i * 4); if (k < 2 && !f.calm) this.near.push([f, k, i]); }
-    this.crowds.forEach((m, k) => { m.count = n[k]; m.geometry.attributes.aQ.needsUpdate = m.geometry.attributes.aR.needsUpdate = true; });
+    this.seen = z; this.seenX = x; const n = [0, 0, 0], cast = [0, 0, 0], list = []; this.near = []; for (const f of this.folks) { if (f.left) continue; const l = Math.hypot(f.x - x, f.z - z); if (l < 420) list.push([l, f]); } list.sort((a, b) => a[0] - b[0]);
+    for (const [l, f] of list) { let k = l < 17 ? 0 : l < 42 ? 1 : 2; while (k < 2 && n[k] >= this.crowds[k].room) k++; if (n[k] >= this.crowds[k].room) break; const g = this.crowds[k].geometry.attributes, i = n[k]++; g.aQ.array.set([f.x, f.y, f.z, f.a], i * 4); g.aR.array.set([f.v, f.sit, f.act, f.size], i * 4); if (l < SHORT) cast[k] = i + 1; if (k < 2 && !f.calm) this.near.push([f, k, i]); }
+    this.crowds.forEach((m, k) => { m.count = n[k]; m.userData.near = cast[k]; m.geometry.attributes.aQ.needsUpdate = m.geometry.attributes.aR.needsUpdate = true; });
   }
   /** Those nearby look at whoever has come up to them, and finish what they were doing */
   mind(t, dt, s, close) {
-    if (!this.near) return; for (const [f, k, i] of this.near) { if (f.till && t > f.till) f.act = f.till = 0; const l = Math.hypot(f.x - s.x, f.z - s.z), to = f.act === 1 || close && l < 5.8 ? Math.atan2(f.x - s.x, f.z - s.z) : f.home; let d = to - f.a; d -= Math.round(d / 6.2832) * 6.2832; if (f.sit) { let q = to - f.home; q -= Math.round(q / 6.2832) * 6.2832; d = f.home + Math.max(-.8, Math.min(.8, q)) - f.a; } f.a += d * (1 - Math.exp(-dt / .22)); const g = this.crowds[k].geometry.attributes; g.aQ.array.set([f.x, f.y, f.z, f.a], i * 4); g.aR.array[i * 4 + 2] = f.act; }
+    const turn = f => { if (f.till && t > f.till) f.act = f.till = 0; const l = Math.hypot(f.x - s.x, f.z - s.z), to = f.act === 1 || close && l < 5.8 ? Math.atan2(f.x - s.x, f.z - s.z) : f.home; let d = to - f.a; d -= Math.round(d / 6.2832) * 6.2832; if (f.sit) { let q = to - f.home; q -= Math.round(q / 6.2832) * 6.2832; d = f.home + Math.max(-.8, Math.min(.8, q)) - f.a; } f.a += d * (1 - Math.exp(-dt / .22)); }; if (this.guest && !this.guest.own) turn(this.guest); if (!this.near) return; for (const [f, k, i] of this.near) { turn(f); const g = this.crowds[k].geometry.attributes; g.aQ.array.set([f.x, f.y, f.z, f.a], i * 4); g.aR.array[i * 4 + 2] = f.act; }
     for (const k of [0, 1]) { const g = this.crowds[k]?.geometry.attributes; if (g) g.aQ.needsUpdate = g.aR.needsUpdate = true; }
   }
   update(t, h) { const p = U.uRider.value; if (this.crowds?.length && (Math.abs(p.z - this.seen) > 5 || Math.abs(p.x - this.seenX) > 5)) this.gather(p); this.glow.uniforms.uH.value = h; }

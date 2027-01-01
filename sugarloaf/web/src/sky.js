@@ -8,7 +8,7 @@ const BODY = { Mercury: [-.2, .1], Venus: [-4.2, .1], Mars: [.4, 1], Jupiter: [-
 const FRAG = `precision highp float;varying vec3 vD;uniform vec4 uN[${MAX}];uniform vec4 uK[${MAX}];uniform int uQ;uniform vec3 uSunAt,uMoonAt;uniform vec3 uSee;uniform mat3 uEq;uniform vec4 uFocus;uniform float uZoom;uniform float uTone[12];uniform vec4 uSwell;uniform float uBeat;${GLSL}
 // uTone: how much each of the twelve notes is sounding. uSwell: bass, chord, melody, and how long someone has sat still
 // uSee: sun up, moon lit, aurora. uEq: from here to the stars' own frame. uFocus: what a telescope is on, and which
-float fb(vec2 p){float a=.5,s=0.;for(int i=0;i<4;i++){s+=a*vn(p);p=mat2(1.6,1.2,-1.2,1.6)*p+3.1;a*=.5;}return s;}
+float fb(vec2 p){float a=.5,s=0.;for(int i=0;i<4;i++){s+=a*vm(p);p=mat2(1.6,1.2,-1.2,1.6)*p+3.1;a*=.5;}return s;}
 // Small stars, laid on the six faces of a cube so they are even all over. px: how wide one pixel is, as an angle
 // more: how many extra to let through, faintest first
 vec3 dust(vec3 e,float n,float odds,float more,float size,float px){vec3 a=abs(e);vec2 p;float f;if(a.z>=a.x&&a.z>=a.y){p=e.xy/a.z;f=e.z>0.?1.:2.;}else if(a.y>=a.x){p=e.xz/a.y;f=e.y>0.?3.:4.;}else{p=e.yz/a.x;f=e.x>0.?5.:6.;}
@@ -38,8 +38,9 @@ void main(){vec3 d=normalize(vD);vec3 c=skyBase(normalize(vec3(d.x,max(d.y,.03),
  if(uSee.z>.02&&d.y>.02){vec3 g=vec3(0.);float rise=2.45-1.15*min(uSwell.x,1.)-.35*uSwell.y,beat=.66+.62*min(uSwell.x,1.)+.38*uSwell.y+.22*(uBeat-.3)+.30*uSwell.w;float j=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));for(int i=0;i<14;i++){float h=(float(i)+j)/14.,k=(1.+h*.85)/(d.y+.10);vec2 p=d.xz*k*.55+vec2(uT*.010,uT*.004);float fold=vn(p*vec2(.9,1.3)+3.)*2.2+vn(p*2.3+uT*.05)*.7+clamp(push,-1.,1.)*.085,u=p.y*1.25+fold+p.x*.28;float sheet=pow(max(1.-abs(fract(u)-.5)*2.6,0.),3.2),ray=.45+.75*vn(vec2(p.x*13.+fold*4.,uT*.35));g+=sheet*ray*mix(mix(vec3(.10,.95,.42),vec3(.16,.80,.62),h*2.),mix(vec3(.46,.16,.70),vec3(.95,.22,.60),min(uSwell.z,1.)*.75),smoothstep(.35-.12*uSwell.z,1.,h))*exp(-h*rise);}
   float rim=smoothstep(.02,.16,d.y)*smoothstep(1.05,.45,d.y);c+=g*.235*uSee.z*rim*open*beat*(1.+1.0*min(lit,1.)+.35*clamp(push,-1.,1.));}
  vec3 cc=mix(mix(uC,uD,.45),uD,w)*(.55+.45*clamp(uKey.g+uAmb.g,0.,1.))+uKey*pow(max(dot(d,uSun),0.),9.)*.5;cc=mix(cc,skyBase(vec3(d.x,.12,d.z))*.55+uC*.035+mix(vec3(.70,.80,1.),uD,.3)*uSee.y*moon*(.045+.16*exp(-md*3.2)*ahead),dark);c=mix(c,cc,veil*(1.-uZoom)*(1.-.15*dark));
- float bb=(s*9.+f*2.4+w*.5),e2=abs(fract(bb)-.5)*2.,fw=fwidth(bb);c+=(mix(uD,uB,.35)*smoothstep(1.-.10-fw*2.,1.,e2)*(.035*(1.-dark)+.30*min(lit,1.)*(1.-.93*dark))*up*smoothstep(.8,.2,fw)+mix(uD,uC,.4)*min(lit,1.4)*.17*(1.-.75*dark)*up)*(1.-uZoom);
- float sd=dot(d,uSunAt);c+=uD*uSee.x*(smoothstep(.99989,.99996,sd)*3.+pow(max(sd,0.),900.)*.5)*(1.-.85*uAir.w);
+ // Lines through the high cloud, only while there is music: brightest where the notes are, over the valley, and fainter with the chord and melody everywhere
+ float bb=(s*9.+f*2.4+w*.5),e2=abs(fract(bb)-.5)*2.,fw=fwidth(bb);c+=(mix(uD,uB,.35)*smoothstep(1.-.10-fw*2.,1.,e2)*(.30*min(lit+.9*uSwell.y+.9*uSwell.z,1.)*(1.-.93*dark))*up*smoothstep(.8,.2,fw)+mix(uD,uC,.4)*min(lit,1.4)*.17*(1.-.75*dark)*up)*(1.-uZoom);
+ float sd=dot(d,uSunAt);c+=uD*uSee.x*(smoothstep(.99989,.99996,sd)*26.+pow(max(sd,0.),1400.)*3.2+pow(max(sd,0.),90.)*.10)*(1.-.85*uAir.w);
  if(moon>.5&&ahead>.5){float R=.0165,vis=(1.-.45*uAir.w*(1.-uZoom))*(.35+.65*dark);c+=mix(vec3(.80,.88,1.),uD,.25)*uSee.y*(exp(-md*26.)*.30+exp(-md*7.)*.11+exp(-md*2.2)*.035)*vis*(.25+.75*dark)*(1.-uZoom*.8);
   if(md<R*1.02){vec3 ax=normalize(cross(vec3(0.,1.,0.),uMoonAt)),ay=cross(uMoonAt,ax);vec2 p=vec2(dot(mr,ax),dot(mr,ay))/R;vec3 t=uSunAt-uMoonAt*dot(uSunAt,uMoonAt);vec2 tt=normalize(vec2(dot(t,ax),dot(t,ay))+1e-5);float co=2.*uSee.y-1.,si=sqrt(max(1.-co*co,0.));vec3 face=moonFace(p,vec3(tt*si,co),uZoom>.3||fwidth(p.x)<.05);float edge=smoothstep(1.,1.-max(fwidth(p.x)*1.5,.01),length(p));float shown=mix(max(face.g*1.6,.0),1.,max(dark,uZoom));c=mix(c,face*mix(1.,1.15,dark)*mix(1.,.50,uZoom)+c*(1.-max(dark,uZoom))*.55,edge*min(shown,1.)*mix(vis,1.,uZoom));}}
  if(uZoom>.01&&uFocus.w>.5){vec3 pr=d-uFocus.xyz*dot(d,uFocus.xyz);float R=uFocus.w>4.5?.0068:.0092;vec3 ax=normalize(cross(vec3(0.,1.,0.),uFocus.xyz)),ay=cross(uFocus.xyz,ax);vec2 p=vec2(dot(pr,ax),dot(pr,ay))/R;if(length(p)<2.6&&dot(d,uFocus.xyz)>0.){vec3 t=uSunAt-uFocus.xyz*dot(uSunAt,uFocus.xyz);vec2 tt=normalize(vec2(dot(t,ax),dot(t,ay))+1e-5);float co=uFocus.w<2.5?.05:.93;c+=globe(p,vec3(tt*sqrt(1.-co*co),co))*uZoom*uD;}}
@@ -73,7 +74,7 @@ export class Sky extends Group {
     const now = performance.now() / 1000, { uN, uK, uQ } = this.u, v = this.way; let j = 0; this.stars.material.uniforms.uH.value = h; this.notes = this.notes.filter(e => now - e.at < (e.role === 1 ? 12 : 6));
     for (let i = this.notes.length - 1; i >= 0 && j < MAX; i--) {
       const e = this.notes[i], a = now - e.at; if (a < 0) continue; const pt = clamp((e.midi - 34) / 62), bed = e.role === 1, low = e.role === 6;
-      { const a = e.az * .75, h = .10 + .75 * pt + .08 * Math.sin(e.id); v.set(-Math.sin(a) * Math.cos(h), Math.sin(h), -Math.cos(a) * Math.cos(h)); } // over the valley, where the slopes face uN.value[j].set(v.x, v.y, v.z, Math.min(1, e.level * (bed ? .7 : low ? 1 : 1.8))); uK.value[j++].set(a, bed ? .3 : low ? .9 : .9 + .5 * pt, 14 + 26 * pt, bed ? 4 : low ? 6 : 26 + 60 * pt);
+      { const a = e.az * .75, h = .10 + .75 * pt + .08 * Math.sin(e.id); v.set(-Math.sin(a) * Math.cos(h), Math.sin(h), -Math.cos(a) * Math.cos(h)); } /* over the valley, where the slopes face */ uN.value[j].set(v.x, v.y, v.z, Math.min(1, e.level * (bed ? .7 : low ? 1 : 1.8))); uK.value[j++].set(a, bed ? .3 : low ? .9 : .9 + .5 * pt, 14 + 26 * pt, bed ? 4 : low ? 6 : 26 + 60 * pt);
     }
     uQ.value = j;
     // What is sounding now: each of the twelve notes, then bass, chord and melody

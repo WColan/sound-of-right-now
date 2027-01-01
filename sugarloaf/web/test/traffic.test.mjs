@@ -1,0 +1,7 @@
+// Everybody else on the mountain. Run with: npm test
+import { test } from 'node:test'; import assert from 'node:assert/strict';
+const { along, busyness, chance, riding } = await import('../src/traffic.js');
+test('busiest in the day, never empty, and the same at midnight from either side', () => { assert.equal(busyness(12), 1); assert.ok(busyness(18) > .5 && busyness(3) < .2); assert.equal(busyness(0), busyness(24)); for (let h = 0; h < 24; h += .1) assert.ok(busyness(h) >= .15 && busyness(h) <= 1); });
+test('chance is even and always the same', () => { let n = 0; for (let i = 0; i < 15; i++) for (let k = 0; k < 150; k++) n += chance(i, k, 3) < .5; assert.ok(Math.abs(n / 2250 - .5) < .05, n); assert.equal(chance(1, 2, 3, 4), chance(1, 2, 3, 4)); assert.notEqual(chance(1, 2, 3), chance(1, 3, 3)); });
+test('a line is followed through its points and not past its ends', () => { const t = new Float32Array([0, 0, 5, 0, 4, 6, 1, 8, 7, 3, 12, 8]); const p = along(t, 4); assert.ok(Math.abs(p.z - 4) < 1e-4 && Math.abs(p.half - 6) < 1e-4); assert.ok(along(t, 99).z <= 12.01 && along(t, -9).z === 0); });
+test('a body on a slope faces down it and stands square to it', () => { const s = riding({ height: (x, z) => z * -.3, snow: () => 1 }, 0, 0, 0, 1, 10, 0); assert.ok(s.fy < -.2 && Math.abs(s.fx * s.ux + s.fy * s.uy + s.fz * s.uz) < 1e-6 && Math.abs(Math.hypot(s.ux, s.uy, s.uz) - 1) < 1e-6); });

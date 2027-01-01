@@ -1,7 +1,7 @@
 //! Sugarloaf: one height for every point, used by both the physics and the picture. The ground, forest, trails and lifts are
 //! measured (see data/bake.py). Ramps, rails, notes and people on it change each day.
 use crate::math::*;
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 
 #[derive(Clone, Copy, Debug)]
@@ -125,13 +125,18 @@ pub struct Point { pub y: f32, pub coarse: f32, pub nx: f32, pub nz: f32, pub su
 pub struct Tree { pub x: f32, pub z: f32, pub h: f32, /// 0 spruce or fir, 1 birch or maple, 2 boulder
     pub kind: u8 }
 
+/// The snow as it is today. Metres of new snow, and of what has come since the groomers were out; how hard and how wet it is, 0 to 1;
+/// how much of it the wind has taken off open ground; and the wind itself, in metres a second. Nothing at all is an ordinary packed day.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Pack { pub fresh: f32, pub since: f32, pub hard: f32, pub wet: f32, pub blown: f32, pub wind: (f32, f32) }
+
 /// Lane 0 is the run chosen, from the top of a lift to the bottom of one. The rest are the trails, in their own order.
-pub struct Mountain { pub w: &'static World, pub seed: u32, pub run: usize, pub len: f32, pub lanes: Vec<Lane>, pub kickers: Vec<Kicker>, pub rails: Vec<Rail>, pub things: Vec<Thing>, near: Vec<Vec<(u8, u16)>>, wide: f32, trees: RefCell<HashMap<(i32, i32), Box<[Option<Tree>; 64]>>> }
+pub struct Mountain { pub w: &'static World, pub seed: u32, pub run: usize, pub len: f32, pub lanes: Vec<Lane>, pub kickers: Vec<Kicker>, pub rails: Vec<Rail>, pub things: Vec<Thing>, near: Vec<Vec<(u8, u16)>>, wide: f32, pub pack: Cell<Pack>, trees: RefCell<HashMap<(i32, i32), Box<[Option<Tree>; 64]>>> }
 
 impl Mountain {
     pub fn at(w: &'static World, run: usize) -> Mountain {
         let from = &w.trails[run]; let first = Lane { t: w.runs[run].clone(), rate: from.rate, park: from.park, bumps: from.bumps, glade: from.glade, back: from.back, off: vec![] }; let lanes: Vec<Lane> = std::iter::once(first).chain(w.trails.iter().cloned()).collect(); let wide = lanes[0].t.iter().map(|p| p[2]).fold(0.0, f32::max);
-        Mountain { w, seed: 0x5106, run, len: lanes[0].len(), lanes, kickers: vec![], rails: vec![], things: vec![], near: vec![vec![]; w.across * w.across], wide, trees: RefCell::default() }
+        Mountain { w, seed: 0x5106, run, len: lanes[0].len(), lanes, kickers: vec![], rails: vec![], things: vec![], near: vec![vec![]; w.across * w.across], wide, pack: Cell::default(), trees: RefCell::default() }
     }
     /// The day's line winds within each trail, and round whatever stands on it
     pub fn set_bends(&mut self, k: f32, l1: f32, p1: f32, l2: f32, p2: f32) {
@@ -211,6 +216,15 @@ impl Mountain {
     pub fn built(&self, x: f32, z: f32) -> f32 { self.w.is(x, z, BUILT) }
     /// Grip and rolling resistance, as a share of weight. `out`: metres outside every trail.
     pub fn feel(&self, x: f32, z: f32, out: f32) -> (f32, f32) { let ice = self.wet(x, z); let w = self.snow(x, z); let off = smooth(2.0, 14.0, out); let d = 0.035 + 0.02 * off + 0.16 * (1.0 - w); (1.0 - 0.35 * ice, d + (0.008 - d) * ice) }
+    /// How open to the wind: 0 among trees and low down, 1 on the snowfields
+    pub fn bare(&self, x: f32, z: f32) -> f32 { smooth(900.0, 1150.0, self.w.land(x, z)) * (1.0 - smooth(0.05, 0.5, self.wood(x, z))) }
+    /// Metres of loose snow to sink into. There is always some in the woods; on a groomed trail only what has fallen since.
+    pub fn deep(&self, x: f32, z: f32, out: f32) -> f32 {
+        let s = self.pack.get(); let groom = self.w.worn(x, z).0; let off = smooth(0.5, 8.0, out); let old = 0.15 * (1.0 - s.hard) * (1.0 - 0.8 * s.wet);
+        let d = (s.fresh + old) * off + (1.0 - off) * (s.fresh * (1.0 - groom) + s.since * groom); (d * (1.0 - 0.75 * s.blown * self.bare(x, z)) * self.snow(x, z) * (1.0 - self.wet(x, z))).clamp(0.0, 0.6)
+    }
+    /// How bumped up into moguls, and how near the top of one this is, 0 to 1
+    pub fn bumps(&self, x: f32, z: f32) -> (f32, f32) { let b = self.w.worn(x, z).1; if b < 0.03 { (0.0, 0.0) } else { (b, ((mogul(x, z, self.seed) + 0.12) / 0.34).clamp(0.0, 1.0)) } }
     /// How much of the sun a point sees past the surrounding ground
     fn lit(&self, x: f32, y: f32, z: f32, sun: V3) -> f32 {
         if sun.y <= 0.005 { return 0.0; }
@@ -235,6 +249,8 @@ impl Mountain {
         if step < 2.5 && out.iter().any(|p| p.piste > 0.05) { for (k, p) in out.iter_mut().enumerate() { let q = self.w.nearest(x0 + (k % (N + 1)) as f32 * step, z0 + (k / (N + 1)) as f32 * step); (p.u, p.d) = (q.u, q.d); } }
     }
     /// What stands in this cell, if anything
+    /// Grows up to `most` of the blocks of trees still missing within `r`, and says how many it grew
+    pub fn sow(&self, x: f32, z: f32, r: f32, most: i32) -> i32 { let (a, b, k) = ((x / TREE) as i32, (z / TREE) as i32, (r / TREE) as i32); let mut n = 0; for j in (b - k) >> 3..=(b + k) >> 3 { for i in (a - k) >> 3..=(a + k) >> 3 { if n >= most { return n; } if !self.trees.borrow().contains_key(&(i, j)) { self.tree(i * 8, j * 8); n += 1; } } } n }
     pub fn tree(&self, i: i32, j: i32) -> Option<Tree> { let k = (i >> 3, j >> 3); let at = ((j & 7) * 8 + (i & 7)) as usize; if let Some(c) = self.trees.borrow().get(&k) { return c[at]; } let mut c = Box::new([None; 64]); for q in 0..64 { c[q as usize] = self.grow(k.0 * 8 + (q & 7), k.1 * 8 + (q >> 3)); } let t = c[at]; let mut all = self.trees.borrow_mut(); if all.len() > 2500 { all.clear(); } all.insert(k, c); t }
     fn grow(&self, i: i32, j: i32) -> Option<Tree> {
         let s = self.seed ^ 0x7EE5; let luck = cell(i, j, s ^ 3); if luck > 0.93 { return None; } let (x, z) = ((i as f32 + 0.12 + 0.76 * cell(i, j, s)) * TREE, (j as f32 + 0.12 + 0.76 * cell(i, j, s ^ 9)) * TREE); let w = self.w; let (wood, fir) = w.wood(x, z); let v = cell(i, j, s ^ 4);

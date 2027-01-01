@@ -2,15 +2,16 @@
 import { loadAtlas, placeFacts } from '../../../now/web/src/atlas.js';
 import { gather } from '../../../now/web/src/data.js';
 import { peeker } from '../../../now/web/src/audio.js';
+import { pack } from './snow.js';
 const ATLAS = new URL('world.bin.gz', document.baseURI);
 /** Where this is: the summit. Weather, sky, time and tune are always those there now, never those where the player is. */
 export const HOME = Object.freeze({ lat: 45.0318, lon: -70.3131, name: 'Sugarloaf', tz: 'America/New_York' });
 // Sound of Now rounds a place to about 10 km, as it is the player's own. This is a public summit, so its weather is asked for exactly.
 const num = v => typeof v === 'number' && isFinite(v) ? v : NaN;
-export const FORECAST = `https://api.open-meteo.com/v1/forecast?latitude=${HOME.lat}&longitude=${HOME.lon}&current=temperature_2m,apparent_temperature,relative_humidity_2m,precipitation,snowfall,cloud_cover,pressure_msl,wind_speed_10m,wind_direction_10m,wind_gusts_10m,weather_code&hourly=visibility,cape&forecast_days=2&past_days=1&wind_speed_unit=ms&timeformat=unixtime&timezone=${encodeURIComponent(HOME.tz)}`;
+export const FORECAST = `https://api.open-meteo.com/v1/forecast?latitude=${HOME.lat}&longitude=${HOME.lon}&current=temperature_2m,apparent_temperature,relative_humidity_2m,precipitation,snowfall,cloud_cover,pressure_msl,wind_speed_10m,wind_direction_10m,wind_gusts_10m,weather_code&hourly=visibility,cape,snowfall,rain,temperature_2m,wind_speed_10m,wind_direction_10m,wind_gusts_10m&forecast_days=2&past_days=3&wind_speed_unit=ms&timeformat=unixtime&timezone=${encodeURIComponent(HOME.tz)}`;
 export function read(j) {
   const c = j.current, h = j.hourly, i = h.time.findLastIndex(t => t <= c.time), per = 3600 / (c.interval || 900), snow = num(c.snowfall) * per;
-  return { temp: num(c.temperature_2m), feels: num(c.apparent_temperature), humidity: num(c.relative_humidity_2m), rain: Math.max(num(c.precipitation) * per - snow, 0), snow, cloud: num(c.cloud_cover), pressure: num(c.pressure_msl), wind: num(c.wind_speed_10m), wind_dir: num(c.wind_direction_10m), gust: num(c.wind_gusts_10m), visibility: num(h.visibility[i]), cape: num(h.cape[i]), thunder: c.weather_code >= 95 ? 1 : 0 };
+  return { temp: num(c.temperature_2m), feels: num(c.apparent_temperature), humidity: num(c.relative_humidity_2m), rain: Math.max(num(c.precipitation) * per - snow, 0), snow, cloud: num(c.cloud_cover), pressure: num(c.pressure_msl), wind: num(c.wind_speed_10m), wind_dir: num(c.wind_direction_10m), gust: num(c.wind_gusts_10m), visibility: num(h.visibility[i]), cape: num(h.cape[i]), thunder: c.weather_code >= 95 ? 1 : 0, pack: pack(h, c.time, j.utc_offset_seconds || 0) };
 }
 const summit = async () => { const r = await fetch(FORECAST, { signal: AbortSignal.timeout(9000), referrerPolicy: 'no-referrer' }); if (!r.ok) throw new Error(r.status); return read(await r.json()); };
 export class Here {

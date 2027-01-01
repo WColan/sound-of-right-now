@@ -1,0 +1,10 @@
+// Today's snow from the readings. Run with: npm test
+import { test } from 'node:test'; import assert from 'node:assert/strict'; import { PACKED, pack, report, surface } from '../src/snow.js';
+const NOW = 1767200400 /* noon in Maine */, OFF = -18000, hours = f => { const o = { time: [], snowfall: [], temperature_2m: [], rain: [], wind_gusts_10m: [], wind_speed_10m: [], wind_direction_10m: [] }; for (let k = 80; k >= -10; k--) { const r = { snow: 0, temp: -8, rain: 0, gust: 5, wind: 3, dir: 270, ...f(k) }; o.time.push(NOW - k * 3600); o.snowfall.push(r.snow); o.temperature_2m.push(r.temp); o.rain.push(r.rain); o.wind_gusts_10m.push(r.gust); o.wind_speed_10m.push(r.wind); o.wind_direction_10m.push(r.dir); } return pack(o, NOW, OFF); };
+test('no readings is an ordinary day', () => { assert.equal(pack(null, NOW), PACKED); assert.equal(pack({ time: [] }, NOW), PACKED); assert.equal(report(PACKED), 'Packed powder'); });
+test('snow overnight is deep off the trails and groomed on them', () => { const p = hours(k => ({ snow: k > 9 && k < 20 ? 2.5 : 0 })); assert.ok(p.fresh > .18 && p.fresh < .26, p.fresh); assert.equal(p.since, 0); assert.equal(surface(p), 'Powder'); });
+test('snow since the groomers lies on the trails too', () => { const p = hours(k => ({ snow: k < 5 && k >= 0 ? 2 : 0 })); assert.ok(p.since > .08 && p.fresh >= p.since); });
+test('rain and then cold is ice, until it snows', () => { const ice = k => k > 12 && k < 24 ? { temp: 4, rain: 1.5 } : { temp: -9 }, p = hours(ice); assert.ok(p.hard > .8, p.hard); assert.equal(surface(p), 'Icy'); assert.ok(hours(k => ({ ...ice(k), snow: k >= 0 && k < 8 ? 2.5 : 0 })).hard < .2); });
+test('a warm day is wet', () => { const p = hours(() => ({ temp: 6 })); assert.ok(p.wet > .9 && p.hard === 0); assert.equal(surface(p), 'Wet snow'); });
+test('a west wind blows east, and only gusts of the last hours count', () => { const p = hours(k => ({ wind: 15, gust: k > 14 ? 40 : 8 })); assert.ok(p.wx > 14.9 && Math.abs(p.wz) < .01); assert.equal(p.blown, 0); });
+test('what is forecast has not fallen yet', () => assert.equal(hours(k => ({ snow: k < 0 ? 5 : 0 })).fresh, 0));

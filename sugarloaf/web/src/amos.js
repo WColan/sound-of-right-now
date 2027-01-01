@@ -19,10 +19,12 @@ function part(f, lo, hi, size, paint, at = [0, 0, 0]) {
   const [P, I] = nets(f, lo, hi, size), n = P.length / 3, N = [], C = [], K = [], e = .006; for (let i = 0; i < n; i++) { const [x, y, z] = P.slice(i * 3, i * 3 + 3), g = [f(x + e, y, z) - f(x - e, y, z), f(x, y + e, z) - f(x, y - e, z), f(x, y, z + e) - f(x, y, z - e)], l = hypot(...g) || 1; N.push(...g.map(q => q / l)); C.push(...paint(x, y, z), 0); K.push(0, y, 0); P[i * 3] -= at[0]; P[i * 3 + 1] -= at[1]; P[i * 3 + 2] -= at[2]; }
   const o = new BufferGeometry(); for (const [k, a, m] of [['position', P, 3], ['normal', N, 3], ['aC', C, 4], ['aK', K, 3]]) o.setAttribute(k, new BufferAttribute(new Float32Array(a), m)); o.setIndex(I); return o;
 }
+/** His antlers, for somebody else's head: over 0, with the middle of the head at 1.81 */
+export const antlers = () => new Mesh(part(horns, [-.84, 1.86, -.14], [.84, 2.58, .22], .022, (x, y) => mix(HORN, WHITE, .35 * step(2.25, 2.5, y))), solid());
 export const HELLO = ['Welcome to Sugarloaf! I’m Amos.', 'You’re back! The snow missed you.', 'There you are. Ready for another?', 'Hello again! Same mountain. I checked.'];
 const cold = c => c.temp !== null && c.temp < -5;
 export const AMOS = { name: 'Amos', lines: [
-  'All the lifts are running. Pick any one you like.', 'The snowfields are up above the trees. Timberline goes there.', 'That’s the Bigelow Range across the valley. I have cousins there.', 'Tote Road starts by the summit and takes its time. So do I.', 'Haywire has the big ramps. I just watch.',
+  'Fifteen lifts. Pick any one you like.', 'The snowfields are up above the trees. Timberline goes there.', 'That’s the Bigelow Range across the valley. I have cousins there.', 'Tote Road starts by the summit and takes its time. So do I.', 'Haywire has the big ramps. I just watch.',
   'A moose can run 55 kilometres an hour. I’m pacing myself.', 'I’d ride the chair, but the bar won’t close over the antlers.', 'I fit through the lodge door if I go in sideways.', 'If you get lost, ski down. That’s where I am.',
   [cold, '{temp} at the summit. I came dressed for it.'], [c => c.snowing, 'It’s snowing! On my antlers! Again!'], [c => c.night, 'Dark out. Moose are very good at dark.'], [c => c.stars || c.night && c.clear, 'Look up. Then look where you’re going.'], [c => c.wind > 35, '{wind} kilometres an hour of wind. Good thing I’m heavy.'], [c => c.falls > 3, 'I saw a few of those falls. Very snowy. Well done.'],
 ] };

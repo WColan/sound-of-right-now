@@ -10,7 +10,7 @@ use now_core::score::theme;
 use std::collections::HashMap;
 use now_core::world::{Sense, World as World_};
 
-const RIDER: usize = 66;
+const RIDER: usize = 70;
 struct Rival { r: Rider, was: Rider, s: Style }
 pub struct Game { c: Course, r: Rider, was: Rider, i: Input, left: f32, taken: Vec<u8>, next: usize, close: HashMap<(i32, i32), Vec<u16>>, streak: u32, got: u32, whole: u32, rivals: Vec<Rival>, going: bool, /// 0 the player, 1 along the day's line, 2 on their best day
     auto: u8, ace: Ace, ev: Vec<Event>, out: Vec<f32>, tile: Vec<Point>, list: Vec<f32>, st: [f32; RIDER], kit: u8, splits: usize, /// Being taken somewhere, sitting: the page says where
@@ -57,6 +57,10 @@ pub unsafe extern "C" fn ride_restart(g: *mut Game, kit: i32, rivals: i32, open:
 #[no_mangle] pub unsafe extern "C" fn ride_sit(g: *mut Game, x: f32, y: f32, z: f32, yaw: f32) { (*g).seat = Some((v3(x, y, z), yaw)); }
 /// Stand up, on foot, on the ground at a point
 #[no_mangle] pub unsafe extern "C" fn ride_stand(g: *mut Game, x: f32, z: f32) { let g = &mut *g; let Some((_, yaw)) = g.seat.take() else { return }; let r = &mut g.r; r.place(&g.c.m, x, z); r.yaw = yaw; r.fwd = v3(yaw.sin(), 0.0, -yaw.cos()); r.v = V3::default(); r.foot = true; r.skins = false; r.fit = 0.0; r.parked = false; r.air = false; g.was = r.clone(); }
+/// Skis or board on, before being carried up
+#[no_mangle] pub unsafe extern "C" fn ride_wear(g: *mut Game) { let r = &mut (*g).r; r.foot = false; r.skins = false; r.fit = 0.0; r.parked = false; r.skid = 0.0; r.v = V3::default(); }
+/// Off the lift with them still on, gliding away from it
+#[no_mangle] pub unsafe extern "C" fn ride_glide(g: *mut Game, x: f32, z: f32) { ride_stand(g, x, z); ride_wear(g); let g = &mut *g; let r = &mut g.r; let n = g.c.m.floor(r.p).1; r.fwd = r.fwd.flat(n).unit(); r.up = n; r.v = r.fwd * 3.0; g.was = r.clone(); }
 /// Climbing skins on or off, standing still
 #[no_mangle] pub unsafe extern "C" fn ride_skins(g: *mut Game, on: i32) { let g = &mut *g; if g.seat.is_none() { g.r.skin(on != 0); } }
 /// Someone comes along: in which of five places, where, 0 snowboard or 1 skis, on foot or not, and how they ride (see `Way` in mate.rs)
@@ -70,6 +74,10 @@ pub unsafe extern "C" fn ride_restart(g: *mut Game, kit: i32, rivals: i32, open:
 #[no_mangle] pub unsafe extern "C" fn ride_mate_state(g: *mut Game, k: i32) -> *const f32 { let g = &mut *g; let t = if g.going && g.mates[k as usize].as_ref().map_or(false, |q| q.seat.is_none()) { g.left / DT } else { 1.0 }; let Some(q) = &g.mates[k as usize] else { return std::ptr::null() }; g.list.clear(); g.list.resize(RIDER, 0.0); tell(&mut g.list, &q.was, &q.r, t, &g.c.m); g.list.as_ptr() }
 /// Every light back, and the finish ahead again, without moving the rider
 #[no_mangle] pub unsafe extern "C" fn ride_renew(g: *mut Game) { let g = &mut *g; g.taken.fill(0); g.next = 0; g.streak = 0; g.got = 0; g.whole = 0; g.splits = 0; g.r.renew(); g.was = g.r.clone(); }
+/// Today's snow and wind (see `Pack`), for riding freely
+#[no_mangle] pub unsafe extern "C" fn ride_pack(g: *mut Game, fresh: f32, since: f32, hard: f32, wet: f32, blown: f32, wx: f32, wz: f32) { (*g).c.m.pack.set(Pack { fresh, since, hard, wet, blown, wind: (wx, wz) }); }
+/// Metres of loose snow at a point
+#[no_mangle] pub unsafe extern "C" fn ride_deep(g: *mut Game, x: f32, z: f32) -> f32 { let m = &(*g).c.m; m.deep(x, z, m.nearest(x, z).out) }
 /// Fill some of the boost
 #[no_mangle] pub unsafe extern "C" fn ride_treat(g: *mut Game, much: f32) { let r = &mut (*g).r; r.meter = (r.meter + much).clamp(0.0, 1.0); }
 
@@ -77,7 +85,7 @@ fn tell(st: &mut [f32], a: &Rider, b: &Rider, t: f32, m: &Mountain) {
     let (p, f, u) = (a.p.lerp(b.p, t), if a.fwd.dot(b.fwd) < 0.0 { b.fwd } else { a.fwd.lerp(b.fwd, t).unit() }, a.up.lerp(b.up, t).unit()); let flip = if (a.flip - b.flip).abs() > 1.0 { b.flip } else { a.flip + (b.flip - a.flip) * t };
     let s = [p.x, p.y, p.z, f.x, f.y, f.z, u.x, u.y, u.z, b.v.x, b.v.y, b.v.z, b.lean, b.crouch, b.air as u8 as f32, b.air_time, b.spin, b.slip, b.load, b.landed, b.finished as u8 as f32, b.turned, a.along + (b.along - a.along) * t, p.y - m.height(p.x, p.z),
         flip, b.grab as f32, (b.rail >= 0) as u8 as f32, b.down, b.meter, b.boosting as u8 as f32, b.score, b.chain as f32, b.chain_left, b.kit as f32, b.t, b.top, b.best, b.falls as f32, m.snow(p.x, p.z), b.eta];
-    st[..s.len()].copy_from_slice(&s); st[44..48].copy_from_slice(&[b.rise, b.calm, b.wet, b.fell]); st[48..57].copy_from_slice(&[b.tuck, b.skid, b.wind.0, b.wind.1, b.parked as u8 as f32, b.foot as u8 as f32, a.gait + (b.gait - a.gait) * t, b.hold, b.aim as f32]); st[59] = b.off_run; st[61] = b.skins as u8 as f32; st[62] = b.fit; st[63] = b.cross.signum(); st[64] = b.skate; st[65] = a.stride + (b.stride - a.stride) * t;
+    st[..s.len()].copy_from_slice(&s); st[44..48].copy_from_slice(&[b.rise, b.calm, b.wet, b.fell]); st[48..57].copy_from_slice(&[b.tuck, b.skid, b.wind.0, b.wind.1, b.parked as u8 as f32, b.foot as u8 as f32, a.gait + (b.gait - a.gait) * t, b.hold, b.aim as f32]); st[59] = b.off_run; st[61] = b.skins as u8 as f32; st[62] = b.fit; st[63] = b.cross.signum(); st[64] = b.skate; st[65] = a.stride + (b.stride - a.stride) * t; st[66..70].copy_from_slice(&[b.deep, b.float, b.bumpy, b.rhythm]);
 }
 
 /// How far to either side a light is drawn in from: further at speed, when it is hardest to line up. Also in web/src/effects.js.
@@ -131,6 +139,10 @@ pub unsafe extern "C" fn ride_step(g: *mut Game, secs: f32) -> *const f32 { let 
 /// What happened since the last call: nine numbers each
 #[no_mangle] pub unsafe extern "C" fn ride_events(g: *mut Game) -> i32 { let g = &mut *g; g.out.clear(); for (k, a) in g.ev.drain(..) { g.out.push(k as u8 as f32); g.out.extend(a); } (g.out.len() / 9) as i32 }
 #[no_mangle] pub unsafe extern "C" fn ride_out(g: *mut Game) -> *const f32 { (*g).out.as_ptr() }
+/// The way down from a trail, from one lift to another: across, back and half the width every four metres. Gives back how many; they are in `ride_list`.
+#[no_mangle] pub unsafe extern "C" fn ride_line(g: *mut Game, i: i32) -> i32 { let g = &mut *g; let l = &g.c.m.w.runs[i as usize]; g.list.clear(); g.list.extend(l.iter().flatten()); l.len() as i32 }
+/// Metres of room at a place before a tree, a wall or anything built to ride on
+#[no_mangle] pub unsafe extern "C" fn ride_room_at(g: *mut Game, x: f32, z: f32) -> f32 { let m = &(*g).c.m; let p = v3(x, m.height(x, z), z); let t = m.obstacle(p).map_or(9.0, |o| o.0); let w = m.wall(p).map_or(9.0, |o| o.0); t.min(w).min(if m.near_feature(p, 3.0) { 0.0 } else { 9.0 }).min(m.edge(x, z) - 20.0) }
 #[no_mangle] pub unsafe extern "C" fn ride_height(g: *mut Game, x: f32, z: f32) -> f32 { (*g).c.m.height(x, z) }
 /// A point on a trail (0 is the run, then every trail in order), `u` metres right of its middle: x, y, z, the way it goes in x and z, half width, and the day's line in x and z
 #[no_mangle] pub unsafe extern "C" fn ride_spot(g: *mut Game, lane: i32, d: f32, u: f32) -> *const f32 { let g = &mut *g; let l = &g.c.m.lanes[lane as usize]; let (p, w, h, q) = (l.side(d, u), l.way(d), l.at(d)[2], l.spot(d)); g.list.clear(); g.list.extend([p.x, g.c.m.height(p.x, p.z), p.z, w.x, w.z, h, q.x, q.z]); g.list.as_ptr() }
@@ -149,9 +161,14 @@ pub unsafe extern "C" fn ride_step(g: *mut Game, secs: f32) -> *const f32 { let 
 #[no_mangle] pub unsafe extern "C" fn ride_tile(g: *mut Game, x: f32, z: f32, size: f32, sx: f32, sy: f32, sz: f32) -> *const f32 { let g = &mut *g; g.c.m.tile(x, z, size, v3(sx, sy, sz), &mut g.tile); g.tile.as_ptr() as *const f32 }
 /// Trees and rocks within `r` metres: x, y, z, height, variation, kind, snow
 #[no_mangle]
-pub unsafe extern "C" fn ride_trees(g: *mut Game, x: f32, z: f32, r: f32) -> i32 {
+pub unsafe extern "C" fn ride_trees(g: *mut Game, x: f32, z: f32, r: f32) -> i32 { ride_trees_rows(g, x, z, r, 0, i32::MAX) }
+/// Gets trees ready to be listed, a few blocks at a time. 0 when all of them are.
+#[no_mangle] pub unsafe extern "C" fn ride_sow(g: *mut Game, x: f32, z: f32, r: f32, most: i32) -> i32 { (*g).c.m.sow(x, z, r, most) }
+/// The same, a few rows at a time: `many` of them, from row `from`. There are twice `r / TREE`, whole, and one.
+#[no_mangle]
+pub unsafe extern "C" fn ride_trees_rows(g: *mut Game, x: f32, z: f32, r: f32, from: i32, many: i32) -> i32 {
     let g = &mut *g; g.list.clear(); let (a, b, k) = ((x / TREE) as i32, (z / TREE) as i32, (r / TREE) as i32);
-    for j in b - k..=b + k { for i in a - k..=a + k { if g.list.len() >= 7 * MOST { break; } let (cx, cz) = ((i as f32 + 0.5) * TREE - x, (j as f32 + 0.5) * TREE - z); if cx * cx + cz * cz > r * r { continue; } if let Some(t) = g.c.m.tree(i, j) { g.list.extend([t.x, g.c.m.height(t.x, t.z) - if t.kind >= 2 { 0.1 } else { 0.25 }, t.z, t.h, cell(i, j, 77), t.kind as f32, g.c.m.snow(t.x, t.z)]); } } }
+    for j in b - k + from..=(b - k + from).saturating_add(many - 1).min(b + k) { for i in a - k..=a + k { if g.list.len() >= 7 * MOST { break; } let (cx, cz) = ((i as f32 + 0.5) * TREE - x, (j as f32 + 0.5) * TREE - z); if cx * cx + cz * cz > r * r { continue; } if let Some(t) = g.c.m.tree(i, j) { g.list.extend([t.x, g.c.m.height(t.x, t.z) - if t.kind >= 2 { 0.1 } else { 0.25 }, t.z, t.h, cell(i, j, 77), t.kind as f32, g.c.m.snow(t.x, t.z)]); } } }
     (g.list.len() / 7) as i32
 }
 #[no_mangle] pub unsafe extern "C" fn ride_list(g: *mut Game) -> *const f32 { (*g).list.as_ptr() }
@@ -192,9 +209,14 @@ mod tests {
         for k in 0..60 * 60 { let gm = &*g; let r = &gm.r; let q = l.project(r.p.x, r.p.z, 0, l.t.len()); far = far.max(q.1); if q.1 > l.len() - 20.0 { break; } let to = l.spot(q.1 + 9.0 + r.v.len() * 0.5); let a = (to.x - r.p.x).atan2(r.p.z - to.z) - r.yaw; let a = (a + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI; ride_input(g, (a * 2.4).clamp(-1.0, 1.0), if r.v.len() > 15.0 { 0.0 } else { -0.5 }, 0.0, 0.0, 0.0, 0, 9.0, 0.0, 0.0); ride_step(g, 1.0 / 60.0); ride_events(g); if (*g).st[57] as usize + 1 == lane { on += 1; } if k == 60 * 60 - 1 { break; } }
         println!("{far:.0} of {:.0} m, {} lights, {} falls, {on} frames on it", l.len(), (*g).got, (*g).r.falls); assert!(far > l.len() * 0.9 && (*g).got > 4 && on > 200); ride_free(g); } }
     #[test]
+    fn off_a_lift_you_glide_with_your_gear_on() { unsafe { for kit in [0, 1] { let g = make(24); ride_restart(g, kit, 0, 1); ride_go(g); let m = &(*g).c.m; let p = m.lanes[1].spot(4.0); let (x, z) = (p.x, p.z); let y = m.height(x, z); (*g).r.foot = true; ride_wear(g); ride_sit(g, x, y + 5.0, z, 0.0); ride_step(g, 0.1); assert!(!(*g).r.foot);
+        ride_sit(g, x, y, z, 0.0); ride_glide(g, x, z); assert!(!(*g).r.foot && !(*g).r.parked && ((*g).r.v.len() - 3.0).abs() < 0.01); ride_step(g, 0.1); assert!((*g).r.v.len() > 1.0 && (*g).seat.is_none()); ride_input(g, 0.0, 0.0, 0.0, 1.0, 0.0, 0, 0.0, 0.0, 0.0); let mut n = 0; while !(*g).r.parked && n < 80 { ride_step(g, 0.1); n += 1; } assert!((*g).r.parked && !(*g).r.foot, "stops with them on"); } } }
+    #[test]
     fn places_to_sit_can_be_walked_to() { unsafe { let (mut all, mut got, mut none) = (0, 0, 0); for run in RUNS { let g = make(run); ride_restart(g, 0, 0, 1); ride_go(g); let seats: Vec<(f32, f32)> = (*g).c.m.things.iter().filter(|t| t.kind == Kit::Seat).map(|t| (t.x, t.z)).collect(); none += seats.is_empty() as i32;
         for (x, z) in seats { let m = &(*g).c.m; let q = m.nearest(x, z); let l = &m.lanes[q.lane]; let from = l.side(q.d.clamp(0.0, l.len()), q.u.clamp(-l.at(q.d)[2] + 1.0, l.at(q.d)[2] - 1.0)); ride_sit(g, from.x, 0.0, from.z, 0.0); ride_stand(g, from.x, from.z); all += 1; let mut near = 1e9f32; for _ in 0..60 * 60 { let p = (*g).r.p; let (dx, dz) = (x - p.x, z - p.z); near = near.min(dx.hypot(dz)); if near < 1.3 { break; } ride_input(g, 0.0, -1.0, 0.0, 0.0, 0.0, 0, 9.0, dx.atan2(-dz), 0.0); ride_step(g, 1.0 / 60.0); ride_events(g); } if near < 1.3 { got += 1; } else { println!("run {run}: {near:.1} m short"); } } ride_free(g); }
         println!("reached {got} of {all}, {none} runs with none"); assert!(none == 0 && got * 10 > all * 7); } }
+    #[test]
+    fn trees_by_rows_are_the_same_trees() { unsafe { let g = make(32); let mut sown = 0; loop { let n = ride_sow(g, 300.0, -1500.0, 260.0, 4); assert!(n <= 4); sown += n; if n == 0 { break; } } assert!(sown > 80); let n = ride_trees(g, 300.0, -1500.0, 260.0) as usize * 7; assert_eq!(ride_sow(g, 300.0, -1500.0, 260.0, 4), 0); let all = std::slice::from_raw_parts(ride_list(g), n).to_vec(); let (mut got, mut j) = (vec![], 0); while j < (260.0 / TREE) as i32 * 2 + 1 { let n = ride_trees_rows(g, 300.0, -1500.0, 260.0, j, 8) as usize * 7; got.extend_from_slice(std::slice::from_raw_parts(ride_list(g), n)); j += 8; } assert!(n > 3500 && got == all); ride_free(g); } }
     #[test]
     fn trees_are_quick_enough() { unsafe { let g = make(32); let t = std::time::Instant::now(); let n = ride_trees(g, 300.0, -1500.0, 260.0); println!("{n} trees in {:.1} ms, again in", t.elapsed().as_secs_f32() * 1e3); let t = std::time::Instant::now(); ride_trees(g, 330.0, -1500.0, 260.0); println!("{:.1} ms", t.elapsed().as_secs_f32() * 1e3); let t = std::time::Instant::now(); for k in 0..100 { ride_tile(g, k as f32 * 32.0 - 500.0, -1500.0, 32.0, 0.3, 0.5, 0.3); } println!("tile {:.2} ms", t.elapsed().as_secs_f32() * 10.0); assert!(n > 500); ride_free(g); } }
 }

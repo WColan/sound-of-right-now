@@ -2,6 +2,7 @@
 import { BoxGeometry, BufferAttribute, BufferGeometry, Color, CylinderGeometry, Group, Matrix4, Mesh, Quaternion, ShaderMaterial, Vector3 } from 'three';
 import { GLSL, U } from './light.js';
 import { BONES, figure } from './figure.js';
+import { antlers } from './amos.js';
 const V = (x = 0, y = 0, z = 0) => new Vector3(x, y, z), UP = V(0, 1, 0), X = V(1, 0, 0), Z = V(0, 0, 1);
 export const GRABS = [['', 'Indy', 'Melon', 'Nose', 'Tail', 'Method', 'Stalefish'], ['', 'Safety', 'Mute', 'Tip', 'Tail', 'Japan', 'Cuban']];
 /** Which hand (0 left, 1 right), where on the board, how it tips and where it goes */
@@ -27,20 +28,25 @@ void main(){${FADE}vec3 v=vP-cameraPosition;float d=length(v);vec3 e=v/d,n=norma
  // Cloth creases, finer where the body bends
  vec3 q=r*vec3(17.,26.,17.);vec3 cr=vec3(vn(q.xy+q.z),vn(q.yz+3.),vn(q.zx+q.y*.7+7.))-.5;q*=2.7;cr+=(vec3(vn(q.xy+q.z),vn(q.yz+3.),vn(q.zx+q.y*.7+7.))-.5)*.45;n=normalize(n+cr*fab*.62*near);
  float nl=dot(n,uSun),wrap=max((nl+.18)/1.18,0.),rim=pow(1.-max(dot(n,-e),0.),3.5),under=.62+.38*smoothstep(-.5,.7,n.y);
- vec3 L=uKey*wrap+uAmb*under*1.05+uAmb*vec3(.9,.95,1.)*max(-n.y,0.)*.35+lamp(vP,n)*.12;vec3 c=a*L+(a*.6+.05)*rim*(uAmb+uB*.35+uKey*.5*max(dot(e,uSun),0.));
- vec3 rf=reflect(e,n);if(gloss>0.)c+=gloss*(skyBase(vec3(rf.x,abs(rf.y),rf.z))*(.05+.35*rim)+uKey*pow(max(dot(rf,uSun),0.),70.)*1.2);
- if(lens>0.){vec3 g=skyBase(normalize(vec3(rf.x,abs(rf.y)+.05,rf.z)));vec3 t=mix(uWear[1],uWear[0],smoothstep(1.62,1.69,r.y));c=mix(c,g*(.30+t*1.1)+uKey*pow(max(dot(rf,uSun),0.),140.)*3.+vec3(.01),lens);}
+ float sun=sunlit(vP,.05);vec3 L=uKey*wrap*sun+uAmb*under*1.05+bounce(n)+uAmb*vec3(.9,.95,1.)*max(-n.y,0.)*.35+lamp(vP,n)*.12;vec3 c=a*L+(a*.6+.05)*rim*(uAmb+uB*.35+uKey*.5*sun*max(dot(e,uSun),0.));
+ vec3 rf=reflect(e,n);if(gloss>0.)c+=gloss*(skyBase(vec3(rf.x,abs(rf.y),rf.z))*(.05+.35*rim)+uKey*pow(max(dot(rf,uSun),0.),70.)*1.2*sun);
+ if(lens>0.){vec3 g=skyBase(normalize(vec3(rf.x,abs(rf.y)+.05,rf.z)));vec3 t=mix(uWear[1],uWear[0],smoothstep(1.62,1.69,r.y));c=mix(c,g*(.30+t*1.1)+uKey*pow(max(dot(rf,uSun),0.),140.)*3.*sun+vec3(.01),lens);}
  if(r.y>1.735&&r.z<-.135&&uLamp.w>.01)c=vec3(3.);
  gl_FragColor=vec4(show(air(c,v,d)),1.);}` });
 const gear = (c, body, more = {}) => new ShaderMaterial({ uniforms: { ...U, uWear: { value: c }, uGhost: { value: 0 }, ...more }, vertexShader: `varying vec3 vP,vN,vL;void main(){vec4 w=modelMatrix*vec4(position,1.);vP=w.xyz;vL=position;vN=normalize(mat3(modelMatrix)*normal);gl_Position=projectionMatrix*viewMatrix*w;}`,
-  fragmentShader: `precision highp float;varying vec3 vL;uniform vec3 uWear[4];uniform float uR;${LIT}${GLSL}void main(){${FADE}vec3 v=vP-cameraPosition,n=normalize(vN);float d=length(v);vec3 e=v/d,a;${body}vec3 rf=reflect(e,n);float rim=pow(1.-max(dot(n,-e),0.),4.);vec3 c=a*(uKey*max(dot(n,uSun)*.9+.1,0.)+uAmb*(.7+.3*n.y)+lamp(vP,n)*.3)+skyBase(vec3(rf.x,abs(rf.y),rf.z))*(.04+.4*rim)+uKey*pow(max(dot(rf,uSun),0.),90.)*.9;gl_FragColor=vec4(show(air(c,v,d)),1.);}` });
+  fragmentShader: `precision highp float;varying vec3 vL;uniform vec3 uWear[4];uniform float uR,uPat;${LIT}${GLSL}void main(){${FADE}vec3 v=vP-cameraPosition,n=normalize(vN);float d=length(v);vec3 e=v/d,a;${body}vec3 rf=reflect(e,n);float rim=pow(1.-max(dot(n,-e),0.),4.);float sun=sunlit(vP,.05);vec3 c=a*(uKey*sun*max(dot(n,uSun)*.9+.1,0.)+uAmb*(.7+.3*n.y)+bounce(n)+lamp(vP,n)*.3)+skyBase(vec3(rf.x,abs(rf.y),rf.z))*(.04+.4*rim)+uKey*pow(max(dot(rf,uSun),0.),90.)*.9*sun;gl_FragColor=vec4(show(air(c,v,d)),1.);}` });
 /** A plank with turned-up ends and a waist */
 function plank(len, wide, tip) {
   const S = 40, W = 6, p = [], ix = []; for (const top of [1, 0]) for (let j = 0; j <= S; j++) for (let i = 0; i <= W; i++) { const t = j / S * 2 - 1, u = i / W * 2 - 1, end = Math.max(0, Math.abs(t) - .80) / .20, w = wide * (1 - .10 * Math.cos(t * 1.7)) * Math.sqrt(Math.max(.0, 1 - end ** 2.6)); p.push(u * w, (top ? .034 : .020) + tip * end * end + .012 * (1 - t * t) * 0, t * len / 2); }
   const w = W + 1, o = (S + 1) * w; for (let j = 0; j < S; j++) for (let i = 0; i < W; i++) { const a = j * w + i; ix.push(a, a + w, a + 1, a + 1, a + w, a + w + 1, o + a, o + a + 1, o + a + w, o + a + 1, o + a + w + 1, o + a + w); } for (let j = 0; j < S; j++) for (const i of [0, W]) { const a = j * w + i, b = a + w; i ? ix.push(a, b, o + a, b, o + b, o + a) : ix.push(a, o + a, b, b, o + a, o + b); }
   const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array(p), 3)); g.setIndex(ix); g.computeVertexNormals(); return g;
 }
-const TOP = `float s=vL.z*3.+vL.x*5.;a=vL.y<.026&&n.y<.2?vec3(.05):mix(uWear[0],uWear[1],smoothstep(-.02,.02,sin(s*2.1+sin(vL.z*7.)*.8)));a=mix(a,uWear[3],smoothstep(.02,.012,abs(fract(vL.z*1.6+.5)-.5)));`;
+const TOP = `float s=vL.z*3.+vL.x*5.,k=smoothstep(-.02,.02,sin(s*2.1+sin(vL.z*7.)*.8));if(uPat>5.5)k=0.;else if(uPat>4.5)k=mod(floor(vL.z*13.5+.5)+floor(vL.x*13.5+.5),2.);else if(uPat>3.5)k=smoothstep(.46,.54,abs(fract(vL.z*3.2-abs(vL.x)*5.)-.5)*2.);else if(uPat>2.5)k=smoothstep(-.55,.55,vL.z);else if(uPat>1.5)k=smoothstep(.022,.018,abs(abs(vL.x)-.045));else if(uPat>.5)k=0.;
+ a=vL.y<.026&&n.y<.2?vec3(.05):mix(uWear[0],uWear[1],k);if(uPat<.5)a=mix(a,uWear[3],smoothstep(.02,.012,abs(fract(vL.z*1.6+.5)-.5)));if(uPat>5.5&&!(vL.y<.026&&n.y<.2)){float i=floor(vL.z*6.6+5.);a=mix(vec3(.9,.86,.78),(.5+.5*cos(6.2832*(i*.382+vec3(0.,.33,.67))))*.62,smoothstep(.06,.10,abs(fract(vL.z*6.6)-.5)*-1.+.5));}`;
+/** What there is to choose from. New ones go at the end, since a save has only their numbers. The scarf and the antlers are from Amos, and Ten is for having been along with all ten people who ask. */
+export const COLOURS = [['Red', '#e0451f'], ['Gold', '#f3b23a'], ['Navy', '#1c2531'], ['White', '#f2efe6'], ['Teal', '#1f7f8c'], ['Green', '#2f6b3c'], ['Purple', '#6a3fa0'], ['Pink', '#ef6f8e'], ['Blue', '#1f55a8'], ['Black', '#26292f'], ['Brown', '#7a5232'], ['Silver', '#c8d3da'], ['Lime', '#b4d63f'], ['Sky', '#8fd3ee']], PATTERNS = ['Waves', 'Plain', 'Stripes', 'Fade', 'Chevrons', 'Scarf', 'Ten'], HATS = ['Helmet', 'Antlers'];
+/** Jacket, trim, trousers, helmet, board, its second colour, its pattern, and what is on the helmet */
+export const WEAR = [0, 1, 2, 3, 0, 1, 0, 0];
 /** A wheel on its side: dark tyre, spokes that show it turning */
 const WHEEL = `float r=length(vL.yz)/uR,g=atan(vL.y,vL.z);a=r>.66?vec3(.022)+.03*step(.5,fract(g*3.5+vL.x*18.)):mix(uWear[1],vec3(.05),step(.42,fract(g*.7958))*step(.24,r));`;
 const wheel = (r, w, m) => { const g = new CylinderGeometry(r, r, w, 20); g.rotateZ(Math.PI / 2); return new Mesh(g, m); };
@@ -48,7 +54,7 @@ const LOOKS = [['#e0451f', '#f3b23a', '#1c2531', '#f2efe6'], ['#1f7f8c', '#f0e6c
 
 export class Rider extends Group {
   constructor(look = 0) {
-    super(); this.matrixAutoUpdate = false; const c = this.wear = LOOKS[look % LOOKS.length].map(h => new Color(h)); this.size = 1; this.coat = cloth(c); this.deck = gear(c, TOP); this.dark = gear(c, 'a=vec3(.035);'); this.body = new Mesh(figure(look ? .028 : undefined), this.coat); this.body.frustumCulled = false; this.add(this.body);
+    super(); this.matrixAutoUpdate = false; const c = this.wear = LOOKS[look % LOOKS.length].map(h => new Color(h)); this.size = 1; this.coat = cloth(c); this.top = look ? c : c.map(x => x.clone()); this.deck = gear(this.top, TOP, { uPat: { value: 0 } }); this.dark = gear(c, 'a=vec3(.035);'); this.body = new Mesh(figure(look ? .028 : undefined), this.coat); this.body.frustumCulled = false; this.add(this.body);
     this.board = new Mesh(plank(1.56, .148, .085), this.deck); this.bind = [-.26, .26].map(z => { const m = new Mesh(new BoxGeometry(.17, .03, .13), this.dark); m.position.set(0, .048, z); this.board.add(m); const h = new Mesh(new BoxGeometry(.035, .17, .11), this.dark); h.position.set(-.115, .13, z); h.rotation.z = -.18; this.board.add(h); return m; });
     this.skis = [0, 1].map(() => { const s = new Mesh(plank(1.74, .050, .12), this.deck), b = new Mesh(new BoxGeometry(.075, .04, .30), this.dark); b.position.set(0, .05, .02); s.add(b); return s; }); this.poles = [0, 1].map(() => { const g = new CylinderGeometry(.007, .010, 1.12, 6); g.translate(0, .40, 0); const m = new Mesh(g, this.dark), k = new Mesh(new CylinderGeometry(.035, .03, .012, 8), this.dark); k.position.y = .90; m.add(k); return m; });
     // For climbing, a snowboard comes apart down the middle into two, and either kind wears a skin underneath: plush that slides forward and grips back. A little of it shows at the edges.
@@ -56,8 +62,10 @@ export class Rider extends Group {
     // Wheels for bare ground. They fold up beside the deck when there is snow.
     this.tyre = gear(c, WHEEL, { uR: { value: .115 } }); this.small = gear(c, WHEEL, { uR: { value: .078 } }); this.trucks = [-.60, .60].map(z => { const t = new Group(), axle = new Mesh(new CylinderGeometry(.016, .016, .40, 8), this.dark), hang = new Mesh(new BoxGeometry(.09, .06, .10), this.dark); axle.rotation.z = Math.PI / 2; hang.position.y = .045; t.add(axle, hang); t.wheels = [-.225, .225].map(x => { const w = wheel(.115, .075, this.tyre); w.position.x = x; t.add(w); return w; }); t.at = z; this.board.add(t); return t; });
     this.lines = this.skis.map(s => [-.80, -.42, .50, .78].map(z => { const w = wheel(.078, .038, this.small); w.at = z; s.add(w); return w; })); this.turn = 0; this.hail = null; this.reach = V(0, 1, 0); this.arm = 0;
-    this.add(this.board, ...this.skis, ...this.halves, ...this.poles); this.flat = [0, 1].map(() => ({ p: V(), q: new Quaternion(), rise: 0 })); this.v = { skate: 0, skin: 0, fit: 0, cross: 1, low: .3, lean: 0, spin: 0, air: 0, grab: 0, sway: 0, pop: 0, wheel: -1, sit: 0, tuck: 0, pivot: .85, egg: 0, skid: 0, wx: 0, wy: 0, foot: 0, seat: 0, go: 0, hail: 0 }; this.phase = 0; this.seat = ''; this.j = BONES.map(() => [V(), V(), V()]); this.pick = 0; this.kit = -1;
+    this.add(this.board, ...this.skis, ...this.halves, ...this.poles); this.flat = [0, 1].map(() => ({ p: V(), q: new Quaternion(), rise: 0 })); this.v = { sink: 0, absorb: 0, skate: 0, skin: 0, fit: 0, cross: 1, low: .3, lean: 0, spin: 0, air: 0, grab: 0, sway: 0, pop: 0, wheel: -1, sit: 0, tuck: 0, pivot: .85, egg: 0, skid: 0, wx: 0, wy: 0, foot: 0, seat: 0, go: 0, hail: 0 }; this.phase = 0; this.seat = ''; this.j = BONES.map(() => [V(), V(), V()]); this.pick = 0; this.kit = -1;
   }
+  /** As chosen in the menu */
+  put(w) { const hue = i => (COLOURS[w[i]] ?? COLOURS[WEAR[i]])[1]; for (let i = 0; i < 4; i++) this.wear[i].set(hue(i)); this.top[0].set(hue(4)); this.top[1].set(hue(5)); this.deck.uniforms.uPat.value = w[6]; if (w[7] && !this.horns) { this.horns = antlers(); this.horns.matrixAutoUpdate = false; this.horns.frustumCulled = false; this.add(this.horns); } if (this.horns) this.horns.visible = !!w[7]; }
   ghost(a) { for (const m of [this.coat, this.deck, this.dark, this.tyre, this.small, this.plush]) m.uniforms.uGhost.value = a; }
   /** Two bones of a limb between two points, bending toward `way` */
   limb(k, a, b, l1, l2, way) {
@@ -70,9 +78,11 @@ export class Rider extends Group {
     if (this.kit !== +ski) { this.kit = +ski; this.board.visible = !ski; for (const x of this.skis) x.visible = ski; } this.board.visible = !ski && K2 < .5; for (const x of this.halves) x.visible = !ski && K2 >= .5; for (const x of this.furs) x.visible = K2 > .3; const sticks = ski || K2 >= .5; for (const x of this.poles) x.visible = sticks;
     to('lean', s.lean, .05); to('spin', Math.max(-1, Math.min(1, s.spin / 6)), .10); to('air', air ? 1 : 0, .10); to('grab', s.grab > 0 ? 1 : 0, .09); to('pop', air && s.airTime < .3 ? 1 : 0, .07); to('low', Math.min(1.35, .22 + s.crouch * .72 + s.landed * .85 + Math.min(.25, sp * .007) + Math.abs(v.lean) * .16 + (air ? .30 : 0) + v.grab * .55 + (Math.abs(s.flip) > .3 ? .35 : 0) + (over ? .7 : 0) + v.egg * .62 + v.skid * .30 * Math.min(1, sp / 6) - still * .16), s.landed > .3 ? .045 : .085); if (s.grab > 0) this.pick = s.grab;
     const dry = s.snow !== undefined && s.snow < .5 && !(s.wet > .5 && s.snow > .4) ? 1 : 0; if (v.wheel < 0) v.wheel = dry; to('wheel', dry, .14); to('tuck', over ? 1 : 0, .08); to('sit', fall && !over ? 1 : 0, .17); if (!fall) v.sit = 0; to('pivot', fall ? .50 : .85, .10); const W = v.wheel, lift = (ski ? .125 : .15) * W * (1 - v.foot); this.turn = (this.turn - (sp * (s.vx * s.fx + s.vz * s.fz < 0 ? -1 : 1)) * dt / (ski ? .078 : .115)) % 6.2832;
-    const L = v.lean, low = v.low - v.pop * .25, bump = Math.sin(t * 9) * Math.min(1, sp / 25) * .010 * (1 - v.air), P = this.coat.uniforms.uBone.value;
+    // Down in loose snow, and up out of it with speed. Over bumps the knees take them up.
+    to('sink', !foot && !seat && !air && s.deep > .02 && s.wet < .5 ? Math.min(.34, s.deep * (fall ? .8 : 1 - .72 * (s.float || 0))) : 0, .12); let hump = 0; if (this.land && s.bumpy > .1 && !air && !fall) { const l = Math.hypot(s.vx, s.vz) || 1, x = s.vx / l * 1.9, z = s.vz / l * 1.9; hump = Math.max(-.4, Math.min(1, (s.y - (this.land(s.x + x, s.z + z) + this.land(s.x - x, s.z - z)) / 2) * 3.2)) * s.bumpy; } to('absorb', hump, .05);
+    const L = v.lean, low = v.low - v.pop * .25 + v.absorb, bump = Math.sin(t * 9) * Math.min(1, sp / 25) * .010 * (1 - v.air), P = this.coat.uniforms.uBone.value;
     // Body frame: board flat on the ground, tipped onto its edge
-    const f = V(s.fx, s.fy, s.fz), u = V(s.ux, s.uy, s.uz), edge = L * Math.min(.82, .12 + sp * .032) * (1 - v.air * .7) * (1 - .35 * W) - sk * (.05 + .42 * Math.min(1, sp / 9)) * (1 - .6 * W), up = u.clone().applyAxisAngle(f, edge), right = V().crossVectors(f, up).normalize(), M = new Matrix4().makeBasis(right, up, f.clone().negate()).scale(new Vector3(K, K, K)); M.setPosition(s.x + u.x * lift * K, s.y + u.y * lift * K, s.z + u.z * lift * K);
+    const f = V(s.fx, s.fy, s.fz), u = V(s.ux, s.uy, s.uz), edge = L * Math.min(.82, .12 + sp * .032) * (1 - v.air * .7) * (1 - .35 * W) - sk * (.05 + .42 * Math.min(1, sp / 9)) * (1 - .6 * W), up = u.clone().applyAxisAngle(f, edge), right = V().crossVectors(f, up).normalize(), M = new Matrix4().makeBasis(right, up, f.clone().negate()).scale(new Vector3(K, K, K)); M.setPosition(s.x + u.x * lift * K, s.y + u.y * lift * K - v.sink, s.z + u.z * lift * K);
     // In a fall the roll follows the way they are going, whichever way the board points
     if (s.flip) { const c = V(0, v.pivot, 0), ax = X.clone(); if (fall && sp > 1) { const w = V(s.vx, 0, s.vz).normalize().cross(UP); ax.set(w.dot(right), w.dot(up), -w.dot(f)).normalize(); } M.multiply(new Matrix4().makeTranslation(c.clone().setY(c.y + (fall ? .22 * Math.abs(Math.sin(s.flip / 2)) : 0)))).multiply(new Matrix4().makeRotationAxis(ax, s.flip)).multiply(new Matrix4().makeTranslation(c.negate())); }
     this.matrix.copy(M); this.matrixWorldNeedsUpdate = true;
@@ -116,7 +126,7 @@ export class Rider extends Group {
     if (v.tuck > .01) { hip.lerp(V(-.10, .50, .02), v.tuck); T.lerp(V(.62, .78, -.10).normalize(), v.tuck).normalize(); look.lerp(V(.7, -.7, -.2).normalize(), v.tuck).normalize(); }
     if (hold) T.addScaledVector(V(hold[1].x > 0 ? .5 : -.05, 0, hold[1].z * 1.2), g * .8).normalize();
     const mid = hip.clone().addScaledVector(T, .20), neck = mid.clone().addScaledVector(T, .335), left = V().crossVectors(front, UP).negate().normalize(), cl = V().crossVectors(chestF, T).negate().normalize(), cf = V().crossVectors(T, cl).negate().normalize(); if (cf.dot(chestF) < 0) cf.negate();
-    this.bone(0, hip.clone().addScaledVector(T, -.04).add(floor ? V(0, .035, -.125).multiplyScalar(Q) : V()), mid, front); this.bone(1, mid, neck, cf); const hd = T.clone().lerp(UP, .7).normalize(); this.bone(2, neck.clone().addScaledVector(T, .03), neck.clone().addScaledVector(T, .03).addScaledVector(hd, .30), look);
+    this.bone(0, hip.clone().addScaledVector(T, -.04).add(floor ? V(0, .035, -.125).multiplyScalar(Q) : V()), mid, front); this.bone(1, mid, neck, cf); const hd = T.clone().lerp(UP, .7).normalize(); this.bone(2, neck.clone().addScaledVector(T, .03), neck.clone().addScaledVector(T, .03).addScaledVector(hd, .30), look); if (this.horns?.visible) this.horns.matrix.copy(P[2]).multiply(ANTLERS);
     for (const i of [0, 1]) {
       const side = i ? -1 : 1, q = hip.clone().addScaledVector(left, side * .095).addScaledVector(UP, .0), toe = toes[i], ank = feet[i], kneeWay = toe.clone().addScaledVector(left, side * (ski ? .10 : .38)).addScaledVector(UP, .25 + 1.3 * sit + .5 * Q), [kn, an, w] = this.limb(9, q, ank, .421, .402, floor ? kneeWay.lerp(V(0, .16, -.62).addScaledVector(left, side * 1.1), Q) : kneeWay); this.bone(9 + i * 3, q, kn, w); this.bone(10 + i * 3, kn, an, w); const dn = UP.clone().applyQuaternion(ski ? this.skis[i].quaternion : bq).lerp(UP, v.foot).addScaledVector(toe, -toe.y * v.foot).normalize(); this.bone(11 + i * 3, an.clone().addScaledVector(toe, -.06).addScaledVector(dn, -.055), an.clone().addScaledVector(toe, .19).addScaledVector(dn, -.063), dn);
       const sh = mid.clone().addScaledVector(T, .265).addScaledVector(cl, side * .185).addScaledVector(cf, -.01), out = V().copy(cl).multiplyScalar(side), wob = Math.sin(t * 1.9 + i * 2) * .02; let hand;
@@ -142,7 +152,9 @@ export class Rider extends Group {
       if (ski) this.skis.forEach((o, i) => put(o, i ? .062 : -.062, 0)); else put(this.board, 0, .12);
       if (worn > .005) (ski ? this.skis : this.halves).forEach((o, i) => { if (!ski) put(o, i ? .08 : -.08, 0); o.position.lerp(this.flat[i].p, worn); o.quaternion.slerp(this.flat[i].q, worn); });
     }
-    if (me) { U.uRider.value.set(s.x, s.y, s.z, foot || seat ? 0 : Math.min(1, sp / 5)); U.uRiderUp.value.copy(up); const at = neck.clone().addScaledVector(hd, .28).applyMatrix4(M); U.uLamp.value.x = at.x; U.uLamp.value.y = at.y; U.uLamp.value.z = at.z; const go = V(s.vx, s.vy, s.vz); if (go.lengthSq() < 9) go.copy(f); U.uLampDir.value.lerp(go.normalize().add(V(0, -.10, 0)).normalize(), 1 - Math.exp(-dt / .12)).normalize(); }
+    if (me) { U.uRider.value.set(s.x, s.y, s.z, foot || seat ? 0 : Math.min(1, sp / 5)); const at = neck.clone().addScaledVector(hd, .28).applyMatrix4(M); U.uLamp.value.x = at.x; U.uLamp.value.y = at.y; U.uLamp.value.z = at.z; const go = V(s.vx, s.vy, s.vz); if (go.lengthSq() < 9) go.copy(f); U.uLampDir.value.lerp(go.normalize().add(V(0, -.10, 0)).normalize(), 1 - Math.exp(-dt / .12)).normalize(); }
   }
 }
+/** From a moose's head to a helmet */
+const ANTLERS = new Matrix4().makeTranslation(0, .557, .01).multiply(new Matrix4().makeScale(.62, .62, .62));
 const Y1 = V(0, 1, 0);

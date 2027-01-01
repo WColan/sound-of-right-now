@@ -15,7 +15,7 @@ vec3 made(vec3 a,vec2 q,float m,float near,inout vec3 n){
  float b=q.y/.16,i=floor(b),f=fract(b),w=fwidth(b),seam=smoothstep(.11+w,.02,min(f,1.-f))*smoothstep(1.1,.3,w);float g=vn(vec2(q.x*1.7+i*13.7,q.y*44.))*.6+vn(vec2(q.x*5.+i*7.,q.y*115.))*.4;return a*(.78+.36*hash(vec2(i,floor(q.x/2.4+hash(vec2(i,4.))*3.))))*(.76+.48*mix(.5,g,near))*(1.-.58*seam);}
 void main(){vec3 v=vP-cameraPosition;float d=length(v);vec3 e=v/d,n=normalize(vN);if(vK.z>2.5&&vK.z<3.5)n=normalize(cross(dFdx(vP),dFdy(vP)));if(dot(n,e)>0.)n=-n;vec3 a=vC.rgb;float near=exp(-d/26.),g=vn(vP.xz*2.3+vP.y*3.1),sh=shade(vP);vec2 q=abs(n.y)>.86?vP.xz:vec2(dot(vP.xz,normalize(vec2(-n.z,n.x))),vP.y/max(length(n.xz),.3));
  if(vK.z>5.5)a=made(a,q,vK.z,near,n);else a*=(.90+.20*g)*(1.+.10*(vn(q*23.)-.5)*near);
- float cap=vK.x*smoothstep(.62,.84,n.y+(g-.5)*.22);vec3 l=uKey*max(dot(n,uSun),0.)*sh+uAmb*(.60+.40*n.y)*(.62+.38*smoothstep(0.,1.6,vK.y))+lamp(vP,n);vec3 c=a*l;
+ float cap=vK.x*smoothstep(.62,.84,n.y+(g-.5)*.22);vec3 l=uKey*max(dot(n,uSun),0.)*sh+(uAmb*(.60+.40*n.y)+bounce(n))*(.62+.38*smoothstep(0.,1.6,vK.y))+lamp(vP,n);vec3 c=a*l;
  if(vK.z>4.5&&vK.z<5.5){gl_FragColor=vec4(show(air(surface(vP,n,vec4(1.,0.,step(.4,vK.x),0.),d,e),v,d)),1.);return;}
  if(vK.z>3.5&&vK.z<4.5){vec3 r=reflect(e,n);c=vec3(.018,.024,.032)*l+skyBase(normalize(vec3(r.x,abs(r.y)+.02,r.z)))*(.10+.5*pow(1.-max(dot(n,-e),0.),4.))*(1.-uAir.z)+vC.rgb*vC.a*(.16+.10*uAir.w+1.15*uAir.z);}
  else if(vC.a>0.)c=mix(c,vC.rgb*vC.a*(.55+.75*uAir.z)*(vK.z>.5?.55+.75*uBeat:1.),.85);else if(vK.z>2.5&&vK.z<3.5)c+=a*uKey*max(-dot(n,uSun),0.)*.55*sh;
