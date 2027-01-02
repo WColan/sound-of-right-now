@@ -3,13 +3,19 @@ const KEYS = { ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r', ArrowUp: '
 export const GUIDE = {
   Keyboard: { Steer: 'A D or ← →', 'Tuck for speed': 'W or ↑', 'Slow, stop': 'S or ↓', Jump: 'Hold Space, let go', 'Spin, flip': 'A D W S while holding Space', Grab: 'J K L U I O', Boost: 'E', 'Get off': 'Stop, then hold S', 'Look around': 'Drag, or two fingers', 'Change view': 'V', Restart: 'R', Pause: 'Esc' },
   Controller: { Steer: 'Left stick', 'Tuck for speed': 'Stick up', 'Slow, stop': 'Stick down', Jump: 'Hold A / ✕, let go', 'Spin, flip': 'Left stick while holding A / ✕', 'Stop left, right': 'Left trigger, right trigger', Grab: 'X Y B, with LB / L1 for more', Boost: 'RB / R1', 'Get off': 'Stop, then hold stick down', 'Look around': 'Right stick', 'Change view': 'Click right stick', Restart: 'View / Create', Pause: 'Menu / Options' },
+  Nintendo: { Steer: 'Left stick', 'Tuck for speed': 'Stick up', 'Slow, stop': 'Stick down', Jump: 'Hold B, let go', 'Spin, flip': 'Left stick while holding B', 'Stop left, right': 'ZL, ZR', Grab: 'Y X A, with L for more', Boost: 'R', 'Get off': 'Stop, then hold stick down', 'Look around': 'Right stick', 'Change view': 'Click right stick', Restart: '−', Pause: '+' },
   Touch: { Steer: 'Left thumb', 'Tuck for speed': 'Left thumb up', 'Slow, stop': 'Left thumb down', Jump: 'Hold right side, let go', 'Spin, flip': 'Left thumb while holding', Grab: 'Swipe while holding', Boost: 'Button', 'Get off': 'Stop, then keep thumb down', 'Look around': 'Drag, top of screen' },
 };
 export const WALK = {
   Keyboard: { Walk: 'W A S D', Run: 'Shift', 'Talk, use': 'E', Invite: 'G', 'Throw a snowball': 'J', 'Look around': 'Drag, or two fingers', Ride: 'Space', Pause: 'Esc' },
   Controller: { Walk: 'Left stick', Run: 'Either trigger', 'Talk, use': 'A / ✕', Invite: 'RB / R1', 'Throw a snowball': 'X / □', 'Look around': 'Right stick', Ride: 'Y / △', Pause: 'Menu / Options' },
+  Nintendo: { Walk: 'Left stick', Run: 'ZL or ZR', 'Talk, use': 'A', Invite: 'R', 'Throw a snowball': 'Y', 'Look around': 'Right stick', Ride: 'X', Pause: '+' },
   Touch: { Walk: 'Left thumb', Run: 'Thumb further', 'Look around': 'Drag, right side' },
 };
+// Nintendo's letters sit the other way round: A is on the right and B at the bottom, X at the top and Y on the left
+const NINTENDO = /Vendor: 057e|^0?57e-|Nintendo|Joy-?Con|^Pro Controller|Switch/i, MARKS = { X: 'Y', Y: 'X', LB: 'L', RB: 'R', '⧉': '−' };
+/** Safari, and everything on an iPhone, gives Nintendo's four buttons by the letters on them, where other browsers give them by where they are. Apple's own names end this way. One Joy-Con alone is held sideways, and is left as it comes. */
+const lettered = id => / Extended Gamepad$/.test(id) && NINTENDO.test(id) && !/Joy-?Con \((L|R)\)/i.test(id);
 const dead = v => Math.abs(v) < .12 ? 0 : Math.sign(v) * (Math.abs(v) - .12) / .88, smooth = (a, b, x) => { x = Math.min(1, Math.max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
 // Finer near the middle, more so at speed. `f`: 0 slow, 1 fast
 const soft = (x, f) => { const k = .74 - .10 * f; return x * (k + (1 - k) * x * x); };
@@ -64,6 +70,9 @@ export class Input {
     el.addEventListener('wheel', e => { e.preventDefault(); if (!this.playing || e.ctrlKey) return; const k = e.deltaMode ? 16 : 1; this.swing(e.deltaX * k * .8, -e.deltaY * k * .8); this.held = .7; }, { passive: false });
     addEventListener('gamepadconnected', e => { this.pad = e.gamepad.id; });
   }
+  /** What is being played with, by the names on it */
+  get kind() { return this.last === 'Controller' && NINTENDO.test(this.live?.id ?? this.pad) ? 'Nintendo' : this.last; }
+  mark(b) { return this.kind === 'Nintendo' ? MARKS[b] ?? b : b; }
   look(e) { const g = this.drag, x = e.clientX - g.x, y = e.clientY - g.y; g.far += Math.hypot(x, y); this.swing(-x, y); g.x = e.clientX; g.y = e.clientY; }
   /** One finger, or the mouse button, is no longer down */
   lift(id) { if (this.stick?.id === id) this.stick = null; if (this.drag?.id === id) this.drag = null; this.right.delete(id); this.old.delete(id); if (this.thumb === id) { this.thumb = false; this.boost?.classList.remove('held'); } }
@@ -100,11 +109,11 @@ export class Input {
     let pads = []; try { pads = [...navigator.getGamepads?.() || []].filter(Boolean); this.barred = ''; } catch (e) { this.barred = e.name; }
     this.pad = pads[0]?.id || ''; this.rs = [0, 0]; let px = 0;
     for (const p of pads) {
-      const b = n => p.buttons[n]?.value || (p.buttons[n]?.pressed ? 1 : 0), x = clamp(dead(p.axes[0] || 0) + b(15) - b(14)), y = clamp(dead(p.axes[1] || 0) + b(13) - b(12));
+      const swap = lettered(p.id), b = n => { const q = p.buttons[swap && n < 4 ? n ^ 1 : n]; return q?.value || (q?.pressed ? 1 : 0); }, x = clamp(dead(p.axes[0] || 0) + b(15) - b(14)), y = clamp(dead(p.axes[1] || 0) + b(13) - b(12));
       if (x || y || p.buttons.some(q => q.pressed)) { this.last = 'Controller'; this.live = p; }
       const u = dead(p.axes[2] || 0), w = dead(p.axes[3] || 0); if (u || w) { this.rs = [u, w]; this.last = 'Controller'; this.live = p; }
       if (x) px = x; if (y) i.pitch = y; i.jump = Math.max(i.jump, this.walk ? b(3) : b(0)); { const l = b(6), r = b(7); i.brake = Math.max(i.brake, l, r); if (Math.abs(r - l) > .06) i.edge = Math.sign(r - l); } const g = this.walk ? 0 : b(2) > .5 ? 1 : b(3) > .5 ? 2 : b(1) > .5 ? 5 : 0; if (g) i.grab = b(4) > .5 || b(5) > .5 ? { 1: 3, 2: 4, 5: 6 }[g] : g;
-      const hit = (id, v, f, ...a) => { id = p.index + '/' + id; if (v && !this.was[id]) this.on[f]?.(...a); this.was[id] = v; }; hit(0, b(0) > .5, this.playing && this.walk ? 'act' : 'press', 0); hit(2, b(2) > .5 && this.walk, 'toss'); hit(1, b(1) > .5, this.playing && this.walk ? 'act' : 'back', 1); hit(9, b(9) > .5, 'pause'); hit(8, b(8) > .5, 'again'); hit(4, b(4) > .5 && this.over, 'next'); { const id = p.index + '/5', v = b(5) > .5; if (v && !this.was[id]) this.taken = this.playing && (this.walk || this.stay) && !!this.on.invite?.(); this.was[id] = v; if (v && !this.walk && !g && !this.taken) i.boost = 1; } // RB asks someone along if there is anyone to ask, picks a grab with another button, and otherwise is boost
+      const [yes, no] = NINTENDO.test(p.id) ? [1, 0] : [0, 1], hit = (id, v, f, ...a) => { id = p.index + '/' + id; if (v && !this.was[id]) this.on[f]?.(...a); this.was[id] = v; }; hit(0, b(yes) > .5, this.playing && this.walk ? 'act' : 'press', 0); hit(2, b(2) > .5 && this.walk, 'toss'); hit(1, b(no) > .5, this.playing && this.walk ? 'act' : 'back', 1); hit(9, b(9) > .5, 'pause'); hit(8, b(8) > .5, 'again'); hit(4, b(4) > .5 && this.over, 'next'); { const id = p.index + '/5', v = b(5) > .5; if (v && !this.was[id]) this.taken = this.playing && (this.walk || this.stay) && !!this.on.invite?.(); this.was[id] = v; if (v && !this.walk && !g && !this.taken) i.boost = 1; } // RB asks someone along if there is anyone to ask, picks a grab with another button, and otherwise is boost
       hit(11, b(11) > .5, 'view'); hit('l', x < -.6, 'nav', -1, 0); hit('r', x > .6, 'nav', 1, 0); hit('u', y < -.6, 'nav', 0, -1); hit('d', y > .6, 'nav', 0, 1);
     }
     const quick = this.air || i.jump > 0 || this.walk; this.px += ((quick ? px : soft(px, this.pace)) - this.px) * ease(quick ? .03 : .045); if (Math.abs(this.px) > .01) i.steer = this.px; if (this.walk) { i.boost = Math.max(i.boost, i.brake); i.brake = i.edge = 0; }
