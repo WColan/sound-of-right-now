@@ -22,6 +22,7 @@ npm run dev      # http://localhost:5292
 | Ground | 5.3 × 5.3 km at 3 m, from the summit snowfields to below the village, with Burnt Mountain and Brackett Basin | USGS lidar |
 | Distance | Bigelow Range, Mount Abraham and the valleys | USGS elevation |
 | Trails | 159, with their names, ratings, widths and grooming | OpenStreetMap |
+| Areas | Brackett Basin, Burnt Mountain and Eastern Territory, 283, 248 and 377 acres | OpenStreetMap |
 | Lifts | 15, with their towers, seats and ride times | OpenStreetMap |
 | Buildings | 575 outlines | OpenStreetMap |
 | Woods, cleared snow, rock | Where they are in photographs from the air | USDA NAIP |
@@ -35,7 +36,7 @@ Kickers, rails, notes and people are added by the game and laid out again each l
 A free ride starts on foot at the base, facing the summit. Every trail and all the woods between them are open, and one ride goes on for as long as you like. The only limit is the edge of the measured ground, shown as `Edge of map` from 160 m away.
 
 - **Lifts** (C) lists all 15, nearest first. Choosing one goes to its foot and onto the next chair. The ride takes as long as the real one. Holding Shift, the left trigger (ZL) or the button on screen speeds it up, and Skip goes straight to the top. Lifts are ridden with skis or board on: glide or stop within 24 m of the foot of one and choose it. At the top the rider glides clear and stops, still wearing them. On a lift, top right is its name, seats, heights and time left.
-- **Trail map** (M) shows every trail, every lift, and where you are. Choosing a trail starts at its top.
+- **Trail map** (M) shows every trail, every lift, and where you are. Choosing a trail starts at its top. See [Runs, log and trail map](#runs-log-and-trail-map).
 - **The trail you are on** and its rating are always top right. Off the trails it is the nearest one, with how far away. Tapping it opens the trail map.
 - Start, in the menu, can be Base or Top of a trail.
 
@@ -53,7 +54,30 @@ Worked out from the last 72 hours of readings at the summit: snowfall, rain, tem
 
 A run ends near the foot of a lift, or on boarding one. Its trails, vertical, distance, time, top speed, powder, moguls, best trick, falls and new trails are shown once the rider has stopped. Runs under 80 m of vertical are not shown.
 
-`Log`, in the menu, has trails ridden, vertical, runs, days, things found and who you have ridden with. On the trail map, ridden trails are drawn thicker, with the date. The log is saved with everything else, and two devices are added together.
+`Log`, in the menu, has trails and areas ridden, vertical, runs, days, things found and who you have ridden with. The log is saved with everything else, and two devices are added together.
+
+An area counts as ridden after 150 m of vertical inside it in one run, on its trails or between them. Areas are counted apart from trails. `Ride` starts near the top of one. Off the trails, the name of the area is shown top right.
+
+The trail map goes from the whole mountain to single trails. More names appear as it gets closer, and the ground is painted again as finely as it was measured.
+
+| On the map | |
+|---|---|
+| Line full of colour, ✓ by the name | Ridden, in the save slot in use. Choosing it gives the date |
+| Line with a white middle | Not ridden |
+| Violet ground, ✓ by the name | An area. Its edge is dashed until it has been ridden |
+| Dashes | Glade |
+| Pink arrow, `You` | Where you are and which way you face, once out on the mountain |
+| `All`, `Not ridden`, `Ridden` | Which trails stand out, and how many there are of each. The rest are faint and can't be chosen |
+| `Find` | Every trail and lift by name. Choosing one brings it into view |
+
+| | Keyboard and trackpad | Touch | Controller |
+|---|---|---|---|
+| Move | Drag, or W A S D | Drag | Stick |
+| Closer, further | Scroll, pinch, + −, double-click | Pinch, double-tap | Right trigger, left trigger |
+| Whole map | 0 | Button | Hold left trigger |
+| Where you are | L | Button | X / □ (Y on Nintendo) |
+| Trails shown | Buttons | Buttons | Y / △ (X on Nintendo) |
+| Find | F | Button | |
 
 ## Hidden things
 
@@ -201,7 +225,7 @@ The camera keeps its height above the slope, so the way ahead stays in sight on 
 
 Stopping throws the skis or board across on the side already being turned to, or on the side the rider is heading.
 
-A controller is found once one of its buttons is pressed with the page in front. A Switch Pro Controller works by USB. Its buttons are shown by their own names, and in menus A chooses and B goes back. On the trail map a stick moves the ring, A rides or boards what is chosen, and B closes.
+A controller is found once one of its buttons is pressed with the page in front. A Switch Pro Controller works by USB. Its buttons are shown by their own names, and in menus A chooses and B goes back. Safari counts them by letter and other browsers by position; both are put right. On the trail map a stick moves the ring, the triggers go closer and further, A rides or boards what is chosen, and B closes.
 
 The menus work with arrow keys and with a controller. The controls are listed on screen for the first three starts on a device, and in the menu.
 
@@ -219,7 +243,8 @@ venv/bin/python data/bake.py src look    # Writes the two files, and pictures to
 
 | | |
 |---|---|
-| `data/fetch.py` `bake.py` `geo.py` | Downloads the sources and makes the mountain |
+| `data/fetch.py` `bake.py` `geo.py` `areas.py` | Downloads the sources and makes the mountain. `areas.py <folder>` does the areas alone |
+| `web/src/areas.js` | Areas: being in one, when it counts, where a ride begins |
 | `core/src/mountain.rs` | The measured mountain: height, cover, trails and walls at any point |
 | `core/src/mate.rs` | Those who ride with you |
 | `web/src/people.js`, `chats.js`, `group.js` | Who there is, conversations on the lift, and the group |
@@ -231,7 +256,7 @@ venv/bin/python data/bake.py src look    # Writes the two files, and pictures to
 | `web/src/light.js` `sunmap.js` `picture.js` | Light and noise shared by everything, shadows, and the finished picture |
 | `web/src/pace.js` `view.js` | How sharp to draw, and which chairs and people are worth drawing |
 | `web/src/route.js` | What marks the way down in a timed run |
-| `web/src/lifts.js` `signs.js` `map.js` | Lifts, trail signs, trail map |
+| `web/src/lifts.js` `signs.js` `map.js` `lens.js` | Lifts, trail signs, trail map and what part of it is in view |
 | `web/src/snow.js` | Today's snow, from the readings |
 | `web/src/pages.js` `save.js` `slots.js` | The menu's pages, the save, and its three slots |
 | `web/src/log.js` `asks.js` | What has been ridden, and Amos's requests |
