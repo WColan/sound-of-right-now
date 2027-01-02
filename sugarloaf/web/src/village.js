@@ -22,7 +22,7 @@ void main(){vec3 v=vP-cameraPosition;float d=length(v);vec3 e=v/d,n=normalize(vN
  gl_FragColor=vec4(show(air(c,v,d)),1.);}`;
 const tone = h => { const c = new Color(h); return [c.r, c.g, c.b]; }, HOMES = ['#6b5444', '#7a6a58', '#5a5048', '#8a7a66', '#6e4a38', '#4f5a52', '#77716a', '#5c4636'].map(tone), rnd = k => { const x = Math.sin(k * 127.1) * 43758.5453; return x - Math.floor(x); };
 /** Colour and make of those that can be told apart in photographs */
-const KNOWN = { 'Sugarloaf Mountain Hotel': ['#7c5140', 2], 'Sugarloaf Base Lodge': ['#5d4a3c', 1], 'Gondola Village': ['#6d5a49', 1], 'Sugarloaf Inn': ['#8d8272', 1], 'Bell Chapel': ['#6f5a45', 1], Bullwinkles: ['#6a4c36', 1] };
+const KNOWN = { 'Sugarloaf Mountain Hotel': ['#7c5140', 2], 'Sugarloaf Base Lodge': ['#5d4a3c', 1], 'Gondola Village': ['#6d5a49', 1], 'Sugarloaf Inn': ['#8d8272', 1], 'Bell Chapel': ['#6f5a45', 1], 'Sugarloaf Outdoor Center': ['#6b5138', 1], Bullwinkles: ['#6a4c36', 1] };
 
 export class Village extends Group {
   constructor(core) { super(); this.core = core; this.mat = new ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms: { ...U }, side: 2 }); this.solid = solid(); this.homes = core.map.buildings; this.left = core.map.buildings.map((b, i) => [b, i]); this.part = []; this.shadows = []; }

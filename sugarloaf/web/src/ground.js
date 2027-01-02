@@ -17,7 +17,7 @@ float fbr(vec2 p){float a=.5,s=0.;for(int i=0;i<4;i++){s+=a*vm(p);p=mat2(1.62,1.
 // Metres right of the middle of the nearest trail, and along it, where that is known
 vec2 groom=vec2(1e6,0.);
 // As measured: how wooded, how evergreen, road, lake
-vec4 cover(vec2 p){vec2 a=(p-vec2(-2304.,-4512.))/3.,b=(p+9216.)/16.,c=(p+34560.)/64.;float ia=min(min(a.x,1759.-a.x),min(a.y,1759.-a.y)),ib=min(min(b.x,1152.-b.x),min(b.y,1152.-b.y));vec4 f=texture2D(uCover[2],(c+.5)/1081.),m=texture2D(uCover[1],(b+.5)/1153.),n=texture2D(uCover[0],(a+.5)/1760.);return mix(mix(f,m,smoothstep(0.,20.,ib)),n,smoothstep(0.,20.,ia));}
+vec4 cover(vec2 p){vec2 a=(p-vec2(-2304.,-5856.))/3.,b=(p+9216.)/16.,c=(p+34560.)/64.;float ia=min(min(a.x,2207.-a.x),min(a.y,2207.-a.y)),ib=min(min(b.x,1152.-b.x),min(b.y,1152.-b.y));vec4 f=texture2D(uCover[2],(c+.5)/1081.),m=texture2D(uCover[1],(b+.5)/1153.),n=texture2D(uCover[0],(a+.5)/2208.);return mix(mix(f,m,smoothstep(0.,20.,ib)),n,smoothstep(0.,20.,ia));}
 // n: rough normal, k: light from the terrain, how groomed, how snowy, how much ice (or, below nothing, bare rock)
 vec3 surface(vec3 P,vec3 n0,vec4 k,float dist,vec3 e){vec2 p=P.xz;float near=exp(-dist/42.),mid=exp(-dist/260.);vec4 cov=vec4(0.);float wood=0.;
  if(dist>90.){cov=cover(p);wood=smoothstep(.70,.97,distance(p,uGrove.xy)/uGrove.z);float far=smoothstep(150.,400.,dist);k.z=mix(k.z,1.-cov.b*.8,far);k.w=mix(k.w,cov.a,far*step(0.,k.w));}
