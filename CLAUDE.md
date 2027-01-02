@@ -13,7 +13,7 @@
 - Deploy `now/`, `ride/` and `sugarloaf/` only with `deploy.sh`. A plain `vercel deploy` here goes to the original site.
 - Everything below "Versioning" describes the original app only.
 
-**Shared code.** SNOW uses `now/core` (the music engine), files in `now/web/src`, `now/artifact/places.json`, and the map and credits in `now/web/public`. A change there can affect SNOW the next time it is built, so also run `npm test` in `ride/`. Changes in `ride/` never affect Sound of Now. Sugarloaf also builds from `now/`, and `people.js`, `chats.js` and `group.js` in its `web/src` are the same files as in `ride/web/src`: change both.
+**Shared code.** SNOW uses `now/core` (the music engine), files in `now/web/src`, `now/artifact/places.json`, and the map and credits in `now/web/public`. A change there can affect SNOW the next time it is built, so also run `npm test` in `ride/`. Changes in `ride/` never affect Sound of Now. Sugarloaf also builds from `now/`, and `people.js`, `chats.js`, `group.js`, `pages.js` and `slots.js` in its `web/src` are the same files as in `ride/web/src`: change both.
 
 **Tests.** `npm test` at the root for the original app, in `ride/` for SNOW and in `sugarloaf/` for Sugarloaf. `cargo test --release` in `now/core`, `ride/core` or `sugarloaf/core` for the engines.
 

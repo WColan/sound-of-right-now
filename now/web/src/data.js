@@ -12,7 +12,7 @@ async function kept(key, hours, make) { // remembered across visits
   const k = 'now:' + key;
   try { const v = JSON.parse(localStorage.getItem(k)); if (v && Date.now() - v.t < hours * 36e5) return v.d; } catch {}
   const d = await make();
-  try { localStorage.setItem(k, JSON.stringify({ t: Date.now(), d })); } catch { try { localStorage.clear(); } catch {} }
+  try { localStorage.setItem(k, JSON.stringify({ t: Date.now(), d })); } catch { try { for (const o of Object.keys(localStorage)) if (o.startsWith('now:')) localStorage.removeItem(o); } catch {} } /* out of room: only what is kept here goes, since SNOW and Sugarloaf keep saves beside it */
   return d;
 }
 

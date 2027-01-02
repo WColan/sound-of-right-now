@@ -37,7 +37,20 @@ Served from its own address, SNOW added to the Home Screen opens without browser
 
 ## Title and menu
 
-The title shows a mountain with a rider on it, its name, time and weather, and two choices: Ride, and Another mountain. The mountain has a name of its own, chosen by the same coordinates that shape it, since most places have no mountain. The place itself is in the menu, as where the conditions come from. Each start is at a different location. Menu holds everything else: mode, location, equipment, view, finding a place, controls and details.
+The title shows a mountain with a rider on it, its name, time and weather, and two choices: Ride, and Another mountain. The mountain has a name of its own, chosen by the same coordinates that shape it, since most places have no mountain. The place itself is in the menu, as where the conditions come from. Each start is at a different location. Menu holds everything else.
+
+| Menu | Has |
+|---|---|
+| Resume, Restart |  |
+| Mode and location | Mode, location, and finding a place |
+| Rider | Equipment |
+| People | Who is riding with you, and everyone you have finished with. Only there when there is someone |
+| Moments | Pictures kept |
+| Settings | View, controls, details and sources |
+| Save | Whether it is being kept, three slots, and copies |
+| Quit to title | Close, from the title |
+
+Esc, or B on a controller, goes back one page, then closes the menu.
 
 Snow, wind and weather can be heard on the title. Music fades in over about seven seconds when a ride starts. Browsers that hold sound back until a page is touched, as on iPhone, start at the first touch.
 
@@ -212,7 +225,10 @@ It saves by itself: rider, equipment, view, conversations heard, best runs and g
 | Any | On the device |
 | Claude artifact | Also in the artifact's own database, in a part only that person can read, so it follows them from phone to computer. Coordinates are rounded to 0.1° |
 
-Two devices are put together, not chosen between: settings go by which is newer, bests by which is better, and Moments are joined. A Moment deleted on one goes from the other. "Save a copy" in Moments writes everything but bests to a file, and "Load a copy" adds what is missing, including Moments deleted since. A browser may clear a site's data after some time without a visit, so outside Claude a copy is worth keeping.
+Two devices are put together, not chosen between: settings go by which is newer, bests by which is better, and Moments are joined. A Moment deleted on one goes from the other. "Save a copy" in the menu, under Save, writes everything but bests to a file, and "Load a copy" adds what is missing, including Moments deleted since. A browser may clear a site's data after some time without a visit, so outside Claude a copy is worth keeping.
+
+Save, in the menu, says whether it is being kept, when it last was and where, and says `Not saving` if the browser is out of space or blocks it.
+There are three slots, each a save of its own with its own Moments, settings and best runs. New game or Play changes to another, which opens the page again and ends a ride under way. Delete asks twice. What was saved before there were slots is slot 1. Slots stay on the device: in a Claude artifact only slot 1 is also kept in Claude, and it can't be deleted from the menu there. "Save a copy" and "Load a copy" are for the slot in use.
 
 A ride itself is not saved part way. The game starts at the top.
 
@@ -285,6 +301,8 @@ Small hooks were added to `now/core` for this: separate levels for each instrume
 | `web/src/invite.js` `company.js` `ending.js` `gather.js` | What each person would like to do, when it has happened and where it stands; whoever has come along; how it ends; everyone at the fire |
 | `web/src/moments.js` `album.js` | What there is to meet and when it counts; the page of Moments |
 | `web/src/save.js` | The save: device, database, copies, and putting them together |
+| `web/src/slots.js` | What the Save page says, and the three slots |
+| `web/src/pages.js` | The menu's pages |
 | `web/src/animals.js` | Hare, fox and deer |
 | `web/src/effects.js` | Tracks, spray, falling weather, notes |
 | `web/src/film.js` | Where to watch from, and when to look from somewhere else |

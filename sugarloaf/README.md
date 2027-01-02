@@ -117,7 +117,7 @@ Up to 190 others ski and ride too, most of them from late morning to early after
 
 Amos the Moose says hello at the base and walks about there. He stops for anyone who comes near, waves at riders going past, and has something to say about the mountain and today's weather. The model is made for this game (`web/src/amos.js`).
 
-Each day he has three requests, chosen from the day, the weather and what has not been ridden yet. They are listed in the menu. All three on one day give a scarf pattern for the board, and three such days give antlers for the helmet.
+Each day he has three requests, chosen from the day, the weather and what has not been ridden yet. They are listed in the menu, under Log. All three on one day give a scarf pattern for the board, and three such days give antlers for the helmet.
 
 ## Rider
 
@@ -132,6 +132,30 @@ Needs WebGL 2 with half-float render targets. On a slow device the resolution co
 ## Conditions
 
 Always Sugarloaf's, wherever the player is. The device's location is never asked for. Weather is requested for the summit itself (45.0318, −70.3131). Clock, Sun, Moon and stars are the mountain's own, and can't be changed.
+
+## Menu
+
+| Menu | Has |
+|---|---|
+| Resume, Restart |  |
+| Trail map |  |
+| Mode and trail | Mode, start and trail |
+| Rider | Equipment, colours and patterns |
+| Group | Who is riding with you. Only there when there is someone |
+| Log | Amos's requests, and what has been ridden |
+| Moments | Pictures kept |
+| Settings | View, camera, the radio when it is on, controls, details and sources |
+| Save | Whether it is being kept, three slots, and copies |
+| Quit to title | Close, from the title |
+
+Esc, or B on a controller, goes back one page, then closes the menu.
+
+## Saving
+
+It saves by itself on the device. "Save a copy" in the menu, under Save, writes everything but best runs to a file, and "Load a copy" adds what is missing.
+
+Save, in the menu, says whether it is being kept, when it last was and where, and says `Not saving` if the browser is out of space or blocks it.
+There are three slots, each a save of its own with its own Moments, settings and best runs. New game or Play changes to another, which opens the page again and ends a ride under way. Delete asks twice. What was saved before there were slots is slot 1. Slots stay on the device: in a Claude artifact only slot 1 is also kept in Claude, and it can't be deleted from the menu there. "Save a copy" and "Load a copy" are for the slot in use.
 
 ## Controls
 
@@ -209,6 +233,7 @@ venv/bin/python data/bake.py src look    # Writes the two files, and pictures to
 | `web/src/route.js` | What marks the way down in a timed run |
 | `web/src/lifts.js` `signs.js` `map.js` | Lifts, trail signs, trail map |
 | `web/src/snow.js` | Today's snow, from the readings |
+| `web/src/pages.js` `save.js` `slots.js` | The menu's pages, the save, and its three slots |
 | `web/src/log.js` `asks.js` | What has been ridden, and Amos's requests |
 | `web/src/invite.js` `together.js` | What the ten ask, and riding it with them |
 | `web/src/finds.js` `evening.js` `resort.js` | Hidden things, the village evening, the resort's day |
