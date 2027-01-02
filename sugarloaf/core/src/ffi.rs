@@ -40,6 +40,8 @@ pub unsafe extern "C" fn ride_restart(g: *mut Game, kit: i32, rivals: i32, open:
     let g = &mut *g; g.kit = kit as u8; g.top(open != 0); let m = &g.c.m; let n = rivals.clamp(0, 5);
     g.rivals = (0..n).map(|k| { let side = if k % 2 == 0 { 1.0 } else { -1.0 } * (2.4 + 2.4 * (k / 2) as f32); let r = Rider::start(m, side, (k % 3 == 1) as u8); let s = Style { lane: side * 0.8, push: [0.05, 0.70, 0.37, -0.15, 0.53][k as usize], flair: [0.7, 0.15, 0.5, 0.6, 0.3][k as usize], seed: 31 + k as u32 * 7 }; Rival { was: r.clone(), r, s } }).collect();
 }
+/// Only the lights along the run itself, until the next restart: the rest are neither caught nor missed
+#[no_mangle] pub unsafe extern "C" fn ride_only(g: *mut Game) { let g = &mut *g; for t in g.taken[g.c.count..].iter_mut() { *t = 2; } }
 /// Let everyone go
 #[no_mangle] pub unsafe extern "C" fn ride_go(g: *mut Game) { (*g).going = true; }
 #[no_mangle] pub unsafe extern "C" fn ride_input(g: *mut Game, steer: f32, pitch: f32, jump: f32, brake: f32, boost: f32, grab: i32, beat: f32, view: f32, edge: f32) { (*g).auto = 0; (*g).i = Input { steer, pitch, jump, brake, boost, grab: grab as u8, beat, view, edge }; }
@@ -196,6 +198,10 @@ mod tests {
     unsafe fn make(run: i32) -> *mut Game { ride_new(world().as_ptr(), 1798380000.0, 20814, run) }
     #[test]
     fn lights_come_to_you_but_not_from_across_the_slope() { let v = v3(0.0, 0.0, -22.0); assert!(caught(v3(1.0, 0.5, -1.0), v) && caught(v3(4.0, 0.5, -0.5), v)); assert!(!caught(v3(4.0, 0.5, -8.0), v), "still ahead"); assert!(!caught(v3(5.0, 0.0, 0.0), v), "too far"); }
+    #[test]
+    fn a_timed_run_has_no_lights_off_the_way_down() { unsafe { let g = make(32); let gm = &mut *g; let (at, n) = { let n = gm.c.notes[gm.c.count..].iter().find(|n| { let a = gm.c.m.along(n.p.x, n.p.z, None); a.out > 12.0 && a.out < 120.0 }).expect("one on another trail"); (n.p, n.id as usize) };
+        let mut pass = |only: bool| { ride_restart(g, 0, 0, 0); if only { ride_only(g); } ride_go(g); let gm = &mut *g; gm.r.place(&gm.c.m, at.x, at.z); gm.tick(); (gm.taken[n], gm.got, gm.taken[..gm.c.count].iter().all(|t| *t == 0)) };
+        assert_eq!(pass(false).0, 1); assert_eq!(pass(true), (2, 0, true)); assert_eq!(pass(false).0, 1, "back after a restart"); ride_free(g); } }
     #[test]
     fn a_whole_race_runs() { unsafe { for run in RUNS { let g = make(run); ride_restart(g, 0, 5, 0); ride_go(g); let mut ahead = 0; let mut over = 0;
         for _ in 0..60 * 600 { let gm = &mut *g; let mut i = follow(&gm.c.m, &gm.r, &Style::plain()); if gm.r.meter > 0.3 { i.boost = 1.0; } ride_input(g, i.steer, i.pitch, i.jump, i.brake, i.boost, 0, 9.0, 0.0, 0.0); ride_step(g, 1.0 / 60.0); ride_events(g); if (*g).r.finished { ahead = (*g).st[43] as i32; over = (*g).rivals.iter().filter(|q| q.r.finished).count() as i32; break; } }

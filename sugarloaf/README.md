@@ -97,6 +97,8 @@ The radio towers stand where they do on the mountain. They have one surprise.
 
 Time trial, race and tricks run from the top of one trail to the bottom, by way of the trails it leads into.
 
+In a time trial or race the way down is marked: blue dye on the snow along both sides, as at a real race, and orange poles every 24 m, each with a lamp after dark. The marks stay within 11 m of the day's line, closer among trees, and can be ridden through. The only notes are those along the way down; on other trails there are none to see or catch.
+
 ## People
 
 About 880 people stand and sit around the mountain, no two the same, and a different lot each day. Everyone has a name, clothes, skis or a snowboard, and things to say. 127 of them have lines of their own.
@@ -204,6 +206,7 @@ venv/bin/python data/bake.py src look    # Writes the two files, and pictures to
 | `web/src/traffic.js` | The others on the trails, in line and on the lifts |
 | `web/src/light.js` `sunmap.js` `picture.js` | Light and noise shared by everything, shadows, and the finished picture |
 | `web/src/pace.js` `view.js` | How sharp to draw, and which chairs and people are worth drawing |
+| `web/src/route.js` | What marks the way down in a timed run |
 | `web/src/lifts.js` `signs.js` `map.js` | Lifts, trail signs, trail map |
 | `web/src/snow.js` | Today's snow, from the readings |
 | `web/src/log.js` `asks.js` | What has been ridden, and Amos's requests |

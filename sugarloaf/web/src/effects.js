@@ -77,8 +77,10 @@ export class Notes extends Group {
     // A painted line on the ground from each note to the next in its phrase
     const p = [], k = [], ix = [], pairs = []; for (let i = 0; i + 1 < this.ids.length; i++) { const u = (this.ids[i] ?? []).map(at), v = (this.ids[i + 1] ?? []).map(at); if (!u.length || !v.length || v[0].tone <= u[0].tone || u[0].lane !== v[0].lane) continue; pairs.push([u[0], v[0], i]); }
     for (const [q, w, i] of pairs) { const A = [q.x, q.z], B = [w.x, w.z], dx = B[0] - A[0], dz = B[1] - A[1], l = Math.hypot(dx, dz) || 1, m = Math.max(2, Math.min(14, l / 1.6 | 0)); for (let j = 0; j <= m; j++) { const t = j / m; for (const e of [-1, 1]) { const x = A[0] + dx * t - dz / l * .13 * e, z = A[1] + dz * t + dx / l * .13 * e; p.push(x, core.height(x, z) + .05, z); k.push((q.tone + t) / tones, e, i + t, 0); } if (j < m) { const b = p.length / 3 - 2; ix.push(b, b + 1, b + 2, b + 1, b + 3, b + 2); } } }
-    const h = this.thread.geometry; h.setAttribute('position', new BufferAttribute(new Float32Array(p), 3)); h.setAttribute('aN', new BufferAttribute(new Float32Array(k), 4)); h.setIndex(ix); this.thread.material.uniforms.uHit.value = -1;
+    const h = this.thread.geometry; h.setAttribute('position', new BufferAttribute(new Float32Array(p), 3)); h.setAttribute('aN', new BufferAttribute(new Float32Array(k), 4)); h.setIndex(ix); this.thread.material.uniforms.uHit.value = -1; this.ends = pairs.map(([, , i]) => i); this.parts = []; { let c = 0; for (const [q, w] of pairs) { c += Math.max(2, Math.min(14, Math.hypot(w.x - q.x, w.z - q.z) / 1.6 | 0)) * 6; this.parts.push(c); } } this.only(0);
   }
+  /** Just the first `n`, which are those along the run chosen, or all of them for 0 */
+  only(n) { if (!this.s) return; const k = this.ends.filter(i => i < n).length; this.dots.geometry.instanceCount = n || this.n; this.thread.geometry.setDrawRange(0, n ? this.parts[k - 1] ?? 0 : Infinity); }
   /** Which way you are going and how fast: lights within reach lean toward you. `reach` in core/src/ffi.rs decides which are caught. */
   lean(s) { const v = Math.hypot(s.vx, s.vz), t = Math.min(1, Math.max(0, (v - 5) / 19)); this.pull.value.set(s.vx / (v || 1), s.vz / (v || 1), v > .5 ? 2.8 + 1.6 * t * t * (3 - 2 * t) : 0); }
   /** Caught: it goes off where you are, not where it stood */
