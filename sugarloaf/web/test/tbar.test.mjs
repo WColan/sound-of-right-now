@@ -1,0 +1,10 @@
+// A T-bar pulls people up the snow: what they lean on is behind them all the way. Run with: npm test
+import { test } from 'node:test'; import assert from 'node:assert/strict'; globalThis.matchMedia ??= () => ({ matches: false }); const { Lifts } = await import('../src/lifts.js'), { plan } = await import('../src/boarding.js');
+// 400 m due north up an even slope, with the rope 4.5 m up at the ends and 9.5 in the middle
+const slope = .3, height = (x, z) => -z * slope, len = 400, R = Array.from({ length: 81 }, (_, i) => { const s = i * 5; return { x: 0, z: -s, y: s * slope + 4.5 + 5 * Math.min(1, s / 40, (len - s) / 40), s }; });
+const o = { kind: 'tbar', seats: 2, ax: 0, az: 0, bx: 0, bz: -len, fx: 0, fz: -1, W: 1.5, R, len, arc: Math.PI * 1.5, speed: 2.2, rate: 2.2, run: 0 }; o.plan = plan(o); o.loop = o.way = 2 * (len + o.arc); o.n = 20; o.gap = o.loop / o.n; o.met = o.plan.load;
+const L = Object.assign(Object.create(Lifts.prototype), { all: [o], core: { height } });
+test('the bar comes down behind them, stays there without a jerk, and goes back up', () => {
+  const A = { k: L.next(o, 9), e: -.34, lane: o.W + 1.75, row: 0, rate: o.rate }, dt = 1 / 60; let was = null, most = 0, far = 0, near = 1e9, on = 0; for (let i = 0; i < 60 * 260 && !A.done; i++) { L.move(dt); const q = L.carry(o, A, dt), b = L.bar(o, A.k, L.chair(o, A.k)); if (was && A.up) most = Math.max(most, Math.hypot(q.x - was.x, q.z - was.z) / dt); was = q; if (!A.up || A.off || q.s < 6) continue; on++; const back = b.z - q.z; far = Math.max(far, back); near = Math.min(near, back); assert.ok(Math.abs(b.y - q.ground - .8) < .15, `hips, not ${b.y - q.ground}`); assert.ok(Math.abs(b.x - q.x) < .58, 'on their half of it'); }
+  assert.ok(A.done && on > 5000); assert.ok(near > .2 && far < .7, `${near} to ${far} m behind`); assert.ok(most < 3.6, `${most} m/s`); for (let i = 0; i < 120; i++) L.move(dt); const c = L.chair(o, A.k); assert.ok(L.bar(o, A.k, c).y - height(c.x, c.z) > 1.8, 'over their heads or nearly');
+});

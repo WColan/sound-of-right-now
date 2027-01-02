@@ -59,10 +59,14 @@ pub struct Rider {
     stalled: bool, swing: f32, /** Skating: how much, from 0 to 1, and how far through a stride to each side */ pub skate: f32, pub stride: f32,
     /// How far the board turns to stop, right of the way it is going or, below nothing, left: to whichever side the rider is turning already
     pub cross: f32,
+    /// The tail leads: a skier faces back the way they came, a snowboarder has the other foot in front. And what is left of stepping round to face forward again, in seconds, and to which side
+    pub switch: bool, round: (f32, f32),
     /// Metres along the run chosen and how far outside it, and the nearest trail of all
     pub along: f32, pub off_run: f32, pub at: Near,
 }
 
+/// How long a skier takes to step round, in seconds
+const ROUND: f32 = 0.5;
 /// How fast a wound-up spin and flip go, in radians a second
 fn quick(ski: bool) -> [f32; 2] { if ski { [9.2, 8.6] } else { [9.9, 8.2] } }
 fn wrap(a: f32, full: f32) -> f32 { (a + full * 0.5).rem_euclid(full) - full * 0.5 }
@@ -72,7 +76,7 @@ impl Rider {
         let q = m.lanes[0].side(0.0, lane); let go = m.lanes[0].way(4.0);
         Rider { p: v3(q.x, m.height(q.x, q.z), q.z), v: go * 5.0, yaw: go.x.atan2(-go.z), up: UP, fwd: go, along: 0.0, off_run: 0.0, at: Near { lane: 0, d: 0.0, u: lane, out: 0.0 }, lean: 0.0, crouch: 0.0, air: false, air_time: 0.0, eta: 0.0, look: 0.0, spin: 0.0, turned: 0.0, flip: 0.0, flipv: 0.0, grab: 0, grabbed: 0, grab_time: 0.0,
             rail: -1, rail_time: 0.0, rail_way: 0.0, off_rail: 0.0, down: 0.0, fell: 0.0, rise: 0.0, roll: (0.0, 0.0, 0.5), calm: 0.0, wet: 0.0, smashed: vec![], far: 0.0, safe: 1.0, still: 0.0, slip: 0.0, load: 1.0, landed: 0.0, finished: false, ended: f32::INFINITY, held: false, meter: 0.25, boosting: false, score: 0.0, chain: 0, chain_left: 0.0, best: 0.0, falls: 0, near: 0.0, kit, t: 0.0, top: 0.0,
-            leanv: 0.0, tuck: 0.0, wind: (0.0, 0.0), wound: (0.0, 0.0), free: (false, false), popped: false, skid: 0.0, parked: false, hold: 0.0, foot: false, gait: 0.0, aim: -1, brushed: 0.0, open: false, over: false, deep: 0.0, float: 0.0, bumpy: 0.0, rhythm: 0.0, turns: 0, bump_time: 0.0, edge: 0.0, edge_time: 9.0, skins: false, fit: 0.0, stalled: false, swing: 0.0, skate: 0.0, stride: 0.0, cross: -1.45 }
+            leanv: 0.0, tuck: 0.0, wind: (0.0, 0.0), wound: (0.0, 0.0), free: (false, false), popped: false, skid: 0.0, parked: false, hold: 0.0, foot: false, gait: 0.0, aim: -1, brushed: 0.0, open: false, over: false, deep: 0.0, float: 0.0, bumpy: 0.0, rhythm: 0.0, turns: 0, bump_time: 0.0, edge: 0.0, edge_time: 9.0, skins: false, fit: 0.0, stalled: false, swing: 0.0, skate: 0.0, stride: 0.0, cross: -1.45, switch: false, round: (0.0, 1.0) }
     }
     pub fn d(&self) -> f32 { self.along }
     /// Put somewhere else on the mountain
@@ -87,12 +91,12 @@ impl Rider {
     fn flight(&self, m: &Mountain) -> f32 { let (mut p, mut v, mut t) = (self.p, self.v, 0.0); while t < 6.0 { v.y -= GA * 0.06; p += v * 0.06; t += 0.06; if p.y < m.floor_height(p) { break; } } t }
     fn take_off(&mut self, spin: f32, ev: &mut Vec<Event>) { self.air = true; self.air_time = 0.0; self.turned = 0.0; self.flip = 0.0; self.flipv = 0.0; self.spin = spin; self.grabbed = 0; self.grab_time = 0.0; self.look = 0.0; self.eta = 1.0; self.aim = -1; self.parked = false; self.swing = 0.0; self.wound = (0.0, 0.0); self.free = (false, false); self.popped = false; ev.push((Kind::Jump, [self.crouch, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0])); }
     /// One roll at most, and none at all when slow
-    fn fall_over(&mut self, how: f32, ev: &mut Vec<Event>) { let from = wrap(self.flip, TAU); let over = self.v.len() > 11.0; self.down = 1.0; self.fell = 0.0; self.rise = 0.0; self.roll = (from, if over { -TAU } else { 0.0 }, if over { 1.0 } else { 0.55 }); self.air = false; self.rail = -1; self.flip = from; self.flipv = 0.0; self.spin = 0.0; self.chain = 0; self.chain_left = 0.0; self.rhythm = 0.0; self.turns = 0; self.bump_time = 0.0; self.falls += 1; self.meter = (self.meter - 0.15).max(0.0); self.grab = 0; self.boosting = false; self.parked = false; self.skid = 0.0; self.wind = (0.0, 0.0); self.aim = -1; ev.push((Kind::Crash, [self.v.len(), how, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0])); }
+    fn fall_over(&mut self, how: f32, ev: &mut Vec<Event>) { if self.switch { self.swap_ends(); } self.round.0 = 0.0; let from = wrap(self.flip, TAU); let over = self.v.len() > 11.0; self.down = 1.0; self.fell = 0.0; self.rise = 0.0; self.roll = (from, if over { -TAU } else { 0.0 }, if over { 1.0 } else { 0.55 }); self.air = false; self.rail = -1; self.flip = from; self.flipv = 0.0; self.spin = 0.0; self.chain = 0; self.chain_left = 0.0; self.rhythm = 0.0; self.turns = 0; self.bump_time = 0.0; self.falls += 1; self.meter = (self.meter - 0.15).max(0.0); self.grab = 0; self.boosting = false; self.parked = false; self.skid = 0.0; self.wind = (0.0, 0.0); self.aim = -1; ev.push((Kind::Crash, [self.v.len(), how, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0])); }
     /// Back on the nearest way down, upright and moving
     pub fn recover(&mut self, m: &Mountain, ev: &mut Vec<Event>) {
         // In a race or against the clock, that is the run itself
         let q = if self.open { m.nearest(self.p.x, self.p.z) } else { Near { lane: 0, d: self.along, u: 0.0, out: 0.0 } }; let d = q.d.clamp(0.0, m.lanes[q.lane].len()); let p = m.path(d, q.lane); let go = m.toward(d, q.lane);
-        self.p = v3(p.x, m.height(p.x, p.z), p.z); self.v = go * 7.0; self.yaw = go.x.atan2(-go.z); self.find(m); self.down = 0.0; self.rise = 0.0; self.safe = 1.5; self.air = false; self.rail = -1; self.flip = 0.0; self.flipv = 0.0; self.spin = 0.0; self.still = 0.0; self.parked = false; self.skid = 0.0; self.foot = false; ev.push((Kind::Up, [0.0; 8]));
+        self.p = v3(p.x, m.height(p.x, p.z), p.z); self.v = go * 7.0; self.yaw = go.x.atan2(-go.z); self.find(m); self.down = 0.0; self.rise = 0.0; self.safe = 1.5; self.air = false; self.rail = -1; self.flip = 0.0; self.flipv = 0.0; self.spin = 0.0; self.still = 0.0; self.parked = false; self.skid = 0.0; self.foot = false; self.switch = false; self.round.0 = 0.0; ev.push((Kind::Up, [0.0; 8]));
     }
     /// Points for what has just been done. Each new trick in a row counts for more.
     fn award(&mut self, spins: f32, flips: f32, grab: u8, grab_time: f32, rail: f32, clean: f32, beat: f32, ev: &mut Vec<Event>) {
@@ -105,7 +109,7 @@ impl Rider {
     }
 
     /// The way the board points, turned across when stopping
-    fn face(&self) -> V3 { let a = self.yaw + self.cross * self.skid + self.swing; v3(a.sin(), 0.0, -a.cos()) }
+    fn face(&self) -> V3 { let a = self.yaw + self.cross * self.skid + self.swing + self.rounding(); v3(a.sin(), 0.0, -a.cos()) }
     /// Which way to throw the board across for a stop: on into the turn being made, or with no turn, further across the way they are already heading. Then as far as it takes to be square to the slope.
     fn side(&mut self, m: &Mountain, steer: f32, edge: f32) {
         let off = wrap(self.yaw - self.downhill(m), TAU); if edge != 0.0 { // Asked for. From the other edge the board swings through straight and over, and either way it comes round a little toward that side, until it is well across the hill.
@@ -113,12 +117,17 @@ impl Rider {
         else if self.skid < 0.12 { let turn = self.lean + 0.7 * steer; let way = if off.abs() > 1.0 { off } else if turn.abs() > 0.12 { turn } else if off.abs() > 0.10 { off } else { self.cross }; self.cross = 1.45 * way.signum(); }
         let s = self.cross.signum(); self.cross = ease(self.cross, s * (1.5 - off * s).clamp(0.15, 1.6), 0.14, DT);
     }
+    /// The other end leads from here on. The rider stays as they were, so they are then the other way round on it.
+    fn swap_ends(&mut self) { self.yaw = wrap(self.yaw + PI, TAU); self.fwd = -self.fwd; self.switch = !self.switch; }
+    /// Riding backwards, step round to face forward. The way they are going stays as it was.
+    fn come_round(&mut self) { if self.switch { self.switch = false; self.round = (ROUND, self.cross.signum()); } }
+    fn rounding(&self) -> f32 { self.round.1 * PI * smooth(0.0, 1.0, self.round.0 / ROUND) }
     /// Point another way, and let the board swing round to it instead of being there at once
-    fn turn_to(&mut self, yaw: f32) { let was = self.yaw + self.swing; self.yaw = wrap(yaw, TAU); self.swing = wrap(was - self.yaw, TAU); }
+    fn turn_to(&mut self, yaw: f32) { let was = self.yaw + self.swing + self.rounding(); self.round.0 = 0.0; self.yaw = wrap(yaw, TAU); self.swing = wrap(was - self.yaw, TAU); }
     /// No speed left to go up with: swing across the slope and stand on the edges
-    fn stall(&mut self, m: &Mountain, ev: &mut Vec<Event>) { let was = self.yaw + self.swing + self.cross * self.skid; self.yaw = self.downhill(m); let off = wrap(was - self.yaw, TAU); self.cross = if off < 0.0 { -1.45 } else { 1.45 }; self.swing = off - self.cross * self.skid; self.parked = true; self.stalled = true; self.hold = 0.0; self.v = V3::default(); ev.push((Kind::Stop, [1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0])); }
+    fn stall(&mut self, m: &Mountain, ev: &mut Vec<Event>) { let was = self.yaw + self.swing + self.rounding() + self.cross * self.skid; self.round.0 = 0.0; self.yaw = self.downhill(m); let off = wrap(was - self.yaw, TAU); self.cross = if off < 0.0 { -1.45 } else { 1.45 }; self.swing = off - self.cross * self.skid; self.parked = true; self.stalled = true; self.hold = 0.0; self.v = V3::default(); ev.push((Kind::Stop, [1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0])); }
     /// Skins on or off, for someone standing still
-    pub fn skin(&mut self, on: bool) { if self.air || self.down > 0.0 || !(self.foot || self.parked) || on == self.skins { return; } if self.parked { let f = self.face(); self.yaw = f.x.atan2(-f.z); self.parked = false; self.skid = 0.0; self.swing = 0.0; self.foot = true; self.gait = 0.0; } self.skins = on; self.fit = if on { 1.5 } else { 1.0 }; self.v = V3::default(); }
+    pub fn skin(&mut self, on: bool) { if self.air || self.down > 0.0 || !(self.foot || self.parked) || on == self.skins { return; } if self.parked { let f = self.face(); self.yaw = f.x.atan2(-f.z); if self.switch { self.swap_ends(); } self.parked = false; self.skid = 0.0; self.swing = 0.0; self.round.0 = 0.0; self.foot = true; self.gait = 0.0; } self.skins = on; self.fit = if on { 1.5 } else { 1.0 }; self.v = V3::default(); }
     /// How fast someone can skate up this, in metres a second. Skis thrown out to a V go well up a gentle rise and give out about where a green turns to a blue; a board is pushed along with one foot and manages much less.
     pub fn pace(&self, grade: f32, hard: bool) -> f32 { let (flat, most) = if self.kit == 1 { (5.8, 0.30) } else { (4.2, 0.14) }; let g = grade.max(0.0) / most; if g >= 1.0 { 0.0 } else { flat * if hard { 1.35 } else { 1.0 } * (1.0 - g).powf(0.75) * (1.0 - 0.35 * self.wet) } }
     fn downhill(&self, m: &Mountain) -> f32 { let n = m.ground(self.p.x, self.p.z).1; if n.x * n.x + n.z * n.z > 0.004 { n.x.atan2(-n.z) } else { let g = m.toward(self.at.d, self.at.lane); g.x.atan2(-g.z) } }
@@ -130,7 +139,7 @@ impl Rider {
         self.landed *= (-dt / 0.35f32).exp(); if !self.air && self.rail < 0 && self.chain_left > 0.0 { self.chain_left -= dt; if self.chain_left <= 0.0 { self.chain = 0; } }
         self.find(m); self.calm = m.rest(self.p.x, self.p.z); self.wet = if self.air { 0.0 } else { m.wet(self.p.x, self.p.z) }; if self.down > 0.0 { self.foot = false; return self.tumble(m, dt, ev); }
         let ground = !self.air && self.rail < 0; let released = self.held && i.jump < 0.5; self.held = i.jump > 0.5;
-        if self.foot { return self.walk(m, i, released, dt, ev); } self.skins = false; self.fit = 0.0; self.swing *= (-dt / 0.16f32).exp(); if !ground || self.parked { self.skate = ease(self.skate, 0.0, 0.12, dt); }
+        if self.foot { return self.walk(m, i, released, dt, ev); } self.skins = false; self.fit = 0.0; self.swing *= (-dt / 0.16f32).exp(); self.round.0 = (self.round.0 - dt).max(0.0); if !ground || self.parked { self.skate = ease(self.skate, 0.0, 0.12, dt); }
         // Crouched for a jump, the line is locked, and the stick winds up the trick instead of steering
         let ready = i.jump > 0.5; self.crouch = ease(self.crouch, if ready && !self.air { 1.0 } else { 0.0 }, if ready { 0.24 } else { 0.12 }, dt);
         if ready && !self.air { self.wind = (ease(self.wind.0, steer, 0.12, dt), ease(self.wind.1, i.pitch.clamp(-1.0, 1.0), 0.12, dt)); } else if !ready && !released { self.wind = (ease(self.wind.0, 0.0, 0.10, dt), ease(self.wind.1, 0.0, 0.10, dt)); }
@@ -177,11 +186,12 @@ impl Rider {
 
     fn carve(&mut self, m: &Mountain, i: Input, steer: f32, released: bool, ski: bool, dt: f32, ev: &mut Vec<Event>) {
         let (_, n) = m.floor(self.p); let feel = m.feel(self.p.x, self.p.z, self.at.out); let (grip, roll) = self.snowy(m, feel, dt); let speed = self.v.len(); let ready = i.jump > 0.5;
-        let brake = i.brake.max(if ready { 0.0 } else { smooth(0.35, 0.85, i.pitch) }); if brake > 0.1 && !self.parked { self.side(m, steer, i.edge); } self.skid = ease(self.skid, if self.parked { 1.0 } else { smooth(0.1, 0.8, brake) }, if brake > 0.1 { 0.20 } else { 0.28 }, dt);
+        let brake = i.brake.max(if ready { 0.0 } else { smooth(0.35, 0.85, i.pitch) }); if brake > 0.1 && !self.parked { self.side(m, steer, i.edge); } if self.skate > 0.1 || ski && (brake > 0.1 || speed < 2.5) { self.come_round(); } // Skating is done facing forward, and on skis so are stopping and standing about
+        self.skid = ease(self.skid, if self.parked { 1.0 } else { smooth(0.1, 0.8, brake) }, if brake > 0.1 { 0.20 } else { 0.28 }, dt);
         if self.parked {
             // Standing still, board across the slope, until asked to go. Keep holding down to step off it.
             self.v = V3::default(); self.slip = 0.0; self.load = 1.0; self.p.y = m.floor_height(self.p); self.up = self.up.lerp(n, 0.08).unit(); self.fwd = self.face().flat(n).unit(); self.hold = if brake > 0.5 { self.hold + dt } else { 0.0 };
-            if self.hold > 0.8 { self.foot = true; self.parked = false; self.skid = 0.0; self.yaw = self.fwd.x.atan2(-self.fwd.z); self.gait = 0.0; ev.push((Kind::Foot, [1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0])); return; }
+            if self.hold > 0.8 { self.foot = true; self.parked = false; self.skid = 0.0; self.yaw = self.fwd.x.atan2(-self.fwd.z); if self.switch { self.swap_ends(); } self.gait = 0.0; ev.push((Kind::Foot, [1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0])); return; }
             if self.stalled && i.pitch > -0.2 && i.boost < 0.5 && steer.abs() < 0.3 { self.stalled = false; }
             if (i.pitch < -0.3 || i.boost > 0.5 || steer.abs() > 0.5 && !ready) && !self.stalled || released { self.parked = false; self.stalled = false; let down = self.downhill(m); let up = v3(i.view.sin(), 0.0, -i.view.cos()); // Looking up the slope, that is the way to go, where it can be skated
                 let climb = self.open && !ready && !released && (i.view - down).cos() < 0.1 && self.pace(-(n.x * up.x + n.z * up.z) / n.y, false) > 0.7; let to = if climb { i.view } else { down } + if ready || released { 0.0 } else { steer * 0.9 }; self.turn_to(to); self.v = self.heading().flat(n).unit() * 2.2; self.still = 0.0; if !released { return; } } else { return; }
@@ -215,7 +225,7 @@ impl Rider {
         if !self.air { if let Some(k) = ramp { let r = m.kickers[k].rail; if r >= 0 && self.reach(m, r as usize, 1.9) { return self.mount(m, r as usize, i.beat, ev); } } }
         // Stay down over small bumps; leave the ground when it truly drops away.
         if !self.air { let soak = self.rhythm * self.bumpy.min(1.0); if gap > 0.0 && (gap > 0.12 + 0.20 * soak || self.v.dot(n2) > 2.1 + 1.8 * soak) { self.take_off(self.lean * 0.4, ev); self.free.0 = ramp.is_some(); self.lure(m, 1.6); } else { self.p.y = h; } }
-        if !self.air && self.v.dot(f) < -1.0 { if ski && speed < 4.0 { self.turn_to(self.yaw + PI); } else { self.yaw += PI; self.fwd = -self.fwd; } } // riding backwards is riding: call the leading end the front
+        if !self.air && self.v.dot(f) < -1.0 { self.swap_ends(); if ski && speed < 4.0 { self.come_round(); } } // riding backwards is riding: call the leading end the front
     }
     /// Let go of the crouch. A ramp gives far more than flat ground does, and what was wound up is let loose.
     fn pop(&mut self, m: &Mountain, n: V3, ramp: Option<usize>, ski: bool, ev: &mut Vec<Event>) {
@@ -275,7 +285,7 @@ impl Rider {
         let hit = -self.v.dot(n); self.p.y = h; if self.open { self.deep = m.deep(self.p.x, self.p.z, self.at.out); } let soft = self.powder(); self.landed = (hit / 11.0).clamp(0.0, 1.0) * (1.0 - 0.45 * soft); self.air = false; self.aim = -1; let before = self.v; self.v = self.v.flat(n); self.grab = 0;
         let go = self.going(); let off = wrap(self.yaw - go, PI); let tip = wrap(self.flip, TAU); let long = self.air_time > 0.35 || self.turned.abs() > 2.6;
         if (self.air_time > 0.45 || self.flip.abs() > 0.6) && (off.abs() > 1.22 + 0.20 * soft || tip.abs() > 1.05 + 0.20 * soft) { self.v = before.flat(n); return self.fall_over(1.0, ev); }
-        let clean = if off.abs() < 0.5 && tip.abs() < 0.55 { 1.0 } else { 0.0 }; let (spins, flips) = self.done(); self.flip = 0.0; self.flipv = 0.0; if long { self.yaw = go + off * 0.35; self.v = self.v * (1.0 - 0.22 * (off.abs() - 0.5).max(0.0) - 0.10 * (tip.abs() - 0.5).max(0.0)); }
+        let clean = if off.abs() < 0.5 && tip.abs() < 0.55 { 1.0 } else { 0.0 }; let (spins, flips) = self.done(); self.flip = 0.0; self.flipv = 0.0; if long { if (self.yaw - go).cos() < 0.0 { self.swap_ends(); } self.yaw = go + off * 0.35; self.swing = off * 0.65; /* seen to come straight, not already there */ self.v = self.v * (1.0 - 0.22 * (off.abs() - 0.5).max(0.0) - 0.10 * (tip.abs() - 0.5).max(0.0)); }
         ev.push((Kind::Land, [self.landed, self.air_time, clean, i.beat, 0.0, 0.0, 0.0, 0.0]));
         if long { self.award(spins, flips, self.grabbed_long(), self.grab_time, 0.0, clean, i.beat, ev); }
     }
@@ -287,7 +297,7 @@ impl Rider {
     /// On foot, or on skins with the skis or the two halves of the board on the feet. Going up, it is height gained each second that a person is limited to,
     /// so the steeper it is the slower they go. Boots kick steps up almost anything but sink in off the trails. Skins float, but slip where it is too steep, so the way up is across and back.
     fn walk(&mut self, m: &Mountain, i: Input, released: bool, dt: f32, ev: &mut Vec<Event>) {
-        self.crouch = 0.0; self.lean = 0.0; self.leanv = 0.0; self.tuck = 0.0; self.boosting = false; self.slip = 0.0; self.load = 1.0; self.still = 0.0;
+        self.switch = false; self.round.0 = 0.0; self.crouch = 0.0; self.lean = 0.0; self.leanv = 0.0; self.tuck = 0.0; self.boosting = false; self.slip = 0.0; self.load = 1.0; self.still = 0.0;
         if released && !self.air { self.foot = false; self.skins = false; self.fit = 0.0; self.stalled = false; self.swing = 0.0; self.held = false; let down = self.downhill(m); let n = m.floor(self.p).1; let f = self.heading().flat(n).unit(); if (self.yaw - down).cos() < 0.25 && !(self.open && self.pace(f.y, false) > 0.7) { self.yaw = down; } self.v = self.heading().flat(n).unit() * 2.6; self.skid = 0.0; self.hold = 0.0; ev.push((Kind::Foot, [0.0; 8])); return; }
         let (s, c) = i.view.sin_cos(); let want = v3(s, 0.0, -c) * -i.pitch + v3(c, 0.0, s) * i.steer; let l = want.len(); let push = ((l - 0.15) / 0.75).clamp(0.0, 1.0); let dir = if l > 0.01 { want * (1.0 / l) } else { V3::default() };
         self.fit = (self.fit - dt).max(0.0); let push = if self.fit > 0.0 { 0.0 } else { push }; let quick = i.boost > 0.5;
@@ -320,7 +330,7 @@ impl Rider {
         let r = &m.rails[k]; let dir = (r.b - r.a).unit(); let along = self.v.dot(dir);
         if self.air && (self.air_time > 0.35 || self.turned.abs() > 2.6) { let (s, f) = self.done(); let tip = wrap(self.flip, TAU); if tip.abs() > 1.25 { return self.fall_over(1.0, ev); } self.award(s, f, self.grabbed_long(), self.grab_time, 0.0, 1.0, beat, ev); }
         // None of the speed is lost to having come at it from one side, or down onto it
-        let v = v3(self.v.x, 0.0, self.v.z).len().max(along.abs()); self.rail = k as i32; self.rail_time = 0.0; self.far = 0.0; self.rail_way = along.signum(); self.air = false; self.air_time = 0.0; self.aim = -1; self.flip = 0.0; self.flipv = 0.0; self.grab = 0; self.skid = 0.0; self.v = dir * (along.signum() * v); self.turned = 0.0; ev.push((Kind::RailOn, [r.log as u8 as f32, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]));
+        let v = v3(self.v.x, 0.0, self.v.z).len().max(along.abs()); self.rail = k as i32; self.rail_time = 0.0; self.far = 0.0; self.rail_way = along.signum(); self.air = false; self.air_time = 0.0; self.aim = -1; self.flip = 0.0; self.flipv = 0.0; self.grab = 0; self.skid = 0.0; self.v = dir * (along.signum() * v); self.turned = 0.0; if self.v.dot(self.heading()) < 0.0 { self.swap_ends(); } ev.push((Kind::RailOn, [r.log as u8 as f32, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]));
     }
     fn slide(&mut self, m: &Mountain, steer: f32, released: bool, beat: f32, dt: f32, ev: &mut Vec<Event>) {
         let r = &m.rails[self.rail as usize]; let ab = r.b - r.a; let len = ab.len(); let dir = ab * (self.rail_way / len); self.rail_time += dt;
@@ -441,6 +451,18 @@ mod tests {
     /// The first groomed run of this difficulty and size
     fn like(rate: u8, half: f32) -> usize { let w = world(); (0..w.runs.len()).find(|&i| { let t = &w.trails[i]; t.rate == rate && !t.bumps && !t.glade && t.at(t.len() * 0.5)[2] > half && w.runs[i].len() > 380 }).unwrap() }
     fn ride(m: &Mountain, secs: f32, mut before: impl FnMut(&Rider) -> Input) -> (Rider, Vec<Event>) { let mut r = Rider::start(m, 0.0, 0); let mut ev = vec![]; while r.t < 12.0 { let i = follow(m, &r, &Style::plain()); r.step(m, i, &mut ev); } ev.clear(); let t0 = r.t; while r.t - t0 < secs { let i = before(&r); r.step(m, i, &mut ev); } (r, ev) }
+    /// Half a turn in the air leaves a skier facing back up the hill until they turn again, stop or slow right down, and a snowboarder with the other foot in front.
+    #[test]
+    fn half_a_turn_lands_backwards() {
+        let m = bare(like(1, 14.0)); let body = |r: &Rider| if r.switch { -r.fwd } else { r.fwd }; let front = |r: &Rider| body(r).dot(v3(r.v.x, 0.0, r.v.z).unit());
+        for kit in [0, 1] { for way in [-1.0, 1.0] {
+            let mut r = Rider::start(&m, 0.0, kit); let mut ev = vec![]; while r.t < 12.0 { let i = follow(&m, &r, &Style::plain()); r.step(&m, i, &mut ev); } assert!(!r.switch);
+            let mut half = |r: &mut Rider, ev: &mut Vec<Event>| { for _ in 0..40 { r.step(&m, Input { jump: 1.0, steer: way, ..Default::default() }, ev); } let (mut was, mut flew, mut most) = (body(r), false, 0f32); for _ in 0..360 { let steer = if r.air && r.turned.abs() < 2.2 { way } else { 0.0 }; r.step(&m, Input { steer, ..Default::default() }, ev); flew |= r.air; let now = body(r); most = most.max(was.dot(now).clamp(-1.0, 1.0).acos()); was = now; if flew && !r.air { break; } } assert!(flew && !r.air && r.down == 0.0, "down: kit {kit}, way {way}, switch {}, turned {}, in the air {} s, at {} m/s, {:?}", r.switch, r.turned, r.air_time, r.v.len(), ev.iter().rev().take(3).map(|e| (e.0 as u8, e.1)).collect::<Vec<_>>()); assert_eq!((r.turned / PI).round().abs(), 1.0); for _ in 0..30 { r.step(&m, Input::default(), ev); let now = body(r); most = most.max(was.dot(now).clamp(-1.0, 1.0).acos()); was = now; } most };
+            let most = half(&mut r, &mut ev);             assert!(r.switch && front(&r) < -0.8, "facing {}", front(&r)); assert!(most < 0.6, "snapped round by {most}");
+            let mut b = r.clone(); half(&mut b, &mut ev); assert!(!b.switch && front(&b) > 0.8, "another half turn: {}", front(&b));
+            let (mut was, mut most) = (body(&r), 0f32); for _ in 0..240 { r.step(&m, Input { brake: 1.0, ..Default::default() }, &mut ev); let now = body(&r); most = most.max(was.dot(now).clamp(-1.0, 1.0).acos()); was = now; } assert!(r.switch == (kit == 0) && r.parked && most < 0.3, "stopping: {most}");
+        } }
+    }
     #[test]
     fn holding_a_turn_never_goes_in_circles() { let _ = bytes; let m = bare(like(1, 14.0)); for s in [-1.0, 1.0] { let mut whole = 0f32; let mut last = None; ride(&m, 5.0, |r| { if let Some(y) = last { whole += wrap(r.yaw - y, TAU); } last = Some(r.yaw); Input { steer: s, ..Default::default() } }); println!("turned {whole:.2}"); assert!(whole.abs() < 3.4, "{whole}"); } }
     #[test]

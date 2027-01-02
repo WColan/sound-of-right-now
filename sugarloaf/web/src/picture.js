@@ -43,8 +43,8 @@ export class Picture {
   drop() { for (const t of [this.main, this.a, this.b, this.r, ...(this.d || []), ...(this.u || [])]) { t?.depthTexture?.dispose(); t?.dispose(); } }
   pass(m, to) { this.m.material = m; this.gl.setRenderTarget(to); this.gl.render(this.s, this.cam); }
   /** `q`: how much the graphics chip can manage. The first things to go are those least missed. */
-  draw(scene, cam, q = 1) {
-    const { gl } = this, el = gl.domElement; this.size(el.width, el.height, devicePixelRatio > 1.6 || q < .99 ? 2 : 4); const { w, h } = this, tan = Math.tan(cam.fov * Math.PI / 360) / cam.zoom; this.lens.value.set([cam.near, cam.far, tan * cam.aspect, tan]);
+  draw(scene, cam, q = 1, fine = false) {
+    const { gl } = this, el = gl.domElement; this.size(el.width, el.height, !fine && (devicePixelRatio > 1.6 || q < .99) ? 2 : 4); const { w, h } = this, tan = Math.tan(cam.fov * Math.PI / 360) / cam.zoom; this.lens.value.set([cam.near, cam.far, tan * cam.aspect, tan]);
     gl.setRenderTarget(this.main); gl.render(scene, cam); const L = this.last.uniforms, auto = gl.autoClear; gl.autoClear = false;
     L.uShut.value = q > .7 ? 1 : 0; if (q > .7) { this.shut.uniforms.uPx.value.set(1 / w, 1 / h); this.pass(this.shut, this.a); this.smooth.uniforms.tA.value = this.a.texture; this.smooth.uniforms.uPx.value.set(2 / w, 2 / h); this.pass(this.smooth, this.b); }
     let from = this.main; for (const [i, to] of this.d.entries()) { const u = this.down.uniforms; u.tA.value = from.texture; u.uPx.value.set(1 / from.width, 1 / from.height); u.uKnee.value = i ? 0 : .92 - .5 * U.uAir.value.z; this.pass(this.down, to); from = to; }

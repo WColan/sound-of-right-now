@@ -10,7 +10,7 @@ use now_core::score::theme;
 use std::collections::HashMap;
 use now_core::world::{Sense, World as World_};
 
-const RIDER: usize = 70;
+const RIDER: usize = 71;
 struct Rival { r: Rider, was: Rider, s: Style }
 pub struct Game { c: Course, r: Rider, was: Rider, i: Input, left: f32, taken: Vec<u8>, next: usize, close: HashMap<(i32, i32), Vec<u16>>, streak: u32, got: u32, whole: u32, rivals: Vec<Rival>, going: bool, /// 0 the player, 1 along the day's line, 2 on their best day
     auto: u8, ace: Ace, ev: Vec<Event>, out: Vec<f32>, tile: Vec<Point>, list: Vec<f32>, st: [f32; RIDER], kit: u8, splits: usize, /// Being taken somewhere, sitting: the page says where
@@ -87,7 +87,7 @@ fn tell(st: &mut [f32], a: &Rider, b: &Rider, t: f32, m: &Mountain) {
     let (p, f, u) = (a.p.lerp(b.p, t), if a.fwd.dot(b.fwd) < 0.0 { b.fwd } else { a.fwd.lerp(b.fwd, t).unit() }, a.up.lerp(b.up, t).unit()); let flip = if (a.flip - b.flip).abs() > 1.0 { b.flip } else { a.flip + (b.flip - a.flip) * t };
     let s = [p.x, p.y, p.z, f.x, f.y, f.z, u.x, u.y, u.z, b.v.x, b.v.y, b.v.z, b.lean, b.crouch, b.air as u8 as f32, b.air_time, b.spin, b.slip, b.load, b.landed, b.finished as u8 as f32, b.turned, a.along + (b.along - a.along) * t, p.y - m.height(p.x, p.z),
         flip, b.grab as f32, (b.rail >= 0) as u8 as f32, b.down, b.meter, b.boosting as u8 as f32, b.score, b.chain as f32, b.chain_left, b.kit as f32, b.t, b.top, b.best, b.falls as f32, m.snow(p.x, p.z), b.eta];
-    st[..s.len()].copy_from_slice(&s); st[44..48].copy_from_slice(&[b.rise, b.calm, b.wet, b.fell]); st[48..57].copy_from_slice(&[b.tuck, b.skid, b.wind.0, b.wind.1, b.parked as u8 as f32, b.foot as u8 as f32, a.gait + (b.gait - a.gait) * t, b.hold, b.aim as f32]); st[59] = b.off_run; st[61] = b.skins as u8 as f32; st[62] = b.fit; st[63] = b.cross.signum(); st[64] = b.skate; st[65] = a.stride + (b.stride - a.stride) * t; st[66..70].copy_from_slice(&[b.deep, b.float, b.bumpy, b.rhythm]);
+    st[..s.len()].copy_from_slice(&s); st[44..48].copy_from_slice(&[b.rise, b.calm, b.wet, b.fell]); st[48..57].copy_from_slice(&[b.tuck, b.skid, b.wind.0, b.wind.1, b.parked as u8 as f32, b.foot as u8 as f32, a.gait + (b.gait - a.gait) * t, b.hold, b.aim as f32]); st[59] = b.off_run; st[61] = b.skins as u8 as f32; st[62] = b.fit; st[63] = b.cross.signum(); st[64] = b.skate; st[65] = a.stride + (b.stride - a.stride) * t; st[66..70].copy_from_slice(&[b.deep, b.float, b.bumpy, b.rhythm]); st[70] = b.switch as u8 as f32;
 }
 
 /// How far to either side a light is drawn in from: further at speed, when it is hardest to line up. Also in web/src/effects.js.
@@ -106,7 +106,7 @@ impl Game {
     fn along(&mut self) { if self.mates.iter().all(|q| q.is_none()) { return; } if self.seat.is_none() { self.crumbs.note(&self.r); } for k in 0..self.mates.len() { let Some(mut q) = self.mates[k].take() else { continue }; let mut o = vec![(self.r.p, self.r.v)]; o.extend(self.mates.iter().flatten().filter(|q| q.seat.is_none()).map(|q| (q.r.p, q.r.v))); q.tick(&self.c.m, &self.r, &o, &self.crumbs, self.seat.is_some(), self.i.view); self.mates[k] = Some(q); } }
     fn turn(&mut self) {
         let Game { c, r, was, i, rivals, ev, taken, .. } = self; let m = &c.m; *was = r.clone(); if !self.going { return; }
-        if let Some((p, yaw)) = self.seat { r.place(m, p.x, p.z); r.p = p; r.v = V3::default(); r.yaw = yaw; r.fwd = v3(yaw.sin(), 0.0, -yaw.cos()); r.up = UP; r.skins = false; r.t += DT; return Self::others(m, r, rivals); }
+        if let Some((p, yaw)) = self.seat { r.place(m, p.x, p.z); r.p = p; r.v = V3::default(); r.yaw = yaw; r.fwd = v3(yaw.sin(), 0.0, -yaw.cos()); r.up = UP; r.skins = false; r.switch = false; r.t += DT; return Self::others(m, r, rivals); }
         let inp = if self.auto == 2 && !r.finished { let d = r.d(); while self.next < c.count && c.notes[self.next].d < d + 2.0 { self.next += 1; } let on = (self.next < c.count).then(|| c.notes[self.next].off); self.ace.ride(m, r, on) } else if self.auto > 0 || r.finished { let mut a = follow(m, r, &Style::plain()); if r.finished { a.brake = 0.5; } a } else { *i }; r.step(m, inp, ev);
         if self.auto == 1 && !r.finished { return Self::others(m, r, rivals); }
         // Lights along the way: touch one and it sounds. One is missed once it is behind and was near enough to have been meant.
@@ -178,7 +178,7 @@ pub unsafe extern "C" fn ride_trees_rows(g: *mut Game, x: f32, z: f32, r: f32, f
 /// Mercury, Venus, Mars, Jupiter, Saturn, then the Moon: height and direction in degrees each. Then how lit the Moon is, and the angle the stars have turned through at Greenwich.
 #[no_mangle] pub unsafe extern "C" fn ride_sky(world: *const f64, unix: f64) -> *const f32 { let w = World_::from_slice(std::slice::from_raw_parts(world, now_core::world::FIELDS.len())); let s = now_core::sky::sky(unix, w.lat, w.lon); static mut OUT: [f32; 14] = [0.0; 14]; let mut o = [0.0; 14]; for (k, b) in s.planets[..5].iter().chain([&s.moon]).enumerate() { o[k * 2] = b.alt as f32; o[k * 2 + 1] = b.az as f32; } o[12] = s.moon_lit as f32; o[13] = (280.46061837 + 360.98564736629 * (unix / 86400.0 + 2440587.5 - 2451545.0)).rem_euclid(360.0) as f32; OUT = o; std::ptr::addr_of!(OUT) as *const f32 }
 
-#[no_mangle] pub unsafe extern "C" fn ride_kit(g: *mut Game, kit: i32) { (*g).kit = kit as u8; (*g).r.kit = kit as u8; }
+#[no_mangle] pub unsafe extern "C" fn ride_kit(g: *mut Game, kit: i32) { (*g).kit = kit as u8; (*g).r.kit = kit as u8; (*g).r.switch = false; }
 
 /// The riding half of the sound, for the audio thread
 #[no_mangle] pub extern "C" fn drive_new(sr: f32) -> *mut Drive { Box::into_raw(Box::new(Drive::new(sr))) }

@@ -74,8 +74,8 @@ vec3 surface(vec3 P,vec3 n0,vec4 k,float dist,vec3 e){vec2 p=P.xz;float near=exp
   c=mix(c,fc,den*fir*wood*.96);c=mix(c,bc,den*(1.-fir)*wood*min(.96,.66+.6*(1.-n0.y)));}
  return c;}
 `;
-const FRAG = `precision highp float;varying vec3 vP;varying vec4 vN;varying vec2 vG,vT;${GLSL}${SURFACE}
-void main(){vec3 v=vP-cameraPosition;float dist=length(v);vec3 n=vec3(vN.x,0.,vN.y);n.y=sqrt(max(1.-dot(n,n),.01));groom=vT;gl_FragColor=vec4(show(air(surface(vP,n,vec4(vN.z,vN.w,vG),dist,v/dist),v,dist)),1.);}`;
+const FRAG = `precision highp float;uniform float uMag;varying vec3 vP;varying vec4 vN;varying vec2 vG,vT;${GLSL}${SURFACE}
+void main(){vec3 v=vP-cameraPosition;float dist=length(v);vec3 n=vec3(vN.x,0.,vN.y);n.y=sqrt(max(1.-dot(n,n),.01));groom=vT;gl_FragColor=vec4(show(air(surface(vP,n,vec4(vN.z,vN.w,vG),dist*uMag,v/dist),v,dist)),1.);}`;
 /** The measured cover as pictures the ground can look things up in */
 function covers(core) {
   U.uCover.value = core.cover.map(g => { const a = new Uint8Array(g.n * g.n * 4); for (let i = 0; i < g.n * g.n; i++) { const w = g.wood[i]; a[i * 4] = (w >> 4) * 17; a[i * 4 + 1] = (w & 15) * 17; a[i * 4 + 2] = g.kind?.[i] === 1 ? 255 : 0; a[i * 4 + 3] = g.kind ? g.kind[i] === 2 ? 255 : 0 : g.lake[i] ? 255 : 0; }
@@ -96,8 +96,10 @@ export class Ground extends Group {
     super(); covers(core); this.core = core; this.tiles = new Map(); this.sun = new Vector3(); this.age = 0;
     // The Nordic trails, and the ground they cover with a little to spare
     this.paths = new Paths(core.map.paths); this.nordic = this.paths.pieces.reduce((b, o) => { for (const [x, z] of o.p) { b[0] = Math.min(b[0], x - 20); b[1] = Math.max(b[1], x + 20); b[2] = Math.min(b[2], z - 20); b[3] = Math.max(b[3], z + 20); } return b; }, [1e9, -1e9, 1e9, -1e9]);
-    this.mats = Array.from({ length: LEVELS }, (_, l) => { const r = (TOP >> l) * REACH; return new ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms: { ...U, uReach: { value: { x: r * .72, y: l ? r * .98 : 1e9 } } } }); });
+    this.mag = { value: 1 }; this.lens = null; this.mats = Array.from({ length: LEVELS }, (_, l) => { const r = (TOP >> l) * REACH; return new ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms: { ...U, uMag: this.mag, uReach: { value: { x: r * .72, y: l ? r * .98 : 1e9 } } } }); });
   }
+  /** Through a telescope, far ground is drawn as if it were as near as it looks. `o`: which way it points and how much it takes in, or nothing. `fov`: of the camera now. */
+  glass(o, fov) { const k = Math.tan(Math.PI / 360 * (o?.fov ?? 0)) / Math.tan(29 * Math.PI / 180); this.lens = o ? { dx: o.dx / Math.hypot(o.dx, o.dz), dz: o.dz / Math.hypot(o.dx, o.dz), k: Math.min(1, k), tan: Math.tan(Math.PI / 360 * o.fov) * Math.max(1, o.wide) * 1.15 } : null; this.mag.value = o ? Math.min(1, Math.tan(Math.PI / 360 * fov) / Math.tan(29 * Math.PI / 180)) : 1; this.mats.forEach((m, l) => { const r = (TOP >> l) * REACH / (o ? Math.min(1, k) : 1); m.uniforms.uReach.value.x = r * .72; m.uniforms.uReach.value.y = l ? r * .98 : 1e9; }); }
   reset() { for (const t of this.tiles.values()) this.drop(t); this.tiles.clear(); }
   drop(t) { this.remove(t.mesh); t.mesh.geometry.dispose(); }
   make(l, i, j, old) {
@@ -125,7 +127,7 @@ export class Ground extends Group {
   /** Choose squares for this viewpoint, making new ones for at most `ms`. Returns how many are still wanted. */
   update(cam, sun, ms = 2.5) {
     this.sun.copy(sun); this.age++; const want = [], show = [], key = (l, i, j) => l * 1e8 + (i + 4000) * 1e4 + j + 4000;
-    const near = (l, i, j) => { const s = TOP >> l, dx = Math.max(i * s - cam.x, 0, cam.x - (i + 1) * s), dz = Math.max(j * s - cam.z, 0, cam.z - (j + 1) * s); return Math.hypot(dx, dz); };
+    const near = (l, i, j) => { const s = TOP >> l, dx = Math.max(i * s - cam.x, 0, cam.x - (i + 1) * s), dz = Math.max(j * s - cam.z, 0, cam.z - (j + 1) * s); const d = Math.hypot(dx, dz), { lens } = this; if (!lens) return d; const x = (i + .5) * s - cam.x, z = (j + .5) * s - cam.z, a = x * lens.dx + z * lens.dz, r = s * .71; return a > -r && Math.abs(x * lens.dz - z * lens.dx) < Math.max(0, a + r) * lens.tan + r ? d * lens.k : d; };
     const have = (l, i, j) => { const t = this.tiles.get(key(l, i, j)); if (t) t.used = this.age; return t; };
     const visit = (l, i, j) => {
       const t = have(l, i, j); if (!t) { want.push([l - 100 + near(l, i, j) * 1e-5, l, i, j]); return; }

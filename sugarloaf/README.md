@@ -34,9 +34,9 @@ Kickers, rails, notes and people are added by the game and laid out again each l
 
 ## Open mountain
 
-A free ride starts on foot at the base, facing the summit. Every trail and all the woods between them are open, and one ride goes on for as long as you like. The only limit is the edge of the measured ground, shown as `Edge of map` from 160 m away.
+A free ride starts on foot at the base, facing the summit, with skis. A snowboard can be chosen under `Rider` in the menu or at any ski rack, and the choice is kept. Every trail and all the woods between them are open, and one ride goes on for as long as you like. The only limit is the edge of the measured ground, shown as `Edge of map` from 160 m away.
 
-- **Lifts** (C) lists all 15, nearest first. Choosing one goes to its foot and onto the next chair. The ride takes as long as the real one. Holding Shift, the left trigger (ZL) or the button on screen speeds it up, and Skip goes straight to the top. Lifts are ridden with skis or board on: glide or stop within 24 m of the foot of one and choose it. At the top the rider glides clear and stops, still wearing them. On a lift, top right is its name, seats, heights and time left.
+- **Lifts** (C) lists all 15, nearest first. Choosing one goes to its foot and onto the next chair. The ride takes as long as the real one. Holding Shift, the left trigger (ZL) or the button on screen speeds it up, and Skip goes straight to the top. Lifts are ridden with skis or board on: glide or stop within 24 m of the foot of one and choose it. The chair comes round behind the rider, who sits as it arrives. At the top the rider stands, glides clear facing away from the lift and stops, still wearing them. Nobody, guests and other riders included, passes through a lift house. On the T-bar, Bateau, riders stand: the bar comes down behind their hips on its cord, they lean back with a hand on the stick, and skis or board follow the slope. Let go at the top, it reels back up. On a lift, top right is its name, seats, heights and time left.
 - **Trail map** (M) shows every trail, every lift, and where you are. Choosing a trail starts at its top. See [Runs, log and trail map](#runs-log-and-trail-map).
 - **The trail you are on** and its rating are always top right. Off the trails it is the nearest one, with how far away. Tapping it opens the trail map.
 - **Compass**, top middle: the points of the compass going by, and the bearing you are looking along, as `NW 326°`.
@@ -47,6 +47,7 @@ A free ride starts on foot at the base, facing the summit. Every trail and all t
 
 Worked out from the last 72 hours of readings at the summit: snowfall, rain, temperature and wind. The menu names it (Powder, Packed powder, Windblown, Hard packed, Icy, Wet snow) with the new snow in centimetres.
 
+- **Backwards**: half a turn in the air on skis lands facing back up the hill, and the ride goes on that way. Another half turn faces forward again. Braking, skating and slowing right down turn the skier round on the snow. On a snowboard it lands with the other foot in front, until another half turn or skating.
 - **Powder** lies deepest in the woods and on trails that are not groomed. Groomed trails are cleared at 4:00, and what falls after that lies on them too. In deep snow a rider floats with speed, turns wider and lands softer.
 - **Moguls**: turns that fall in with the bumps carry a rider through. Going straight at them loses speed. Six or more in a row are counted.
 - **Hard snow** holds an edge less well, and **wet snow** is slower.
@@ -182,6 +183,10 @@ Each day he has three requests, chosen from the day, the weather and what has no
 
 ## Picture
 
+**Telescopes** list only what is in sight from where they stand: the Moon, planets after dark, peaks, Base Lodge and the Outdoor Center. Anything behind the mountain, trees, a building or a lift is left out, as is land in the dark or in thick air. With nothing to see it says "Nothing in view". While someone looks, the picture is drawn at full sharpness, and far ground in as much detail as near.
+
+**The Cheese Grater**, a slatted timber wall on poles, shields the last towers of Skyline from the west wind. It is on the right going up, about 118 m in all, with a gap where Sluice Headwall passes under the lift. Its poles are solid. Placed from photographs and the mapped line of the lift.
+
 Shadows from the Sun and Moon, light thrown up from snow, soft shade in corners, glow round bright things, and the Sun's rays. The lines in the day sky, the stars and the aurora follow the music.
 
 Needs WebGL 2 with half-float render targets. On a slow device the resolution comes down by itself, then the rays and the shade in corners are left out. Phones and tablets start a little less sharp, with smaller shadow maps, a simpler filter on the snow, and plainer roofs, trees and people in the distance, and the level a device can keep up with is remembered on it. Chairs and people out of the picture are not drawn, apart from those near enough for their shadows to show.
@@ -291,6 +296,9 @@ venv/bin/python data/bake.py src look    # Writes the two files, and pictures to
 | `web/src/light.js` `sunmap.js` `picture.js` | Light and noise shared by everything, shadows, and the finished picture |
 | `web/src/pace.js` `view.js` | How sharp to draw, and which chairs and people are worth drawing |
 | `web/src/route.js` | What marks the way down in a timed run |
+| `web/src/boarding.js` | Getting on and off a lift: the path each rider takes |
+| `web/src/grater.js` | The Cheese Grater, the timber wind wall by the top of Skyline |
+| `web/src/scope.js` | What can be seen through a telescope |
 | `web/src/lifts.js` `signs.js` `map.js` `lens.js` | Lifts, trail signs, trail map and what part of it is in view |
 | `web/src/snow.js` | Today's snow, from the readings |
 | `web/src/pages.js` `save.js` `slots.js` | The menu's pages, the save, and its three slots |
