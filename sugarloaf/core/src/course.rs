@@ -41,10 +41,19 @@ fn towers(m: &mut Mountain) {
     for (x, z, w, l, a) in HUTS { let y = m.w.land(x, z); m.add_thing(Thing { kind: Kit::Block, x, y, z, dx: a.sin(), dz: -a.cos(), w, l, h: 3.0, tilt: 0.0, v: 0.7, top: false }); }
 }
 
+/// The Cheese Grater: the slatted timber wall that keeps the west wind off the top of Skyline, as photographs have it. Its boards start above head height, so only the poles are in anyone's way.
+/// Each part runs from and to so many metres past the top. Sluice Headwall comes under the lift between them. The same is in grater.js, which draws it.
+const SKYLINE: usize = 1;
+const GRATER: [(f32, f32); 2] = [(-158.0, -141.2), (-96.0, 4.8)];
+fn grater(m: &mut Mountain) {
+    let (a, b) = { let l = &m.w.lifts[SKYLINE]; (l.a, l.b) }; let f = v3(b.x - a.x, 0.0, b.z - a.z).unit();
+    for (from, to) in GRATER { for i in 0..=((to - from) / 2.4 + 0.5) as i32 { let s = from + 2.4 * i as f32; let u = ((s + 26.0) / 14.0).clamp(0.0, 1.0); let out = 6.3 + 3.5 * u * u * (3.0 - 2.0 * u); let (x, z) = (b.x + f.x * s - f.z * out, b.z + f.z * s + f.x * out); let y = m.w.land(x, z); m.add_thing(Thing { kind: Kit::Pylon, x, y, z, dx: f.x, dz: f.z, w: 0.16, l: 0.16, h: 7.0, tilt: 0.0, v: 0.0, top: false }); } }
+}
+
 fn build(m: &mut Mountain, r: &mut Rng) {
     m.clear(); m.set_bends(0.26 * r.range(0.85, 1.15), r.range(68.0, 92.0), r.range(0.0, 6.28), r.range(38.0, 52.0), r.range(0.0, 6.28));
     for l in &m.w.lifts { let k = m.w; for t in &l.towers { m.add_thing(Thing { kind: Kit::Pylon, x: t[0], y: k.land(t[0], t[1]), z: t[1], dx: 0.0, dz: -1.0, w: 0.42, l: 0.42, h: 9.0, tilt: 0.0, v: 0.0, top: false }); } }
-    towers(m); for lane in 1..m.lanes.len() { if m.lanes[lane].park > 0 { park(m, r, lane); } }
+    towers(m); grater(m); for lane in 1..m.lanes.len() { if m.lanes[lane].park > 0 { park(m, r, lane); } }
     dress(m, r); quiet(m);
 }
 
@@ -92,8 +101,8 @@ fn quiet(m: &mut Mountain) {
 fn dress(m: &mut Mountain, r: &mut Rng) {
     let len = m.len; let mut h = Hand { m, r };
     for i in 0..h.m.w.lifts.len() { let l = &h.m.w.lifts[i]; let (a, b) = (l.a, l.b); let go = v3(b.x - a.x, 0.0, b.z - a.z).unit(); let side = v3(-go.z, 0.0, go.x); if l.kind == 2 { let p = a - go * 7.0; h.crowd(p.x, p.z, go, 4, 4.0); continue; }
-        // Waiting at the bottom
-        for k in 0..4 { let p = a - go * (7.0 + 2.6 * k as f32) + side * (3.4 - 1.7 * (k % 3) as f32); h.crowd(p.x, p.z, go, 2, 1.0); } for s in [-1.0, 1.0] { let p = a - go * 14.0 + side * (s * 13.0); h.set(p.x, p.z, side * -s, Kit::Rack, 1.6, 0.3, 1.5); h.crowd(p.x - side.x * s * 3.0, p.z - side.z * s * 3.0, side * s, 2, 1.8); }
+        // Waiting for somebody at the bottom, to the left of the line
+        for k in 0..4 { let p = a - go * (7.0 + 2.6 * k as f32) + side * (-7.0 - 1.7 * (k % 3) as f32); h.crowd(p.x, p.z, go, 2, 1.0); } for s in [-1.0, 1.0] { let p = a - go * 14.0 + side * (s * 13.0); h.set(p.x, p.z, side * -s, Kit::Rack, 1.6, 0.3, 1.5); h.crowd(p.x - side.x * s * 3.0, p.z - side.z * s * 3.0, side * s, 2, 1.8); }
         // Getting ready at the top
         for s in [-1.0, 1.0] { let p = b + go * 9.0 + side * (s * 8.0); h.crowd(p.x, p.z, -go, 2, 3.0); } }
     // The run chosen: its top and its finish

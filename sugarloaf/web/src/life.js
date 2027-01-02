@@ -7,6 +7,7 @@ import { Group } from './group.js';
 import { chat } from './chats.js';
 import { TALES } from './tales.js';
 import { WTOS, between } from './radio.js';
+import { built, look } from './scope.js';
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), wrap = a => a - Math.round(a / (2 * Math.PI)) * 2 * Math.PI, WINDS = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'];
 const bearing = az => WINDS[Math.round(((az % 360) + 360) % 360 / 22.5) % 16], BALLS = 12;
 // How long a question waits, and how much there is to say once a conversation is over, with one more for each minute up
@@ -24,7 +25,7 @@ export class Life {
     this.balls = Array.from({ length: BALLS }, () => ({ live: 0, p: new Vector3(), v: new Vector3(), from: null }));
     this.mesh = new InstancedMesh(new SphereGeometry(.085, 12, 9), new ShaderMaterial({ uniforms: { ...U, uSnow: { value: 1 } }, vertexShader: `varying vec3 vP,vN;void main(){vec4 w=modelMatrix*instanceMatrix*vec4(position,1.);vP=w.xyz;vN=normal;gl_Position=projectionMatrix*viewMatrix*w;}`, fragmentShader: `precision highp float;varying vec3 vP,vN;uniform float uSnow;${GLSL}void main(){vec3 n=normalize(vN),a=mix(vec3(.16,.12,.06),vec3(.94,.96,.98),uSnow);gl_FragColor=vec4(show(a*(uKey*max(dot(n,uSun)*.8+.2,0.)+uAmb*(.7+.3*n.y)+lamp(vP,n)*.5)),1.);}` }), BALLS); this.mesh.frustumCulled = false; scene.add(this.mesh); this.group = new Group({ core, scenery, talk, scene, sees: on.sees }); this.reset(); this.draw();
   }
-  reset() { this.put = null; this.leave(true); this.group.rest(); this.invited = null; this.hush = this.deep = 0; this.animals.gone(); this.queue = []; this.target = null; this.quiet = 18; this.hum = 9; this.jeer = 14; this.jeered = new Set(); this.balls.forEach(b => b.live = 0); this.trick = this.crash = null; this.trod = 0; this.now = 0; this.eyes = null; this.view = 0; if (this.scenery.folks) for (const f of this.scenery.folks) { f.act = f.till = 0; f.fived = f.passed = false; f.a = f.home; } this.asked = null; }
+  reset() { this.put = null; this.leave(true); this.late = null; this.group.lifted = false; this.group.rest(); this.invited = null; this.hush = this.deep = 0; this.animals.gone(); this.queue = []; this.target = null; this.quiet = 18; this.hum = 9; this.jeer = 14; this.jeered = new Set(); this.balls.forEach(b => b.live = 0); this.trick = this.crash = null; this.trod = 0; this.now = 0; this.eyes = null; this.view = 0; if (this.scenery.folks) for (const f of this.scenery.folks) { f.act = f.till = 0; f.fived = f.passed = false; f.a = f.home; } this.asked = null; }
   later(secs, f) { this.queue.push([this.now + secs, f]); }
   about() { const o = this.on.env(); return context({ ...o, trick: this.trick && this.now - this.trick[1] < 4 ? this.trick[0] : '', crash: this.crash && this.now - this.crash < 5 }); }
   head(f) { return () => ({ x: f.x, y: f.y + (f.sit ? 1.52 : 2.06) * f.size, z: f.z }); }
@@ -57,7 +58,7 @@ export class Life {
   /** A question to someone who has stopped, with two things to say back. `then` gets which, and `lost` hears if it goes unanswered. */
   ask(f, words, replies, then, lost) { this.utter(f, words, { stay: ASK + 5 }); this.put = { f, replies, then, lost, from: this.now + Math.min(1.6, .4 + words.length * .012) }; }
   /** Going separate ways, from beside them or from the menu */
-  part(m) { if (!m || m.away || this.busy?.kind === 'lift') return; const bye = this.on.bye(m); if (m.here && m.far < 20) bye ? this.say(m.f, bye) : this.group.word('bye', this.say, m); if (this.eyes === m.f) this.eyes = null; this.group.leave(m); }
+  part(m) { if (!m || m.away || this.busy?.kind === 'lift' || this.late?.all.some(A => A.m === m)) return; const bye = this.on.bye(m); if (m.here && m.far < 20) bye ? this.say(m.f, bye) : this.group.word('bye', this.say, m); if (this.eyes === m.f) this.eyes = null; this.group.leave(m); }
   /** Said by someone who is along: over their head when you have stopped, small at the edge when you haven't */
   say = (f, words) => !this.put && this.utter(f, words, { aside: !this.close || this.busy?.kind === 'lift' });
   /** On the lift you can answer. Two replies follow what the person beside you says, and what they say next depends on which. Saying nothing is fine too: it fades, and Talk brings it back. Small text, so the view stays. */
@@ -91,7 +92,7 @@ export class Life {
   chips(S, over) {
     const b = this.busy, c = [], add = (key, pad, label, act, reply) => c.push({ key, pad, label, act, reply }), t = this.target; (t || []).forEach((q, i) => add(i ? 'F' : 'E', i ? 'B' : 'A', q.label, () => this.act(i), q.kind === 'reply')); if (this.guest && !this.replies && (!b || b.kind !== 'lift' || !b.done)) add('G', 'RB', 'Invite', () => this.invite());
     if (b?.kind === 'still' && !b.on) SITS.forEach((m, i) => add(String(i + 1), ['A', 'X', 'B', 'RB'][i], m ? `${m} min` : 'Open', () => this.pick(i)));
-    if (b?.kind === 'scope') { if (b.list.length > 1) add('E', 'A', 'Next', () => this.act()); add('Space', 'Y', 'Close', () => this.leave()); } else if (b) { if (b.kind === 'lift' && !b.done) c.push({ key: 'Shift', pad: 'LT', label: 'Hold for speed', hold: on => { this.held = on; } }); add('Space', 'Y', b.kind === 'lift' ? 'Skip' : b.kind === 'hall' ? 'Leave' : 'Stand', () => this.leave()); }
+    if (b?.kind === 'scope') { if (b.list.length > 1) add('E', 'A', 'Next', () => this.act()); add('Space', 'Y', 'Close', () => this.leave()); } else if (b) { if (b.kind === 'lift' && !b.done && b.s > 18 && b.left > 9) c.push({ key: 'Shift', pad: 'LT', label: 'Hold for speed', hold: on => { this.held = on; } }); if (b.kind !== 'lift' || !b.done && b.left > 9) add('Space', 'Y', b.kind === 'lift' ? 'Skip' : b.kind === 'hall' ? 'Leave' : 'Stand', () => this.leave()); }
     else if (S.foot > .5) { add('Space', 'Y', 'Ride', () => this.on.ride()); if (S.skins < .5) add('J', 'X', 'Throw', () => this.toss()); if (this.climbs(S) && !(t?.length > 1)) add('T', 'B', S.skins > .5 ? 'Take off skins' : 'Put on skins', () => this.on.skins()); } else if (S.parked > .5) { add('S', '↓', 'Get off', () => this.on.off()); if (this.climbs(S)) add('T', 'X', 'Put on skins', () => this.on.skins()); } return c;
   }
   /** Whether skins are any use here: on snow, with nothing else going on */
@@ -131,36 +132,67 @@ export class Life {
     to('hush', sat && !b.over ? Math.min(1, .35 + b.ran / 30) : 0, sat && b.over ? 9 : sat ? 4 : 1.8); to('deep', sat ? clamp((b.ran - 20) / 220) : 0, sat ? 6 : 3); this.sky.still = .45 * this.hush + .55 * this.deep; this.animals.tick(dt, this.now);
   }
   get timer() { const b = this.busy; if (b?.kind !== 'still' || !b.on) return ''; const s = b.long ? Math.max(0, Math.ceil(b.long - b.ran)) : Math.floor(b.ran), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60; return `${h ? h + ':' + String(m).padStart(2, '0') : m}:${String(s % 60).padStart(2, '0')}`; }
-  /** Onto the next chair, beside someone going the same way. It takes as long as it really does. */
+  /** Up to the line and onto a chair, beside someone going the same way. It takes as long as it really does. From close by you slide there. From further off, or round the back, you are put behind the line first. */
   board(L) {
-    if (!L || this.busy) return; if (L.hold) { this.on.call(L.name, 'Wind hold', true); return; } this.target = null; this.on.fade(() => {
-      const pair = L.kind === 'chair'; /* Whoever has come along sits with you */ const mine = L.kind !== 'carpet' && this.group.with[0], met = this.met ??= [], p = mine ? mine.p : stranger(new Set([...met, ...(this.scenery.near ?? []).map(q => this.talk.who(q[0].v).name)])), { v, name } = p, heard = this.heard ??= {}; if (!mine) met.push(name); if (met.length > LATELY) met.shift();
-      // The first ten have two of their own to tell. Anyone may tell the rest.
-      let own = TALES[name] ? 2 : 0; const next = () => { if (!own--) { own = 0; return chat(heard, p.few); } const n = heard[name] = (heard[name] ?? Math.floor(Math.random() * 2)) + 1; return TALES[name][n % 2]; }, tale = next(); this.on.heard(heard);
-      this.group.lifted = true; this.scenery.guest = L.kind === 'carpet' ? null : mine ? mine.f : { x: 0, y: 0, z: 0, a: 0, home: 0, v, kit: p.kit, sit: +pair, act: 0, till: 0, size: p.size }; this.busy = { kind: 'lift', L, k: L.R ? this.lifts.next(L) : 0, s: 0, t: 0, haste: 1, left: 99, tale, next, turn: true, at: 'a', due: this.now + 5, more: MORE + Math.round(L.minutes) }; this.me.seat = pair ? 'lift' : ''; this.core.wear(); this.talk.clear(); this.carry(0); this.scenery.gather(this.busy); this.on.aloft(L); });
+    if (!L || this.busy) return; if (L.hold) { this.on.call(L.name, 'Wind hold', true); return; } this.target = null; const { lifts, core } = this, { S } = this.on.env(), p = L.plan, [x, z] = lifts.spot(L, L.R ? L.W + 1.75 : 0, -p.line), dx = S.x - x, dz = S.z - z, l = Math.hypot(dx, dz);
+    let near = l < 17 && (S.x - L.ax) * L.fx + (S.z - L.az) * L.fz < -1 && !this.late; for (let k = 1; near && k < l; k++) near = Math.min(core.room(x + dx * k / l, z + dz * k / l), lifts.room(x + dx * k / l, z + dz * k / l) + .5) > .45; if (near) this.mount(L, true); else this.on.fade(() => this.mount(L, false));
   }
-  /** Held down, the lift hurries, and everything on it. Let go, it eases back. */
-  hurry(on, dt) { const b = this.busy; if (b?.kind !== 'lift' || b.done) return; b.haste += ((on || this.held ? HASTE : 1) - b.haste) * (1 - Math.exp(-dt / .7)); b.L.rate = b.L.speed * b.haste; }
-  /** Keep whoever is on the lift in the chair, or on the snow behind the bar */
+  mount(L, near) {
+    if (this.busy) return; this.settled(); const { lifts, core, group } = this, { S } = this.on.env(), p = L.plan, SIDE = L.kind === 'tbar' ? .34 : .42, pair = L.kind === 'chair', belt = !L.R; /* Whoever has come along sits with you */ const mine = !belt && group.with[0], met = this.met ??= [], q = mine ? mine.p : stranger(new Set([...met, ...(this.scenery.near ?? []).map(q => this.talk.who(q[0].v).name)])), { v, name } = q, heard = this.heard ??= {}; if (!mine) met.push(name); if (met.length > LATELY) met.shift();
+    // The first ten have two of their own to tell. Anyone may tell the rest.
+    let own = TALES[name] ? 2 : 0; const next = () => { if (!own--) { own = 0; return chat(heard, q.few); } const n = heard[name] = (heard[name] ?? Math.floor(Math.random() * 2)) + 1; return TALES[name][n % 2]; }, tale = next(); this.on.heard(heard);
+    // Where each of them waits: you on the left, the other to your right, and the rest two by two behind
+    const back = (A, far, right = 0) => { const [X, Z] = lifts.spot(L, A.lane, -p.line - 1.9 * A.row), [x, z] = belt ? lifts.spot(L, 0, -p.line - 1.9 * A.row - far) : lifts.stand(L, A.lane + right, -p.line - 1.9 * A.row - far, .5); A.r = { x: x - X, z: z - Z }; }, at = (A, x, z, yaw) => { const [X, Z] = lifts.spot(L, A.lane, -p.line - 1.9 * A.row); A.r = { x: x - X, z: z - Z }; A.yaw = yaw; }, place = (right, row) => belt ? { e: 0, lane: 0, row } : { e: right ? SIDE : -SIDE, lane: L.W + (right ? 2.65 : 1.75), row };
+    const me = place(false, 0), all = [me]; near ? at(me, S.x, S.z, Math.atan2(S.fx, -S.fz)) : back(me, 4); let guest = null; if (!belt && !mine) { guest = place(true, 0); let far = 6; while (far < 14) { const [x, z] = lifts.spot(L, guest.lane, -p.line - far); if (!near || !this.on.sees({ x, y: core.height(x, z), z })) break; far += 2; } back(guest, near ? far : 5, near ? 2.2 : 0); /* wide of the view */ all.push(guest); }
+    group.with.forEach((m, i) => { const j = i + 1, A = belt ? place(false, j) : place(j % 2 === 1, Math.floor(j / 2)); A.m = m; const f = m.f; near && m.here && Math.hypot(f.x - S.x, f.z - S.z) < 16 ? at(A, f.x, f.z, m.s ? Math.atan2(m.s.fx, -m.s.fz) : undefined) : back(A, near ? 9 + i : 5 + i % 2); all.push(A); });
+    const secs = Math.max(...all.map(A => Math.hypot(A.r.x, A.r.z) / 2 + 1.4 + (A.row ? -A.row * (L.gap ?? 0) / L.speed : 0))) - p.start, k = belt ? 0 : lifts.next(L, secs); for (const A of all) { A.k = belt ? 0 : (k - A.row + L.n) % L.n; A.rate = L.speed; }
+    group.lifted = true; this.scenery.guest = belt ? null : mine ? mine.f : { x: S.x, y: -99, z: S.z, a: 0, home: 0, v, kit: q.kit, sit: 0, act: 0, till: 0, size: q.size };
+    this.busy = { kind: 'lift', L, k, me, guest, all, line: Math.atan2(L.fx, -L.fz), set: 0, haste: 1, left: 999, f: 0, began: performance.now(), tale, next, turn: true, at: 'a', due: 1e9, more: MORE + Math.round(L.minutes) }; this.core.wear(); this.talk.clear(); this.carry(0); this.scenery.gather(this.busy); this.on.aloft(near);
+  }
+  /** Held down, the lift hurries, and everything on it. Let go, it eases back. Near either end, where people are getting on and off, it goes as it always does. */
+  hurry(on, dt) { const b = this.busy; if (b?.kind !== 'lift' || b.done) return; const k = clamp((Math.min(b.s ?? 0, b.L.len - (b.s ?? 0)) - 18) / 70), most = 1 + (HASTE - 1) * k * k * (3 - 2 * k); b.haste = Math.min(most, b.haste + ((on || this.held ? HASTE : 1) - b.haste) * (1 - Math.exp(-dt / .7))); b.L.rate = b.L.speed * b.haste; }
+  /** Everyone on their way up, wherever they have got to */
   carry(dt) {
-    const b = this.busy; if (b?.kind !== 'lift') return; b.t += dt; const { L } = b, g = this.scenery.guest; let c;
-    if (L.R) c = this.lifts.chair(L, b.k); else { b.s += L.speed * b.haste * dt; const f = Math.min(1, b.s / L.len); c = { x: L.ax + (L.bx - L.ax) * f, z: L.az + (L.bz - L.az) * f, turn: Math.atan2(-L.fx, -L.fz), f }; } if (b.t < 1 && c.f > 1.5) c.f = 0;
-    const s = Math.sin(c.turn), k = Math.cos(c.turn), put = x => ({ x: c.x + x * k, z: c.z - x * s }), chair = L.kind === 'chair', at = put(g ? -.42 : 0); b.left = (1 - c.f) * L.len / L.speed / b.haste; Object.assign(b, at, { y: chair ? c.y - 3.02 : this.core.height(at.x, at.z), yaw: -c.turn, f: c.f });
-    if (g) { const q = put(.42); Object.assign(g, q, { y: chair ? c.y - 2.5 - .42 * g.size : this.core.height(q.x, q.z), home: c.turn }); if (!b.was) { g.a = c.turn; b.was = true; } }
-    // The rest of the group behind, two to a chair or a bar, or one after another on the belt
-    this.group.carry(i => { const first = L.R ? 1 : 0; if (!i && first) return { ...put(.42), y: chair ? c.y - 2.57 - .45 * g.size : this.core.height(g.x, g.z), yaw: -c.turn, sits: chair }; if (!L.R) { const f = Math.max(0, b.s - 1.9 * (i + 1)) / L.len, x = L.ax + (L.bx - L.ax) * f, z = L.az + (L.bz - L.az) * f; return { x, z, y: this.core.height(x, z) + .1, yaw: -c.turn, sits: false }; } const n = Math.floor((i - 1) / 2) + 1, q = this.lifts.chair(L, (b.k - n + L.n) % L.n), e = (i - 1) % 2 ? .42 : -.42, x = q.x + e * Math.cos(q.turn), z = q.z - e * Math.sin(q.turn); return { x, z, y: chair ? q.y - 2.57 - .45 * this.group.with[i].p.size : this.core.height(x, z), yaw: -q.turn, sits: chair }; });
-    this.core.sit(b.x, b.y, b.z, b.yaw); if (c.f > .992 && !b.done) this.leave();
+    const late = this.late; if (late) { this.bring(late.L, late.all, dt); late.all = late.all.filter(A => !this.arrive(late.L, A)); if (!late.all.length) this.settled(); }
+    const b = this.busy; if (b?.kind !== 'lift') return; const { L, me } = b, g = this.scenery.guest, chair = L.kind === 'chair'; for (const A of b.all) { A.rate = L.speed * b.haste; if (!A.off && A.to === undefined && b.s > L.len - 12) A.to = this.out(L, b); }
+    const q = this.lifts.carry(L, me, dt); b.s = q.s ?? L.len; b.f = clamp(b.s / L.len); b.left = (L.R ? (L.up - L.met) / L.speed - this.lifts.due(L, me.k).t : (L.len - b.s) / L.speed) / b.haste; if (me.off) { b.done = true; b.left = 0; } Object.assign(b, { x: q.x, z: q.z, y: q.ground + (q.hang - 3.02 - q.ground) * q.sit, yaw: q.yaw }); this.me.seat = q.sit > .5 ? 'lift' : ''; this.stance(L, me, this.me, q);
+    { const on = (me.up || !L.R) && !me.off ? 1 : 0; b.set = clamp(b.set + clamp(on - b.set, -dt / .9, dt / 1.6)); if (on && b.due === 1e9) b.due = this.now + 3.5; }
+    if (b.guest) { const q = this.lifts.carry(L, b.guest, dt); Object.assign(g, { x: q.x, z: q.z, y: q.ground + (q.hang - 2.5 - .42 * g.size - q.ground) * q.sit, sit: q.sit, home: -q.yaw, tow: L.kind === 'tbar' }); if (!b.was || !b.guest.up) { g.a = b.was ? g.a + wrap(-q.yaw - g.a) * (1 - Math.exp(-dt / .12)) : -q.yaw; b.was = true; } }
+    this.bring(L, b.all.filter(A => A.m), dt); this.core.sit(b.x, b.y, b.z, b.yaw); if (me.done) this.top();
   }
+  /** Whoever isn't sitting has the snow under them, and tips as it does. On a T-bar they lean back, with the hand on that side round the stick. */
+  stance(L, A, body, q) { body.even = 1 - q.sit; body.tow = L.kind === 'tbar' && !A.off && this.lifts.due(L, A.k).t > -.25 ? -Math.sign(A.e) : 0; }
+  /** Pushing along on the flat, up to the line */
+  slide(S, dt) { const b = this.busy; if (b?.kind !== 'lift' || b.me.off || b.me.up) return; const { go = 0 } = b.me; b.steps = (b.steps ?? 0) + go * dt / 3.2; if (go > .5 && !(this.me.seat)) { S.skate = .5; S.stride = b.steps; } }
+  /** Which way someone goes from the top: you where there is most room, and those with you beside you */
+  out(L, b) { return b.to ??= this.lifts.leave(L, L.W, this.scenery.folks.filter(f => !f.left && Math.hypot(f.x - L.bx, f.z - L.bz) < 30)).to; }
+  /** Those who have come along. What they are doing is the group's to draw. */
+  bring(L, all, dt) { this.group.carry((i, m) => { const A = all.find(A => A.m === m); if (!A) return null; const q = A.q = this.lifts.carry(L, A, dt), { size } = m.p; this.stance(L, A, m.body, q); return { x: q.x, z: q.z, y: q.ground + (q.hang - 2.57 - .45 * size - q.ground) * q.sit, yaw: q.yaw, sits: q.sit > .5 }; }); }
+  /** Off and clear: riding for themself again */
+  arrive(L, A) { if (A.m.away || !A.m.here) return true; if (!A.done) return false; this.group.join(A.m, A.q.x, A.q.z, A.q.yaw, false); return true; }
+  /** Nobody is left on the lift. Anyone still on it is put down at the top. */
+  settled() { const l = this.late; if (l) for (const A of l.all) if (A.m.here && !A.m.away && !A.done) { const [x, z] = this.lifts.spot(l.L, l.L.W + A.e, l.L.plan.clear + 2, true); this.group.join(A.m, x, z, Math.atan2(l.L.fx, -l.L.fz), false); } this.late = null; this.group.lifted = false; }
+  /** Clear of the chairs, and the ride goes on from there at the same speed */
+  top() {
+    const b = this.busy, { L } = b, g = this.scenery.guest; this.free(b); const at = { x: b.x, z: b.z, yaw: b.yaw }, rest = b.all.filter(A => A.m && !this.arrive(L, A)); if (rest.length) this.late = { L, all: rest }; else this.group.lifted = false;
+    this.on.top(L, at); if (b.guest) b.joins ? this.group.add(b.joins, { x: g.x, z: g.z, yaw: -g.home, foot: false }) : this.on.alight(L, g.v, { x: g.x, z: g.z, yaw: -g.home }); this.mute = true; if (this.group.with.length) this.later(3, () => this.group.word('top', this.say));
+  }
+  free(b) { b.L.rate = b.L.hold ? 0 : b.L.speed; this.held = false; this.busy = null; this.me.seat = ''; this.scenery.guest = null; this.scenery.seen = 1e9; }
+  /** Nearly there: everyone on the chair that gets off in a few seconds */
+  skip() {
+    const b = this.busy, { L } = b; if (b.done || b.left < 9) return; this.on.fade(() => { if (this.busy !== b || b.done) return; b.haste = 1; L.rate = L.speed; if (L.R) { const k = Math.floor((L.up - 4.5 * L.speed - L.run) / L.gap) % L.n; b.k = (k + L.n) % L.n; } for (const A of b.all) { A.r = null; A.up = true; A.yaw = undefined; if (L.R) A.k = (b.k - A.row + L.n) % L.n; else A.s = L.len - 3 - 1.9 * A.row; } b.set = 1; b.due = 1e9 + 1; this.carry(0); this.on.aloft(false); });
+  }
+  /** Only what can be seen from here, as scope.js works it out */
   scope(t) {
-    const { moon, planets } = this.on.env().sky ?? { planets: [] }, env = this.on.env(), dark = env.s.alt < -4, list = [], up = b => ({ 'Above horizon': `${Math.round(b.alt)}°`, Direction: bearing(b.az) }); if (moon?.alt > 1) list.push({ name: 'Moon', k: 0, body: moon, rows: { Lit: `${Math.round(moon.lit * 100)}%`, ...up(moon) } });
-    if (dark) planets.forEach((p, i) => { if (p.alt > 2) list.push({ name: p.name, k: i + 1, body: p, rows: up(p) }); }); const { S } = env, { map } = this.core;
-    for (const [name, x, z] of [...map.peaks, ['Base Lodge', 422, -2417], ['Outdoor Center', 1352, -5122]]) { const y = this.core.height(x, z), gap = Math.hypot(x - S.x, z - S.z); if (gap > 350) list.push({ name, land: { x, y: y + 4, z }, rows: { Elevation: `${Math.round(y).toLocaleString()} m`, Distance: `${(gap / 1000).toFixed(1)} km`, Direction: bearing(Math.atan2(x - S.x, -(z - S.z)) * 180 / Math.PI) } }); }
-    this.busy = { kind: 'scope', list, i: 0, at: { x: t.x, y: t.y + 1.55, z: t.z }, zoom: 0 }; this.on.did('sky'); this.aim();
+    const env = this.on.env(), { core } = this, { map } = core, e = { x: t.x, y: t.y + 1.55, z: t.z }, up = b => ({ 'Above horizon': `${Math.round(b.alt)}°`, Direction: bearing(b.az) }); this.blocks ??= new Map(); if (this.blocks.of !== this.scenery.all) { this.blocks.of = this.scenery.all; this.blocks.list = built(core.height, map.buildings, this.scenery.all, this.lifts.all); }
+    const list = look({ world: { height: core.height, blocks: this.blocks.list, trees: core.trees(t.x, t.z, 620).slice(), grove: core.trees }, e, s: env.s, bodies: env.sky, peaks: map.peaks, air: U.uAir.value.x }); for (const o of list) o.rows = o.body ? { ...(o.k ? {} : { Lit: `${Math.round(o.body.lit * 100)}%` }), ...up(o.body) } : { Elevation: `${Math.round(o.high).toLocaleString()} m`, Distance: `${(o.dist / 1000).toFixed(1)} km`, Direction: bearing(o.az * 180 / Math.PI) };
+    if (!list.length) { const a = Math.atan2(t.dx, -t.dz); list.push({ name: 'Nothing in view', rows: {}, fov: 24, none: true, dist: 1e4, land: { x: e.x + Math.sin(a) * 1e4, y: e.y + 900, z: e.z - Math.cos(a) * 1e4 } }); }
+    this.busy = { kind: 'scope', list, i: 0, at: e, zoom: 0 }; this.on.did('sky'); this.aim();
   }
-  aim() { const b = this.busy, o = b.list[b.i], v = this.v; if (o.land) v.set(o.land.x - b.at.x, o.land.y - b.at.y, o.land.z - b.at.z).normalize(); else this.sky.toward(o.body.az, o.body.alt, v); b.dir = v.clone(); b.zoom = Math.min(b.zoom, .35); if (!o.land) this.sky.focus(v, o.k); else this.sky.focus(v, 0); this.on.shown(o); }
-  /** Up again: on foot, except off the lift, which is at the top with skis or board still on. */
+  aim() { const b = this.busy, o = b.list[b.i], v = this.v; if (o.land) v.set(o.land.x - b.at.x, o.land.y - b.at.y, o.land.z - b.at.z).normalize(); else this.sky.toward(o.body.az, o.body.alt, v); b.dir = v.clone(); b.zoom = Math.min(b.zoom, .35); this.sky.focus(v, o.land ? 0 : o.k); this.on.shown(o); }
+  /** Up again, on foot. On the lift, on to just before the top. */
   leave(quiet) {
-    const b = this.busy; if (!b) return; if (b.kind === 'lift') { if (b.done && !quiet) return; b.done = true; const end = () => { b.L.rate = b.L.hold ? 0 : b.L.speed; this.held = false; this.busy = null; this.me.seat = ''; this.group.lifted = false; if (b.joins && !quiet) this.group.add(b.joins); this.scenery.guest = null; this.scenery.seen = 1e9; }; if (quiet) return end(); return this.on.fade(() => { end(); this.on.top(b.L); this.mute = true; if (this.group.with.length) this.later(3, () => this.group.word('top', this.say)); }); }
+    const b = this.busy; if (!b) return; if (b.kind === 'lift') { if (!quiet) return this.skip(); this.late = null; this.group.lifted = false; return this.free(b); }
     if (b.kind === 'hall') { const out = () => { this.busy = null; this.me.seat = ''; const d = b.L.step; this.core.stand(d.x, d.z); this.mute = true; }; if (quiet) return out(); return this.on.fade(out); }
     if (!quiet) this.group.rise();
     this.busy = null; this.me.seat = ''; if (b.kind === 'still') { this.animals.end(this.S); if (!quiet) this.core.stand(b.x + Math.sin(b.yaw) * .85, b.z - Math.cos(b.yaw) * .85); } if (b.kind === 'sit') { this.scenery.stool.visible = false; if (!quiet) this.core.stand(b.x - Math.sin(b.yaw) * .9, b.z + Math.cos(b.yaw) * .9); } if (b.kind === 'scope') { this.sky.zoom = 0; this.on.shown(null); } if (!quiet) this.mute = true;

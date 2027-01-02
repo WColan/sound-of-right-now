@@ -257,6 +257,8 @@ impl Mountain {
         let rock = w.is(x, z, ROCK) * (luck < 0.10) as u8 as f32; if wood < 0.12 && rock < 0.3 { return None; } if rock < 0.3 && luck > smooth(0.12, 0.62, wood) { return None; }
         // Not where someone rides, lands or lives
         let q = w.nearest(x, z); if q.out < 1.2 { let l = &self.lanes[q.lane]; if !l.glade || (q.u - l.aside(q.d)).abs() < 3.9 || luck > 0.62 { return None; } } if w.is(x, z, WATER) + w.is(x, z, PAVED) + w.is(x, z, BUILT) > 0.05 { return None; }
+        // Nor where people get on and off the lifts
+        for l in &w.lifts { for (p, q) in [(l.a, l.b), (l.b, l.a)] { let (px, pz) = (x - p.x, z - p.z); if px.abs() > 24.0 || pz.abs() > 24.0 { continue; } let (fx, fz) = (q.x - p.x, q.z - p.z); let n = fx.hypot(fz).max(1.0); let up = (px * fx + pz * fz) / n; if up > -14.0 && up < 14.0 && ((pz * fx - px * fz) / n).abs() < 7.0 { return None; } } }
         let a = self.along(x, z, None); let line = self.lanes[0].aside(a.d); if (a.u - line).abs() < if self.lanes[0].glade { 3.9 } else { 5.0 } && a.d > -8.0 && a.d < self.len + 30.0 && a.out < 12.0 { return None; }
         for k in &self.kickers { let (px, pz) = (x - k.x, z - k.z); let a = px * k.dx + pz * k.dz; if a > -25.0 && a < 70.0 && (-px * k.dz + pz * k.dx).abs() < k.w + 5.0 + a.max(0.0) * 0.06 { return None; } }
         for (_, t) in self.things_near(v3(x, 0.0, z)) { let (a, b) = t.local(x, z); if a.abs() < t.w + 3.0 && b.abs() < t.l + 3.0 { return None; } }
