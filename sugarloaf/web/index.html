@@ -46,7 +46,7 @@
 <div id="sight" hidden><div><b></b><dl></dl></div></div>
 <div id="timer" role="timer" aria-label="Meditation"></div>
 <div id="chips"></div>
-<button id="b-stop">Menu</button><button id="trail"></button><button id="tuner" hidden>WTOS 105.1 FM<small>Stop</small></button><button id="b-view">View</button><button id="t-boost" aria-label="Boost"><span>Boost</span><span id="t-pct">0%</span></button>
+<button id="b-stop">Menu</button><button id="trail"></button><div id="compass" aria-hidden="true"><canvas></canvas><b></b></div><button id="mini" aria-label="Mini map: nearer or further" hidden><canvas></canvas><small></small></button><button id="tuner" hidden>WTOS 105.1 FM<small>Stop</small></button><button id="b-view">View</button><button id="t-boost" aria-label="Boost"><span>Boost</span><span id="t-pct">0%</span></button>
 <section id="stop" class="panel" aria-label="Menu" hidden>
   <div data-page="main">
     <h2 id="s-place">&nbsp;</h2><p id="s-now">&nbsp;</p>
@@ -74,6 +74,7 @@
   <div data-page="settings" hidden>
     <button data-back>‹ Back</button><h2>Settings</h2>
     <div class="set"><span>View</span><div class="pick" id="views" role="group" aria-label="View"></div></div>
+    <div class="set"><span>Mini map</span><div class="pick" id="minis" role="group" aria-label="Mini map"></div></div>
     <div class="set"><span>Camera speed</span><div class="pick" id="senses" role="group" aria-label="Camera speed"></div></div>
     <div class="set"><span>Camera returns</span><div class="pick" id="backs" role="group" aria-label="Camera returns"></div></div>
     <div class="set" id="radio-set" hidden><span>WTOS 105.1 FM</span><div class="pick"><button id="b-radio">Stop</button></div></div>
