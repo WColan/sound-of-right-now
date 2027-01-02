@@ -28,7 +28,8 @@ export class Save {
   constructor(pics = shelf()) {
     this.pics = pics; this.on = () => {}; this.set = get(AT.set, {}); this.list = {}; for (const m of Object.values(get(AT.moments, {}))) { const t = tidy(m); if (t) this.list[t.id] = m.up ? { ...t, up: 1 } : t; } this.far = null; this.synced = 0;
   }
-  get disk() { return disk; }
+  /** Tried each time it is asked for: a browser may be full or blocked before anything here has failed to be written */
+  get disk() { const k = `${BOX}:try`; let room = true; try { localStorage.setItem(k, '.'.repeat(1024)); } catch { room = false; } try { localStorage.removeItem(k); } catch {} return { ...disk, ok: disk.ok && room }; }
   get(k, or) { return this.set[k]?.v ?? or; }
   put(k, v) { if (same(this.set[k]?.v, v)) return; this.set[k] = { v: JSON.parse(JSON.stringify(v)), at: Date.now() }; put(AT.set, this.set); this.soon(); }
   /** Newest first */

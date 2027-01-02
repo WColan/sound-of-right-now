@@ -28,7 +28,8 @@ export class Save {
     // What was kept before there was one save
     if (PLACE.n !== 1) return; const pick = get('ride-pick'), seen = get('ride:seen'); let view = null; try { view = localStorage.getItem('ride:view'); } catch {} for (const [k, v] of [['kit', pick?.kit], ['face', pick?.face], ['seen', seen], ['view', view]]) if (v !== undefined && v !== null && SETS[k](v) && !this.set[k]) this.set[k] = { v, at: 1 };
   }
-  get disk() { return disk; }
+  /** Tried each time it is asked for: a browser may be full or blocked before anything here has failed to be written */
+  get disk() { const k = `${BOX}:try`; let room = true; try { localStorage.setItem(k, '.'.repeat(1024)); } catch { room = false; } try { localStorage.removeItem(k); } catch {} return { ...disk, ok: disk.ok && room }; }
   get(k, or) { return this.set[k]?.v ?? or; }
   put(k, v) { if (same(this.set[k]?.v, v)) return; this.set[k] = { v: JSON.parse(JSON.stringify(v)), at: Date.now() }; put(AT.set, this.set); this.soon(); }
   /** Newest first */
