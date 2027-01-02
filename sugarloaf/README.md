@@ -69,9 +69,9 @@ By the clock there.
 | 15:36 to 16:00 | Last chair. Lifts can still be ridden after it |
 | 15:48 to 16:48 | Ski patrol comes down behind you, with a sled |
 | From sunset | String lights, a big fire, people and a guitar in the village |
-| Night | Eight groomers at work on groomed trails |
+| Night | Ten groomers go up and down groomed trails, at least seven of them high on the face |
 
-Lifts that reach high ground stop for wind when the summit gusts over 25 m/s (90 km/h), shown as `Wind hold`. Groomers stop for anyone near. Neither they nor the hidden things can be collided with.
+Lifts that reach high ground stop for wind when the summit gusts over 25 m/s (90 km/h), shown as `Wind hold`. Groomers' lights can be seen from anywhere with a view of the trail they are on: bright coming down, fainter going up, and dimmed by falling snow and haze. Groomers stop for anyone near. Neither they nor the hidden things can be collided with.
 
 ## Uphill
 
