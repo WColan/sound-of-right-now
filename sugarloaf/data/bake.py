@@ -6,6 +6,7 @@ from PIL import Image, ImageDraw
 from scipy.ndimage import gaussian_filter as blur, map_coordinates, median_filter, gaussian_filter1d, uniform_filter, binary_opening, label
 from scipy.spatial import cKDTree
 from areas import areas
+from paths import paths
 from geo import *
 SRC = sys.argv[1]; HERE = os.path.dirname(os.path.abspath(__file__)); PUBLIC = os.path.join(HERE, "../web/public")
 OSM = json.load(open(os.path.join(SRC, "osm.json")))["elements"]
@@ -26,7 +27,7 @@ def sample(names, grid, bands=0, order=1):
     assert np.isfinite(out).all(); return out if bands else out[..., 0]
 four = lambda n: [f"{n}_{i}{j}.tif" for i in range(2) for j in range(2)]
 fine = (CORE[0], CORE[1], 1.5, CORE[3] * 2)
-print("reading"); H = sample(four("dem"), fine); A = sample(four("naip"), fine, 4); HM, HF = sample(["mid.tif"], MID), sample(["far.tif"], FAR); AM = sample(four("naipmid"), MID, 4)
+print("reading"); more = lambda n: four(n) + [f"{n}_n{k}.tif" for k in range(5)]; H = sample(more("dem"), fine); A = sample(more("naip"), fine, 4); HM, HF = sample(["mid.tif"], MID), sample(["far.tif"], FAR); AM = sample(four("naipmid"), MID, 4)
 def at(a, x, z, g=fine):
     o = map_coordinates(a, [(np.atleast_1d(z) - g[1]) / g[2], (np.atleast_1d(x) - g[0]) / g[2]], order=1, mode="nearest"); return o if np.ndim(x) else float(o[0])
 
@@ -78,7 +79,8 @@ def learn(F, yes, no):
     for _ in range(12): p = 1 / (1 + np.exp(-X @ w)); w += np.linalg.solve((X * (k * p * (1 - p))[:, None]).T @ X + 1e-6 * np.eye(len(w)), X.T @ (k * (y - p)))
     print("  told apart", round(float(((p > .5) == (y > .5)).mean()), 3)); return lambda F: 1 / (1 + np.exp(-(((F - mu) / sd) @ w[:-1] + w[-1])))
 clearcut = np.vstack([t["pts"] for t in raw if t["groom"] in ("classic", "mogul") and not t["glade"]]); every = np.vstack([t["pts"] for t in raw]); tree = cKDTree(every)
-G = np.stack(np.meshgrid(np.arange(fine[3]), np.arange(fine[3])), -1)[::12, ::12].reshape(-1, 2); X = np.c_[fine[0] + G[:, 0] * 1.5, fine[1] + G[:, 1] * 1.5]; away = (tree.query(X)[0] > 70) & (X[:, 1] > -3000)
+G = np.stack(np.meshgrid(np.arange(0, 3520, 12), np.arange(896, 4416, 12)), -1).reshape(-1, 2)   # on the mountain itself, where the trails are
+X = np.c_[fine[0] + G[:, 0] * 1.5, fine[1] + G[:, 1] * 1.5]; away = (tree.query(X)[0] > 70) & (X[:, 1] > -3000)
 yes = np.zeros(A.shape[:2], bool); no = yes.copy(); yes[G[away, 1], G[away, 0]] = True; ij = ((clearcut - fine[:2]) / 1.5).round().astype(int); no[ij[:, 1], ij[:, 0]] = True
 F = looks(A, 1.6); wood = learn(F, yes, no)(F).astype("f4"); wood = blur(median_filter(wood, 5), .8)
 FM = looks(AM, .6); hm = HM; coarse = map_coordinates(wood, [((MID[1] + np.arange(MID[3]) * 16)[:, None] - fine[1]) / 1.5 * np.ones(MID[3]), ((MID[0] + np.arange(MID[3]) * 16)[None] - fine[0]) / 1.5 * np.ones((MID[3], 1))], order=1, mode="constant", cval=-1)
@@ -110,11 +112,13 @@ def ribbon(sel, extra=0.0, value=lambda t: 255):
             P = to(t["pts"]); h = (t["half"] + extra) / 1.5; v = value(t)
             for a, b, r in zip(P, P[1:], h): d.line([a, b], fill=v, width=max(2, int(round(2 * r)))); d.ellipse([a[0] - r, a[1] - r, a[0] + r, a[1] + r], fill=v)
     return paint(go)
+nordic = paths(OSM)
+for t in nordic: t["pts"] = even(np.array(t["pts"])); t["half"] = np.full(len(t["pts"]), 3.0)
 cut = [t for t in raw if not t["glade"] and not t["back"]]; bumps = [t for t in cut if t["groom"] == "mogul" or t["rate"] == 3 and t["groom"] != "classic"]; combed = [t for t in cut if t["groom"] == "classic" and t["rate"] < 3 or not t["groom"] and t["rate"] < 3]
-clear = blur(ribbon([t for t in cut if not t["seen"]]), 1.0); middle = ribbon([t for t in cut if t["seen"]], -2.5); groom = blur(ribbon(combed, -1.0), 1.6); mogul = blur(ribbon(bumps, -1.5), 2.0) * (1 - groom)
+clear = blur(ribbon([t for t in cut if not t["seen"]]), 1.0); middle = ribbon([t for t in cut if t["seen"]], -2.5); groom = np.maximum(blur(ribbon(combed, -1.0), 1.6), blur(ribbon(nordic), 1.0)); mogul = blur(ribbon(bumps, -1.5), 2.0) * (1 - groom)
 lifts_osm = [e for e in OSM if e["type"] == "way" and tag(e, "aerialway") in ("chair_lift", "t-bar", "magic_carpet")]
 liftway = blur(paint(lambda d, to: [d.line(to(line(e)), fill=255, width=7) for e in lifts_osm]), 1.0)
-wood *= (1 - clear) * (1 - blur(middle, 1.0)) * (1 - liftway)
+wood *= (1 - clear) * (1 - blur(middle, 1.0)) * (1 - liftway) * (1 - blur(ribbon(nordic, 1.5), .8))
 thin = blur(ribbon([t for t in raw if t["glade"] or t["back"]], 9.0), 4.0); wood *= 1 - .45 * thin
 ROADS = {"primary": 11, "residential": 7, "service": 5, "unclassified": 7, "pedestrian": 4}; roads = [e for e in OSM if e["type"] == "way" and tag(e, "highway") in ROADS and tag(e, "area") != "yes"]; lots = [e for e in OSM if e["type"] == "way" and tag(e, "amenity") == "parking"]
 paved = paint(lambda d, to: ([d.line(to(line(e)), fill=255, width=int(ROADS[tag(e, "highway")] / 1.5 + .5)) for e in roads], [d.polygon(to(line(e)), fill=255) for e in lots if len(e["geometry"]) > 3]))
@@ -258,7 +262,7 @@ box = lambda P: (x0 + 30 < P[:, 0].min() and P[:, 0].max() < x0 + 3 * n - 30 and
 peaks = [[tag(e, "name"), round(xz(e["lat"], e["lon"])[0]), round(xz(e["lat"], e["lon"])[1])] for e in OSM if e["type"] == "node" and tag(e, "natural") == "peak" and tag(e, "name")]
 info = dict(lat=LAT0, lon=LON0, core=CORE, mid=MID, far=FAR, summit=round(float(H.max()), 1), base=round(min(float(at(H, *l["a"])) for l in lifts), 1), lifts=lifts, peaks=peaks, buildings=[h for h in (house(e) for e in houses if box(line(e))) if h],
     trails=[dict(name=t["name"], rate=t["rate"], bumps=int(t["groom"] == "mogul" or t in bumps), glade=int(t["glade"]), back=int(t["back"]), park=PARKS.get(t["name"], 0), len=round(float(t["len"])), drop=round(float(at(H, *t["pts"][0]) - at(H, *t["pts"][-1]))), run=dict(via=t["run"]["via"], up=t["run"]["up"][1], down=t["run"]["down"][1], len=round((len(t["run"]["pts"]) - 1) * STEP), drop=round(float(at(H, *t["run"]["pts"][0]) - at(H, *t["run"]["pts"][-1]))))) for t in raw])
-info["areas"] = areas(OSM)
+info["areas"] = areas(OSM); info["paths"] = [dict(name=t["name"], rate=t["rate"], len=t["len"], pts=[round(float(v), 1) for v in t["pts"][sorted({*range(0, len(t["pts"]), 2), len(t["pts"]) - 1})].ravel()]) for t in nordic]
 json.dump(info, open(os.path.join(PUBLIC, "mountain.json"), "w"), separators=(",", ":"), ensure_ascii=False); print("mountain.json", os.path.getsize(os.path.join(PUBLIC, "mountain.json")) // 1024, "KB;", len(raw), "trails", len(lifts), "lifts", len(info["buildings"]), "buildings", sum(t["seen"] for t in raw), "measured")
 if len(sys.argv) > 2:   # pictures to check by eye
     D = sys.argv[2]; os.makedirs(D, exist_ok=True); g = np.gradient(S, 3); sh = np.clip((1 + .8 * g[1] + .8 * g[0]) / np.sqrt(1 + g[0] ** 2 + g[1] ** 2), .2, 1.4); w = down(wood)[..., None]; f = down(fir)[..., None]; c = np.array([250, 252, 255]) * (1 - w) + w * (np.array([120, 100, 90]) * (1 - f) + np.array([40, 75, 55]) * f)
