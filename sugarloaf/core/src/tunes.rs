@@ -2,6 +2,7 @@
 //! across a 1.5° square and its ending across a 0.1° square. All of Sugarloaf is inside one 0.1° square, so every trail had
 //! the same tune. Here each lift's trails (an area) take the middle and ending of another 1.5° square in the same 9° one:
 //! the opening is still the mountain's, and the rest is the area's own. The first area keeps the tune the place always had.
+//! A trail's difficulty then colours its area's tune (`colour`).
 use now_core::score::{theme, Tone};
 use now_core::world::Sense;
 
@@ -26,6 +27,22 @@ pub fn tunes(s: &Sense) -> Vec<Vec<Tone>> {
     out
 }
 
+/// How a trail's difficulty colours its area's tune, green to double black: the same rhythm and the same shape, with the
+/// steps between notes narrowed or widened, the notes held or cut short, a green coming home at the end and a double black
+/// turning its last line upside down. Where each note falls is unchanged, so the lights along a trail still fit it.
+pub fn colour(t: &[Tone], rate: u8) -> Vec<Tone> {
+    let (wide, held) = match rate { 0 => (0.5, 1.0), 1 => (1.0, 1.0), 2 => (1.3, 0.8), _ => (1.6, 0.55) };
+    let n = (t.len() / 3).max(1); let mut out = t.to_vec();
+    for (i, c) in t.chunks(n).enumerate() {
+        for j in 1..c.len() {
+            let d = (c[j].step - c[j - 1].step) as f32; let d = if d == 0.0 { 0.0 } else { (d * wide).abs().round().max(1.0).copysign(d) };
+            let d = if rate >= 3 && i == 2 { -d } else { d }; let k = i * n + j; out[k].step = (out[k - 1].step + d as i32).clamp(-4, 9);
+        }
+    }
+    let last = out.len() - 1; for x in out[..last].iter_mut() { x.len *= held; } if rate == 0 { out[last].step = 0; }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -40,6 +57,21 @@ mod tests {
             assert_eq!(a.len(), t[0].len(), "same rhythm, so the same number of notes");
             assert!(a[..n].iter().zip(&t[0][..n]).all(|(x, y)| x.step == y.step && x.at == y.at), "the opening is the mountain's");
             for b in &t[..i] { assert!(apart(a, b) >= 1, "area {i} sounds like another"); }
+        }
+    }
+    #[test]
+    fn difficulty_colours_a_tune_without_moving_its_notes() {
+        for t in tunes(&sugarloaf()) {
+            assert_eq!(colour(&t, 1).iter().map(|x| (x.step, x.len)).collect::<Vec<_>>(), t.iter().map(|x| (x.step, x.len)).collect::<Vec<_>>(), "blue is the tune as it is");
+            let all: Vec<_> = (0..4).map(|r| colour(&t, r)).collect();
+            for (r, c) in all.iter().enumerate() {
+                assert_eq!(c.len(), t.len()); assert!(c.iter().zip(&t).all(|(a, b)| a.at == b.at), "notes fall where they did");
+                let span = |v: &[Tone]| v.iter().map(|x| x.step).max().unwrap() - v.iter().map(|x| x.step).min().unwrap();
+                println!("rate {r}: {:?} span {}", c.iter().map(|x| x.step).collect::<Vec<_>>(), span(c));
+                for d in &all[..r] { assert!(apart(c, d) >= 1, "rate {r} sounds like another"); }
+            }
+            let span = |v: &[Tone]| v.iter().map(|x| x.step).max().unwrap() - v.iter().map(|x| x.step).min().unwrap();
+            assert!(span(&all[0]) <= span(&t) && span(&all[3]) >= span(&t), "greens narrower, double blacks wider"); assert_eq!(all[0].last().unwrap().step, 0);
         }
     }
 }

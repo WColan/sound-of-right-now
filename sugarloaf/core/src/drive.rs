@@ -28,8 +28,9 @@ pub struct Drive {
     /// A struck bowl: how long ago, how loud, how high. And a slow clock for the air.
     bowl: Vec<(f32, f32, f32)>, slow: f32, /// Seconds left of a tune the rest makes way for, and how far it has
     song: f32, way: f32,
-    /// The area whose tune is played, each area's tune, and what the engine has been given: the area, and the place the tunes are for
-    pub area: u8, tunes: Vec<Vec<Tone>>, given: (u8, f64, f64),
+    /// The area whose tune is played and the rating (0 green to 3 double black) that colours it, each area's tune, and what the
+    /// engine has been given: the area, the rating, and the place the tunes are for
+    pub area: u8, pub rate: u8, tunes: Vec<Vec<Tone>>, given: (u8, u8, f64, f64),
 }
 
 fn ev(role: Role, inst: Inst, midi: f32, vel: f32, dur: f32, az: f32, el: f32, gain: f32, verb: f32) -> Ev { Ev { t: 0.0, role, inst, midi, vel, dur, atk: 0.02, rel: 0.25, bright: 0.6, glide: 0.0, az, el, size: 0.15, gain, verb, echo: 0.0, players: 1 } }
@@ -37,7 +38,7 @@ fn ev(role: Role, inst: Inst, midi: f32, vel: f32, dur: f32, az: f32, el: f32, g
 impl Drive {
     pub fn new(sr: f32) -> Drive {
         Drive { sr, want: Ride::default(), is: Ride::default(), band: 0.0, step: i64::MIN, soon: vec![], r: Rng::new(11), hp: [Svf::default(); 2], lp: [Svf::default(); 2], cut: 14.0, close: 19000.0, music: -1.0, nz: [Noise::new(77), Noise::new(1234567), Noise::new(991)],
-            wind: [Svf::default(); 2], edge: [Svf::default(); 2], ring: Svf::default(), thump: (0.0, 0.0), hiss: OnePole::default(), enc: [encode_wide(1.1, 0.1, 0.4), encode_wide(-1.1, 0.1, 0.4), encode_wide(0.0, -0.5, 0.3), encode_wide(0.0, -0.3, 0.6)], tone: 0.0, tap: (0.0, 0.0, 900.0, 30.0), tapped: Svf::default(), bowl: vec![], slow: 0.0, song: 0.0, way: 0.0, area: 0, tunes: vec![], given: (0, f64::NAN, f64::NAN) }
+            wind: [Svf::default(); 2], edge: [Svf::default(); 2], ring: Svf::default(), thump: (0.0, 0.0), hiss: OnePole::default(), enc: [encode_wide(1.1, 0.1, 0.4), encode_wide(-1.1, 0.1, 0.4), encode_wide(0.0, -0.5, 0.3), encode_wide(0.0, -0.3, 0.6)], tone: 0.0, tap: (0.0, 0.0, 900.0, 30.0), tapped: Svf::default(), bowl: vec![], slow: 0.0, song: 0.0, way: 0.0, area: 0, rate: 1, tunes: vec![], given: (0, 1, f64::NAN, f64::NAN) }
     }
     fn later(&mut self, secs: f32, ev: Ev) { if self.soon.len() < 96 { self.soon.push(Soon { wait: (secs.max(0.0) * self.sr) as usize, ev }); } }
     /// Seconds from now to the next sixteenth, or none if one has only just gone by
@@ -104,12 +105,12 @@ impl Drive {
     }
 
     /// One sixteenth of the band
-    /// Give the engine the area's tune when the area changes, or the place does. The engine tells it from the next note on,
+    /// Give the engine the area's tune, coloured by the rating, when either changes, or the place does. The engine tells it from the next note on,
     /// and plans every chapter after with it.
     pub fn give(&mut self, e: &mut Engine) {
-        let s = &e.comp.sense; if e.comp.tune.is_some() && (self.area, s.lat, s.lon) == self.given { return; } // a new engine has none
-        if self.tunes.is_empty() || (s.lat, s.lon) != (self.given.1, self.given.2) { self.tunes = crate::tunes::tunes(s); }
-        self.given = (self.area, s.lat, s.lon); let t = self.tunes.get(self.area as usize).cloned(); e.set_tune(t);
+        let s = &e.comp.sense; if e.comp.tune.is_some() && (self.area, self.rate, s.lat, s.lon) == self.given { return; } // a new engine has none
+        if self.tunes.is_empty() || (s.lat, s.lon) != (self.given.2, self.given.3) { self.tunes = crate::tunes::tunes(s); }
+        self.given = (self.area, self.rate, s.lat, s.lon); let t = self.tunes.get(self.area as usize).map(|t| crate::tunes::colour(t, self.rate)); e.set_tune(t);
     }
     fn sixteenth(&mut self, e: &Engine, k: i64, w: f32) {
         let c = &e.comp.ch; let sub = c.sub as i64; let b = self.band; let pos = k.rem_euclid(sub * c.beats as i64); let (on, beat) = (pos % sub, pos / sub); let half = if sub == 4 { 2 } else { -1 };

@@ -45,7 +45,7 @@ import { Together } from './together.js';
 import { Watch, corner } from './moments.js';
 import { Album } from './album.js';
 import { Film } from './film.js';
-import { AREAS, Tuning, trailAreas } from './tunes.js';
+import { AREAS, Tuning, areaOf, rateOf, trailKeys, tuneKey } from './tunes.js';
 
 const $ = i => document.getElementById(i), body = document.body, params = new URLSearchParams(location.search), clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), ease = (dt, t) => 1 - Math.exp(-dt / t);
 // Opened from a Home Screen rather than in a browser tab
@@ -118,14 +118,14 @@ function swap(k) { kit = k; G?.kit(k); if (S) S.kit = k; chose(); }
 function aimAt(i) { face = i; chose(); dirty = true; load(); }
 const move = by => aimAt(order[(order.indexOf(face) + by + order.length) % order.length]);
 function load() {
-  life?.reset(); together?.reset(); watch.reset(); day = today(); info = G.open(here.world, day, face); info.of = here.world; snow(); if (state) light(state, 1); plan(); ground.reset(); trees.reset(info.drop / info.len); built.build(info); scenery.build(info, day, things(G), posts()); resort.open(day); wild.clear(); traffic.clear(); busy.eve = null; shade(); notes.lay(laid = G.notes(info), G, info.tones); tuning(); tuned(tuning.t.set(tuning.t.areas[face] ?? 0)); heavens(); show.on ? show.stage() : attract(); picks(); line();
+  life?.reset(); together?.reset(); watch.reset(); day = today(); info = G.open(here.world, day, face); info.of = here.world; snow(); if (state) light(state, 1); plan(); ground.reset(); trees.reset(info.drop / info.len); built.build(info); scenery.build(info, day, things(G), posts()); resort.open(day); wild.clear(); traffic.clear(); busy.eve = null; shade(); notes.lay(laid = G.notes(info), G, info.tones); tuned(tuning().set(tuning.t.keys[face] ?? tuneKey(0))); heavens(); show.on ? show.stage() : attract(); picks(); line();
 }
-/** Which area's tune is heard (see tunes.js): the lights laid out, and what follows the rider */
-let laid = null; const tuning = () => tuning.t ??= new Tuning(trailAreas(trails));
+/** Which tune is heard, an area's coloured by a trail's rating (see tunes.js): the lights laid out, and what follows the rider */
+let laid = null; const tuning = () => tuning.t ??= new Tuning(trailKeys(trails));
 function hear(dt) { const b = life.busy; tuned(tuning().step(dt, b?.kind === 'lift' ? b.L?.name : null, S.trail, S.out)); }
 /** Catching a light of another area's tune is arriving in it */
-function caught(k) { const lane = laid?.[k * 7 + 6]; if (lane === undefined) return; const a = tuning().areas; tuned(tuning.t.set(lane ? a[lane - 1] : a[face] ?? 0)); }
-function tuned(k) { if (k === null || k === undefined) return; sound.area(k); if (params.has('tunes')) call(AREAS[k].name, 'Tune', true, 2500); }
+function caught(k) { const lane = laid?.[k * 7 + 6]; if (lane === undefined) return; const a = tuning().keys; tuned(tuning.t.set((lane ? a[lane - 1] : a[face]) ?? tuneKey(0))); }
+function tuned(k) { if (k === null || k === undefined) return; sound.area(areaOf(k), rateOf(k)); if (params.has('tunes')) call(AREAS[areaOf(k)].name, tuning.t.lift ? 'Tune' : `Tune, ${RATES[RATE[rateOf(k)]]}`, true, 2500); }
 /** Everything besides trees with a shadow */
 function shade() { trees.also = [...scenery.shadows, ...lifts.shadows, ...finds.shadows, ...village.shadows]; shade.n = village.shadows.length; }
 async function settle() { ready = false; if (!await here.go({ ...HOME })) return false; load(); ready = true; return true; }
