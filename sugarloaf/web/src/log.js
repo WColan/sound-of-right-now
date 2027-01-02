@@ -16,14 +16,15 @@ const device = () => { try { let d = localStorage.getItem('sugarloaf:device'); i
 export const ENOUGH = 6;
 
 export class Log {
-  /** `trails`, `areas`: as in mountain.json. Trails with the same name are one trail. Areas are kept with them, and counted apart. */
-  constructor(save, trails, areas = []) { this.save = save; this.areas = areas.map(a => a.name); this.trails = trails; this.names = new Set(trails.map(t => t.name).filter(Boolean)); this.tenths = new Map(); }
+  /** `trails`, `areas`: as in mountain.json. Trails with the same name are one trail. Areas, and `paths`, the Nordic trails, are kept with them and counted apart. */
+  constructor(save, trails, areas = [], paths = []) { this.save = save; this.areas = areas.map(a => a.name); this.paths = paths.map(p => p.name); this.trails = trails; this.names = new Set(trails.map(t => t.name).filter(Boolean)); this.tenths = new Map(); }
   get all() { return merge(this.save.get('log'), null); }
   change(f) { const o = this.all; f(o); this.save.put('log', merge(o, null)); }
   /** Whether a trail has been ridden, and the first day it was */
   ridden(name) { return this.save.get('log')?.t?.[name]; }
   get count() { const t = this.all.t; return [...this.names].filter(n => t[n] !== undefined).length; }
   get roamed() { const t = this.all.t; return this.areas.filter(n => t[n] !== undefined).length; }
+  get skied() { const t = this.all.t; return this.paths.filter(n => t[n] !== undefined).length; }
   /** Riding, on a trail and this far along it. Gives back its name the first time it counts. */
   on(i, at, day) {
     const t = this.trails[i]; if (!t?.name || this.ridden(t.name) !== undefined) return ''; const had = this.tenths.get(i) ?? new Set(); this.tenths.set(i, had); had.add(Math.max(0, Math.min(9, Math.floor(at / t.len * 10)))); if (had.size < ENOUGH) return ''; this.change(o => { o.t[t.name] = day; o.D[day] = day; }); return t.name;
@@ -33,7 +34,7 @@ export class Log {
   /** Something found. True the first time. */
   find(id, day, box = 'f') { if (this.save.get('log')?.[box]?.[id] !== undefined) return false; this.change(o => { o[box][id] = day; }); return true; }
   has(id, box = 'f') { return this.save.get('log')?.[box]?.[id] !== undefined; }
-  rows() { const o = this.all, n = x => Math.round(x).toLocaleString(), r = { Trails: `${this.count} of ${this.names.size}`, ...(this.areas.length ? { Areas: `${this.roamed} of ${this.areas.length}` } : {}), Vertical: `${n(sum(o.m))} m`, Runs: n(sum(o.r)), Days: Object.keys(o.D).length }, f = Object.keys(o.f).length, w = Object.keys(o.w).length; if (f) r.Found = f; if (w) r['Rode with'] = `${w} of 10`; return r; }
+  rows() { const o = this.all, n = x => Math.round(x).toLocaleString(), r = { Trails: `${this.count} of ${this.names.size}`, ...(this.areas.length ? { Areas: `${this.roamed} of ${this.areas.length}` } : {}), ...(this.paths.length ? { 'Nordic trails': `${this.skied} of ${this.paths.length}` } : {}), Vertical: `${n(sum(o.m))} m`, Runs: n(sum(o.r)), Days: Object.keys(o.D).length }, f = Object.keys(o.f).length, w = Object.keys(o.w).length; if (f) r.Found = f; if (w) r['Rode with'] = `${w} of 10`; return r; }
 }
 
 /** One run in a free ride: from the top of a lift, or wherever you set off, to where you stop at the bottom */

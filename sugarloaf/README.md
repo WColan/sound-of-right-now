@@ -19,15 +19,16 @@ npm run dev      # http://localhost:5292
 
 | | | From |
 |---|---|---|
-| Ground | 5.3 × 5.3 km at 3 m, from the summit snowfields to below the village, with Burnt Mountain and Brackett Basin | USGS lidar |
+| Ground | 6.6 × 6.6 km at 3 m, from the summit snowfields to the Outdoor Center, with Burnt Mountain and Brackett Basin | USGS lidar |
 | Distance | Bigelow Range, Mount Abraham and the valleys | USGS elevation |
 | Trails | 159, with their names, ratings, widths and grooming | OpenStreetMap |
+| Nordic trails | 22 with names, and the links between them: 40 km | OpenStreetMap |
 | Areas | Brackett Basin, Burnt Mountain and Eastern Territory, 283, 248 and 377 acres | OpenStreetMap |
 | Lifts | 15, with their towers, seats and ride times | OpenStreetMap |
-| Buildings | 575 outlines | OpenStreetMap |
+| Buildings | 673 outlines | OpenStreetMap |
 | Woods, cleared snow, rock | Where they are in photographs from the air | USDA NAIP |
 
-Trail widths are measured from the photographs where the edges can be made out. Groomed trails are smoothed, mogul trails have bumps, and the woods thin out towards the snowfields. Building heights, colours and windows are estimates. Buildings can't be entered.
+Trail widths are measured from the photographs where the edges can be made out. Groomed trails are smoothed, mogul trails have bumps, and the woods thin out towards the snowfields. Building heights, colours and windows are estimates. Buildings can't be entered, save one.
 
 Kickers, rails, notes and people are added by the game and laid out again each local day. They are not the resort's own. The four terrain parks (Skybound, Spurline, Stomping Ground, Haywire) have the most.
 
@@ -38,6 +39,8 @@ A free ride starts on foot at the base, facing the summit. Every trail and all t
 - **Lifts** (C) lists all 15, nearest first. Choosing one goes to its foot and onto the next chair. The ride takes as long as the real one. Holding Shift, the left trigger (ZL) or the button on screen speeds it up, and Skip goes straight to the top. Lifts are ridden with skis or board on: glide or stop within 24 m of the foot of one and choose it. At the top the rider glides clear and stops, still wearing them. On a lift, top right is its name, seats, heights and time left.
 - **Trail map** (M) shows every trail, every lift, and where you are. Choosing a trail starts at its top. See [Runs, log and trail map](#runs-log-and-trail-map).
 - **The trail you are on** and its rating are always top right. Off the trails it is the nearest one, with how far away. Tapping it opens the trail map.
+- **Compass**, top middle: the points of the compass going by, and the bearing you are looking along, as `NW 326°`.
+- **Mini map** (H, or click the left stick): the ground round you from above, with the way you look at the top and `N` on the rim. Trails are in their sign colours as wide as they are, glades dashed, Nordic trails teal, lifts red, and the Outdoor Center a square. The pink arrow is you, pointing the way you face. Names are written along the lines, up to ten, the one underfoot in bold and always there. It shows 150 m, 300 m or 600 m to the edge: H goes on through them to off, clicking it goes through the three, and Settings has all four. Each device keeps its own choice: it starts on at 150 m on a computer and off on a phone or tablet, where it is smaller, under Menu, lets touches through, and is hidden while the controls are listed.
 - Start, in the menu, can be Base or Top of a trail.
 
 ## Snow today
@@ -54,9 +57,11 @@ Worked out from the last 72 hours of readings at the summit: snowfall, rain, tem
 
 A run ends near the foot of a lift, or on boarding one. Its trails, vertical, distance, time, top speed, powder, moguls, best trick, falls and new trails are shown once the rider has stopped. Runs under 80 m of vertical are not shown.
 
-`Log`, in the menu, has trails and areas ridden, vertical, runs, days, things found and who you have ridden with. The log is saved with everything else, and two devices are added together.
+`Log`, in the menu, has trails, areas and Nordic trails ridden, vertical, runs, days, things found and who you have ridden with. The log is saved with everything else, and two devices are added together.
 
 An area counts as ridden after 150 m of vertical inside it in one run, on its trails or between them. Areas are counted apart from trails. `Ride` starts near the top of one. Off the trails, the name of the area is shown top right.
+
+Nordic trails start at the Outdoor Center, north of the village. They are groomed and mostly level: keep the tuck control held to skate. Each is groomed as Nordic trails are: corduroy down a skate lane in the middle, a classic track of two grooves each side of it, and a low ridge where the groomer's edge stops, with untouched snow beyond. The tracks can be seen from about 75 m away, and fresh snow softens them without filling them. One counts once 60% of it has been skied, in any order and over as many outings as it takes until the page is closed. They are counted apart from the others. Choosing one on the map, or the Outdoor Center, puts skis on.
 
 The trail map goes from the whole mountain to single trails. More names appear as it gets closer, and the ground is painted again as finely as it was measured.
 
@@ -64,6 +69,7 @@ The trail map goes from the whole mountain to single trails. More names appear a
 |---|---|
 | Line full of colour, ✓ by the name | Ridden, in the save slot in use. Choosing it gives the date |
 | Line with a white middle | Not ridden |
+| Teal line | Nordic trail, with a white middle until it has been skied. The square is the Outdoor Center |
 | Violet ground, ✓ by the name | An area. Its edge is dashed until it has been ridden |
 | Dashes | Glade |
 | Pink arrow, `You` | Where you are and which way you face, once out on the mountain |
@@ -187,7 +193,7 @@ Always Sugarloaf's, wherever the player is. The device's location is never asked
 | Group | Who is riding with you. Only there when there is someone |
 | Log | Amos's requests, and what has been ridden |
 | Moments | Pictures kept |
-| Settings | View, camera, the radio when it is on, controls, details and sources |
+| Settings | View, mini map, camera, the radio when it is on, controls, details and sources |
 | Save | Whether it is being kept, three slots, and copies |
 | Quit to title | Close, from the title |
 
@@ -262,7 +268,8 @@ venv/bin/python data/bake.py src look    # Writes the two files, and pictures to
 
 | | |
 |---|---|
-| `data/fetch.py` `bake.py` `geo.py` `areas.py` | Downloads the sources and makes the mountain. `areas.py <folder>` does the areas alone |
+| `data/fetch.py` `bake.py` `geo.py` `areas.py` `paths.py` | Downloads the sources and makes the mountain. `areas.py <folder>` does the areas alone |
+| `web/src/paths.js` | Nordic trails: the nearest, when one counts, where to set off |
 | `web/src/areas.js` | Areas: being in one, when it counts, where a ride begins |
 | `core/src/mountain.rs` | The measured mountain: height, cover, trails and walls at any point |
 | `core/src/mate.rs` | Those who ride with you |

@@ -46,7 +46,7 @@
 <div id="sight" hidden><div><b></b><dl></dl></div></div>
 <div id="timer" role="timer" aria-label="Meditation"></div>
 <div id="chips"></div>
-<button id="b-stop">Menu</button><button id="trail"></button><button id="tuner" hidden>WTOS 105.1 FM<small>Stop</small></button><button id="b-view">View</button><button id="t-boost" aria-label="Boost"><span>Boost</span><span id="t-pct">0%</span></button>
+<button id="b-stop">Menu</button><button id="trail"></button><div id="compass" aria-hidden="true"><canvas></canvas><b></b></div><button id="mini" aria-label="Mini map: nearer or further" hidden><canvas></canvas><small></small></button><button id="tuner" hidden>WTOS 105.1 FM<small>Stop</small></button><button id="b-view">View</button><button id="t-boost" aria-label="Boost"><span>Boost</span><span id="t-pct">0%</span></button>
 <section id="stop" class="panel" aria-label="Menu" hidden>
   <div data-page="main">
     <h2 id="s-place">&nbsp;</h2><p id="s-now">&nbsp;</p>
@@ -74,6 +74,7 @@
   <div data-page="settings" hidden>
     <button data-back>‹ Back</button><h2>Settings</h2>
     <div class="set"><span>View</span><div class="pick" id="views" role="group" aria-label="View"></div></div>
+    <div class="set"><span>Mini map</span><div class="pick" id="minis" role="group" aria-label="Mini map"></div></div>
     <div class="set"><span>Camera speed</span><div class="pick" id="senses" role="group" aria-label="Camera speed"></div></div>
     <div class="set"><span>Camera returns</span><div class="pick" id="backs" role="group" aria-label="Camera returns"></div></div>
     <div class="set" id="radio-set" hidden><span>WTOS 105.1 FM</span><div class="pick"><button id="b-radio">Stop</button></div></div>
@@ -99,7 +100,7 @@
     <canvas id="map-draw"></canvas>
     <div id="map-me" role="img" aria-label="Where you are" hidden><svg viewBox="-20 -20 40 40" aria-hidden="true"><circle r="15"/><path d="M0-10 7.5 8.5 0 4.6-7.5 8.5Z"/></svg><b>You</b></div><i id="map-ring" hidden></i>
     <div id="map-top"><div id="map-show" role="group" aria-label="Trails shown"></div><button id="map-find" aria-expanded="false" aria-controls="map-list">Find</button></div>
-    <div id="map-list" hidden><input id="map-search" type="search" placeholder="Trail, lift or area" aria-label="Trail, lift or area" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search"><div id="map-rows"></div></div>
+    <div id="map-list" hidden><input id="map-search" type="search" placeholder="Trail, lift or place" aria-label="Trail, lift or place" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search"><div id="map-rows"></div></div>
     <div id="map-zoom"><button id="map-here" aria-label="Where you are" title="Where you are" hidden><svg viewBox="-20 -20 40 40" aria-hidden="true"><path d="M0-12 9 10 0 5.4-9 10Z"/></svg></button><button id="map-in" aria-label="Closer" title="Closer">+</button><button id="map-out" aria-label="Further" title="Further">−</button><button id="map-all" aria-label="Whole map" title="Whole map"><svg viewBox="-20 -20 40 40" aria-hidden="true"><path d="M-11-4v-7h7M4-11h7v7M11 4v7H4M-4 11h-7V4"/></svg></button></div>
   </div>
   <div id="map-bar"><div><b id="map-name"></b><span id="map-been"></span><small id="map-more"></small></div><small id="map-count"></small><div class="row"><button id="map-go" class="big">Ride</button><button id="map-close" class="big">Close</button></div></div>

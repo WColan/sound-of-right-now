@@ -3,8 +3,9 @@ import { BufferAttribute, BufferGeometry, Color, Group, Mesh, ShaderMaterial, Sh
 import { GLSL, LEAN, U } from './light.js';
 import { SURFACE } from './ground.js';
 import { DARK, Mold, STEEL, col, solid } from './mold.js';
+import { blind } from './hall.js';
 
-// aW: metres along the wall, metres up it, how long and how tall the wall is. aB: colour, and what it is (0 roof, 1 boards, 2 brick, 3 concrete)
+// aW: metres along the wall, metres up it, how long and how tall the wall is. aB: colour, and what it is (0 roof, 1 boards, 2 brick, 3 concrete). aV: a number of its own, below zero for a building without windows
 const VERT = `attribute vec4 aW,aB;attribute float aV;varying vec3 vP,vN;varying vec4 vW,vB;varying float vV;void main(){vP=position;vN=normal;vW=aW;vB=aB;vV=aV;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}`;
 const FRAG = `precision highp float;varying vec3 vP,vN;varying vec4 vW,vB;varying float vV;${GLSL}${SURFACE}
 void main(){vec3 v=vP-cameraPosition;float d=length(v);vec3 e=v/d,n=normalize(vN);if(dot(n,e)>0.)n=-n;
@@ -16,13 +17,13 @@ void main(){vec3 v=vP-cameraPosition;float d=length(v);vec3 e=v/d,n=normalize(vN
  else{a*=.82+.30*vn(q*vec2(.7,.25))-.20*smoothstep(.55,.8,vn(vec2(q.x*2.3,q.y*.2)));vec2 f=abs(fract(q/vec2(2.4,2.8))-.5)*2.;a*=1.-.25*smoothstep(.975,1.,max(f.x,f.y));}
  c=a*l;
  // A window to each bay and storey, where the wall has room for one
- float bays=max(floor(vW.z/2.7),1.),wide=vW.z/bays,rows=floor((vW.w-.2)/2.85);vec2 cell=vec2(q.x/wide,(q.y-.15)/2.85),i=floor(cell),p=(fract(cell)-.5)*vec2(wide,2.85);bool room=vW.z>2.2&&vB.w>.5&&i.y>=0.&&i.y<rows;float r=hash(i+vV*71.);
+ float bays=max(floor(vW.z/2.7),1.),wide=vW.z/bays,rows=floor((vW.w-.2)/2.85);vec2 cell=vec2(q.x/wide,(q.y-.15)/2.85),i=floor(cell),p=(fract(cell)-.5)*vec2(wide,2.85);bool room=vW.z>2.2&&vB.w>.5&&i.y>=0.&&i.y<rows&&vV>=0.;float r=hash(i+vV*71.);
  if(room&&r>(vB.w>2.5?.55:.10)){float big=step(.62,hash(vec2(i.x,vV*33.)));vec2 h=vec2(mix(.46,min(.86,wide*.34),big),mix(.60,.92,big)),o=abs(p-vec2(0.,.12*(1.-big)))-h;float m=max(o.x,o.y),w=fwidth(m);
   if(m<.07+w){float pane=smoothstep(w,-w,m)*(1.-smoothstep(.03+w,.0,min(abs(p.x),mix(9.,abs(p.y-.3),1.-big)))*smoothstep(.2,.02,w));vec3 rf=reflect(e,n);vec3 glass=vec3(.02,.026,.034)*l+skyBase(normalize(vec3(rf.x,abs(rf.y)+.02,rf.z)))*(.12+.5*pow(1.-max(dot(n,-e),0.),4.));float lit=step(.45,fract(r*17.3))*(uAir.z*1.05+.10*uAir.w);glass+=vec3(1.,.66,.32)*(.75+.5*fract(r*31.))*lit;c=mix((vB.w>1.5?vec3(.30,.29,.28):vec3(.52,.50,.46))*l,glass,pane);}}
  gl_FragColor=vec4(show(air(c,v,d)),1.);}`;
 const tone = h => { const c = new Color(h); return [c.r, c.g, c.b]; }, HOMES = ['#6b5444', '#7a6a58', '#5a5048', '#8a7a66', '#6e4a38', '#4f5a52', '#77716a', '#5c4636'].map(tone), rnd = k => { const x = Math.sin(k * 127.1) * 43758.5453; return x - Math.floor(x); };
 /** Colour and make of those that can be told apart in photographs */
-const KNOWN = { 'Sugarloaf Mountain Hotel': ['#7c5140', 2], 'Sugarloaf Base Lodge': ['#5d4a3c', 1], 'Gondola Village': ['#6d5a49', 1], 'Sugarloaf Inn': ['#8d8272', 1], 'Bell Chapel': ['#6f5a45', 1], Bullwinkles: ['#6a4c36', 1] };
+const KNOWN = { 'Sugarloaf Mountain Hotel': ['#7c5140', 2], 'Sugarloaf Base Lodge': ['#5d4a3c', 1], 'Gondola Village': ['#6d5a49', 1], 'Sugarloaf Inn': ['#8d8272', 1], 'Bell Chapel': ['#6f5a45', 1], 'Sugarloaf Outdoor Center': ['#6b5138', 1], Bullwinkles: ['#6a4c36', 1] };
 
 export class Village extends Group {
   constructor(core) { super(); this.core = core; this.mat = new ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms: { ...U }, side: 2 }); this.solid = solid(); this.homes = core.map.buildings; this.left = core.map.buildings.map((b, i) => [b, i]); this.part = []; this.shadows = []; }
@@ -41,7 +42,7 @@ export class Village extends Group {
   }
   house([name, tall, flat], id) {
     const { core } = this, P = []; for (let i = 0; i < flat.length; i += 2) P.push(new Vector2(flat[i], flat[i + 1])); if (P.length > 3 && P[0].distanceTo(P[P.length - 1]) < .1) P.pop(); if (P.length < 3) return; if (ShapeUtils.area(P) < 0) P.reverse();
-    const o = { p: [], n: [], w: [], b: [], v: [] }, size = Math.abs(ShapeUtils.area(P)), ys = P.map(p => core.height(p.x, p.y)), low = Math.min(...ys), top = Math.max(...ys), summit = id === 0, small = size < 60; const [hue, make] = summit ? ['#8b8b88', 3] : KNOWN[name] ?? [null, 1], c = hue ? tone(hue) : HOMES[Math.floor(rnd(id + 3) * HOMES.length)], v = rnd(id + 11);
+    const o = { p: [], n: [], w: [], b: [], v: [] }, size = Math.abs(ShapeUtils.area(P)), ys = P.map(p => core.height(p.x, p.y)), low = Math.min(...ys), top = Math.max(...ys), summit = id === 0, small = size < 60; const [hue, make] = summit ? ['#8b8b88', 3] : KNOWN[name] ?? [null, 1], c = hue ? tone(hue) : HOMES[Math.floor(rnd(id + 3) * HOMES.length)], v = blind(flat) ? -1 - rnd(id + 11) : rnd(id + 11);
     const pitch = summit ? .03 : size > 1500 ? .42 : .72, rise = Math.min(summit ? .3 : tall * .42, size > 1500 ? 5 : 4.2), eave = Math.max(low + tall - rise * (summit ? 1 : .85), top + 2.2), tri = (A, B, C, N, W, mat) => { [A, B, C].forEach((q, i) => { o.p.push(...q); o.n.push(...(Array.isArray(N[0]) ? N[i] : N)); o.w.push(...W[i]); o.b.push(...c, mat); o.v.push(v); }); };
     const n = P.length, foot = low - 1.5; for (let i = 0; i < n; i++) { const a = P[i], b = P[(i + 1) % n], l = a.distanceTo(b); if (l < .05) continue; const N = [(b.y - a.y) / l, 0, -(b.x - a.x) / l], h = eave + .35, q = [[a.x, foot, a.y], [b.x, foot, b.y], [b.x, h, b.y], [a.x, h, a.y]], base = Math.min(core.height(a.x, a.y), core.height(b.x, b.y)), W = [[0, foot - base, l, eave - base], [l, foot - base, l, eave - base], [l, h - base, l, eave - base], [0, h - base, l, eave - base]]; tri(q[0], q[1], q[2], N, [W[0], W[1], W[2]], make); tri(q[0], q[2], q[3], N, [W[0], W[2], W[3]], make); }
     // The roof: as high at each point as it is far in from the edge, which makes ridges and hips of any outline
