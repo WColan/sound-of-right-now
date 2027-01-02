@@ -55,6 +55,25 @@ A run ends near the foot of a lift, or on boarding one. Its trails, vertical, di
 
 `Log`, in the menu, has trails ridden, vertical, runs, days, things found and who you have ridden with. On the trail map, ridden trails are drawn thicker, with the date. The log is saved with everything else, and two devices are added together.
 
+## Wildlife
+
+A few animals are always somewhere about: at most two groups on foot and three in the air, ahead of you and mostly at the edge of a trail. Those on foot appear 80 m or more away. Which ones depends on the height, the light, the weather and the month.
+
+| | Where and when |
+|---|---|
+| White-tailed deer | Two to four together, below 900 m. Most at dawn and dusk |
+| Moose | One, or a cow and calf. Antlers from September, on a few into January |
+| Snowshoe hare, red fox | Anywhere below 1,250 m, more in the half light and at night |
+| Coyote | One or two, away from the village. Seldom by day |
+| Black bear | Asleep from December to March, as in Maine, so rare then. More likely in a thaw, and common from April |
+| Raven, bald eagle | Circling, by day, when the wind is not too strong. Ravens come over for a look |
+| Chickadees, blue jay, Canada jay | In the trees by day. Canada jays, above 700 m, come close to anyone standing still |
+| Snow buntings | Flocks above the trees |
+| Ruffed grouse | In the snow, and up with a burst when you are nearly on it |
+| Barred owl | In the trees at night |
+
+Animals look up when you come near, then run for the woods. A moose lets you come closest. At night their eyes shine in the headlamp. The first time each kind is seen well, it is kept in Moments. None can be collided with, and there are none on foot in timed runs. Hares, foxes and deer still come to someone meditating.
+
 ## Hidden things
 
 Ten things stand off the trails. Coming close keeps each in Moments.
@@ -227,6 +246,7 @@ venv/bin/python data/bake.py src look    # Writes the two files, and pictures to
 | `core/src/ride.rs` | Riding, as in SNOW, with the whole mountain open |
 | `web/src/cards.js` | Pictures of the near trees, taken at the start from three heights, which stand in for the far ones and cast the near ones' shadows on phones. Also the drawing of bare twigs |
 | `web/src/ground.js` `plants.js` `village.js` | Snow and distance, trees (chosen a few rows per frame; snow on them by height, `LADEN`, the same near and far), buildings |
+| `web/src/wild.js` `animals.js` `birds.js` | Wildlife: who is about and what they do, and how animals and birds are made |
 | `web/src/traffic.js` | The others on the trails, in line and on the lifts |
 | `web/src/light.js` `sunmap.js` `picture.js` | Light and noise shared by everything, shadows, and the finished picture |
 | `web/src/pace.js` `view.js` | How sharp to draw, and which chairs and people are worth drawing |
