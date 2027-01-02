@@ -10,6 +10,6 @@ def bbox(x0, z0, x1, z1):
     a, b = ll(x0, z1), ll(x1, z0)
     return f"{a[1]:.8f},{a[0]:.8f},{b[1]:.8f},{b[0]:.8f}"
 # The three grids: first sample, spacing in metres, samples to a side
-CORE = (-2304, -4512, 3, 1760)
+CORE = (-2304, -5856, 3, 2208)
 MID = (-9216, -9216, 16, 1153)
 FAR = (-34560, -34560, 64, 1081)
