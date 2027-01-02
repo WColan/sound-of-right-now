@@ -11,8 +11,9 @@ export const sort = l => ({ chair: `${l.seats}-seat chair`, tbar: 'T-bar', carpe
 export const RATES = { green: 'Easier', blue: 'More difficult', black: 'Most difficult', double: 'Extremely difficult' };
 
 export class TrailMap {
-  constructor(core) {
-    this.core = core; this.at = 0; this.box = $('map-view'); this.c = $('map-draw'); this.back = null; const h = (x, z) => core.height(x, z);
+  /** `ridden`: the day a trail was first ridden, by name, if it has been. `tally`: how many of them, in words. */
+  constructor(core, ridden = () => undefined, tally = () => '') {
+    this.core = core; this.ridden = ridden; this.tally = tally; this.at = 0; this.box = $('map-view'); this.c = $('map-draw'); this.back = null; const h = (x, z) => core.height(x, z);
     this.high = Math.round((SOUTH - NORTH) * AWAY + (1310 - LOW) * TALL) + 90; this.wide = EAST - WEST;
     this.lines = core.map.trails.map((t, i) => { const n = Math.max(2, Math.ceil(t.len / 14)), p = []; for (let k = 0; k <= n; k++) { const q = core.spot(i + 1, Math.min(t.len - .5, t.len * k / n)); p.push(this.spot(q.x, h(q.x, q.z), q.z)); } return p; });
     this.ropes = core.map.lifts.map(l => { const n = 24, p = []; for (let k = 0; k <= n; k++) { const x = l.a[0] + (l.b[0] - l.a[0]) * k / n, z = l.a[1] + (l.b[1] - l.a[1]) * k / n; p.push(this.spot(x, h(x, z) + (k % n ? 8 : 0), z)); } return p; });
@@ -52,7 +53,7 @@ export class TrailMap {
   draw() {
     if ($('map').hidden) return; const wide = Math.max(this.box.clientWidth, Math.min(1500, this.box.clientHeight * this.wide / this.high), 1040), k = wide / this.wide, r = Math.min(2, devicePixelRatio || 1), { c, core } = this, tall = Math.round(this.high * k); if (c.width !== Math.round(wide * r)) { c.width = Math.round(wide * r); c.height = Math.round(tall * r); c.style.width = wide + 'px'; c.style.height = tall + 'px'; }
     this.back ??= this.paint(); const g = c.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.imageSmoothingQuality = 'high'; g.drawImage(this.back, 0, 0, c.width, c.height); g.setTransform(r, 0, 0, r, 0, 0); g.lineCap = g.lineJoin = 'round'; const line = p => { g.beginPath(); p.forEach(([x, y], i) => i ? g.lineTo(x * k, y * k) : g.moveTo(x * k, y * k)); }, { trails, lifts } = core.map;
-    this.lines.forEach((p, i) => { const t = trails[i]; line(p); g.strokeStyle = '#ffffffd0'; g.lineWidth = 3.6; g.setLineDash(t.glade ? [3, 5] : []); g.stroke(); g.strokeStyle = INK[t.rate]; g.lineWidth = 1.9; g.stroke(); }); g.setLineDash([]);
+    this.lines.forEach((p, i) => { const t = trails[i], been = this.ridden(t.name) !== undefined; line(p); g.globalAlpha = been ? 1 : .62; g.strokeStyle = '#ffffffd0'; g.lineWidth = been ? 5.6 : 3.2; g.setLineDash(t.glade ? [3, 5] : []); g.stroke(); g.strokeStyle = INK[t.rate]; g.lineWidth = been ? 3.2 : 1.5; g.stroke(); }); g.globalAlpha = 1; g.setLineDash([]);
     this.ropes.forEach(p => { line(p); g.strokeStyle = '#ffffffc0'; g.lineWidth = 4; g.stroke(); g.strokeStyle = '#c01f2e'; g.lineWidth = 2; g.stroke(); for (const [x, y] of [p[0], p[p.length - 1]]) { g.fillStyle = '#c01f2e'; g.beginPath(); g.arc(x * k, y * k, 3.4, 0, 7); g.fill(); } });
     for (const i of [this.over, this.at]) if (i >= 0) { line(this.path(i)); g.strokeStyle = '#fff'; g.lineWidth = 9; g.stroke(); g.strokeStyle = i === this.at ? '#ff7a1a' : i >= LIFT ? '#c01f2e' : INK[trails[i].rate]; g.lineWidth = 5; g.stroke(); }
     // Names, the chosen one first and then the longest, each only where there is room for it
@@ -60,8 +61,10 @@ export class TrailMap {
     const names = new Set(), order = trails.map((t, i) => i).filter(i => trails[i].name).sort((a, b) => trails[b].len - trails[a].len); for (const i of [this.at, this.over]) { const t = i >= LIFT ? lifts[i - LIFT] : trails[i]; if (!t || names.has(t.name)) continue; names.add(t.name); if (i >= LIFT) put(i, t.name, this.path(i), 16, '#fff', '#c01f2e', -1, true); else put(i, t.name, this.path(i), 16, '#14161c', '#ffffff', t.rate, true); }
     lifts.forEach((l, i) => names.has(l.name) || put(LIFT + i, l.name, this.ropes[i], 12, '#fff', '#a81a28')); for (const i of order) if (!names.has(trails[i].name)) { names.add(trails[i].name); put(i, trails[i].name, this.lines[i], 12, '#14161c', '#ffffffc8', trails[i].rate); }
     if (this.me) { const [x, y] = this.spot(this.me.x, core.height(this.me.x, this.me.z), this.me.z); g.beginPath(); g.arc(x * k, y * k, 8, 0, 7); g.fillStyle = '#ff7a1a'; g.fill(); g.lineWidth = 3; g.strokeStyle = '#fff'; g.stroke(); }
-    const l = this.lift && lifts[this.at - LIFT]; $('map-name').textContent = l ? l.name : trails[this.at].name || 'Unnamed trail'; $('map-more').textContent = l ? [sort(l), `${Math.round(l.length).toLocaleString()} m, ↑ ${l.rise} m`, `${l.minutes} min`].join(' · ') : about(core.map, this.at); $('map-go').textContent = l ? 'Board' : 'Ride';
+    const l = this.lift && lifts[this.at - LIFT]; $('map-name').textContent = l ? l.name : trails[this.at].name || 'Unnamed trail'; const been = !l && this.ridden(trails[this.at].name); $('map-count').textContent = this.tally(); $('map-more').textContent = l ? [sort(l), `${Math.round(l.length).toLocaleString()} m, ↑ ${l.rise} m`, `${l.minutes} min`].join(' · ') : about(core.map, this.at) + (been === undefined || been === false ? '' : ` · ridden ${date(been)}`); $('map-go').textContent = l ? 'Board' : 'Ride';
   }
 }
+/** A day by its number, such as 31 Dec 2026 */
+export const date = day => new Date(day * 864e5).toLocaleDateString([], { timeZone: 'UTC', day: 'numeric', month: 'short', year: 'numeric' });
 /** The facts about a trail and the run it is part of */
 export const about = (map, i) => { const t = map.trails[i], n = x => Math.round(x).toLocaleString(); return [RATES[RATE[t.rate]] + (t.glade ? ', glade' : t.park ? ', park' : t.bumps ? ', moguls' : ''), `${n(t.len)} m, ↓ ${n(t.drop)} m`, `run ${(t.run.len / 1000).toFixed(1)} km, ↓ ${n(t.run.drop)} m`, t.run.up].filter(Boolean).join(' · '); };

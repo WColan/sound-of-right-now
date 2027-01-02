@@ -1,6 +1,7 @@
 // The fifteen lifts, on their real lines and towers, turning at their real speeds.
+import { CAST, slot, worth } from './view.js';
 import { BufferAttribute, BufferGeometry, DynamicDrawUsage, Group, InstancedMesh, Matrix4, Mesh, Quaternion, ShaderMaterial, Vector3 } from 'three';
-import { GLSL, U } from './light.js';
+import { GLSL, U, LEAN } from './light.js';
 import { DARK, Mold, STEEL, WARM, WOOD, col, solid } from './mold.js';
 
 const STEP = 5, HIGH = 10.5, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), UP = new Vector3(0, 1, 0);
@@ -32,7 +33,7 @@ export class Lifts extends Group {
       this.ends(o); return o;
     });
     { const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array(rope.p), 3)); g.setAttribute('aD', new BufferAttribute(new Float32Array(rope.d), 4)); g.setIndex(rope.ix); const m = new Mesh(g, this.rope); m.frustumCulled = false; m.renderOrder = 3; this.add(m); }
-    const make = f => { const m = new Mold().at({ x: 0, y: 0, z: 0, dx: 0, dz: 1, v: 0, cap: .8 }); f(m); return m.done(); }, put = (g, list) => { const m = new InstancedMesh(g, this.many, list.length); list.forEach((x, i) => m.setMatrixAt(i, x)); m.frustumCulled = false; this.add(m); };
+    const make = f => { const m = new Mold().at({ x: 0, y: 0, z: 0, dx: 0, dz: 1, v: 0, cap: .8 }); f(m); return m.done(); }, put = (g, list) => { const m = new InstancedMesh(g, this.many, list.length); list.forEach((x, i) => m.setMatrixAt(i, x)); m.frustumCulled = false; this.add(m); (this.fixed ??= []).push({ m, list }); };
     put(make(m => m.tube([0, 0, 0], [0, 1, 0], .36, .25, STEEL, { sides: 12, cap: 0 })), posts); put(make(m => { m.box([0, .28, 0], [2.95, .15, .17], STEEL); for (const e of [-2.6, 2.6]) { m.box([e, .06, 0], [.08, .10, 1.15], DARK); for (const z of [-.95, -.55, -.15, .25, .65, 1.0]) m.tube([e - .05, -.06, z], [e + .05, -.06, z], .13, .13, DARK, { sides: 8, cap: 0 }); m.box([e * 1.12, .42, 0], [.18, .02, 1.1], STEEL); } }), heads);
     // Chairs of each width, and T-bars, wherever they are on their ropes
     this.sets = new Map(); for (const o of this.all) if (o.R) { const k = o.kind === 'tbar' ? 0 : o.seats; if (!this.sets.has(k)) this.sets.set(k, { most: 0, list: [] }); const s = this.sets.get(k); s.most += o.n; s.list.push(o); }
@@ -61,9 +62,14 @@ export class Lifts extends Group {
   next(o) { const k = Math.ceil((o.loop - o.run) / o.gap) % o.n; return k; }
   /** The lift whose foot is closest */
   nearest(x, z) { let best = null, least = 1e9; for (const o of this.all) { const l = Math.hypot(o.ax - x, o.az - z); if (l < least) { least = l; best = o; } } return [best, least]; }
-  move(dt) { for (const o of this.all) if (o.R) o.run = (o.run + o.rate * dt) % o.loop; }
-  update(cam, w, h) {
+  /** Which are stopped for wind. `on`: the one being ridden, which finishes first. */
+  wind(gust, stop, exposed, on) { for (const o of this.all) { o.hold = gust >= stop && exposed(o); if (o !== on) o.rate = o.hold ? 0 : o.speed; } }
+  move(dt) { for (const o of this.all) if (o.R) { o.run += o.rate * dt; if (o.run >= o.loop) { o.run -= o.loop; o.laps = (o.laps ?? 0) + 1; } } }
+  /** `seat`: told where each chair is as it is drawn */
+  update(cam, w, h, seat) {
     this.rope.uniforms.uSee.value.set(w, h, h / (2 * Math.tan(cam.fov * Math.PI / 360)));
-    for (const { mesh, list } of this.sets.values()) { let n = 0; const e = mesh.instanceMatrix.array; for (const o of list) { if (Math.min(Math.hypot(o.ax - cam.position.x, o.az - cam.position.z), Math.hypot(o.bx - cam.position.x, o.bz - cam.position.z)) - o.len / 2 > 2600) continue; for (let k = 0; k < o.n; k++) { const c = this.chair(o, k), a = Math.cos(c.turn), s = Math.sin(c.turn), i = n++ * 16; e[i] = a; e[i + 1] = 0; e[i + 2] = -s; e[i + 3] = 0; e[i + 4] = 0; e[i + 5] = 1; e[i + 6] = 0; e[i + 7] = 0; e[i + 8] = s; e[i + 9] = 0; e[i + 10] = a; e[i + 11] = 0; e[i + 12] = c.x; e[i + 13] = c.y; e[i + 14] = c.z; e[i + 15] = 1; } } mesh.count = n; mesh.instanceMatrix.clearUpdateRanges(); mesh.instanceMatrix.addUpdateRange(0, n * 16); mesh.instanceMatrix.needsUpdate = true; }
+    // Towers stand still, so those near enough for a shadow are only put first again after a while on the way
+    if (!this.by || Math.hypot(this.by.x - cam.position.x, this.by.z - cam.position.z) > 30) { this.by = { x: cam.position.x, z: cam.position.z }; for (const { m, list } of this.fixed) { const e = m.instanceMatrix.array, had = { n: 0, near: 0 }; for (const x of list) x.toArray(e, slot(had, Math.hypot(x.elements[12] - this.by.x, x.elements[14] - this.by.z) < CAST + 30, [[e, 16]]) * 16); m.userData.near = had.near; m.instanceMatrix.needsUpdate = true; } }
+    for (const { mesh, list } of this.sets.values()) { const e = mesh.instanceMatrix.array, had = { n: 0, near: 0 }, lists = [[e, 16]]; for (const o of list) { if (Math.min(Math.hypot(o.ax - cam.position.x, o.az - cam.position.z), Math.hypot(o.bx - cam.position.x, o.bz - cam.position.z)) - o.len / 2 > 2600) continue; for (let k = 0; k < o.n; k++) { const c = this.chair(o, k); seat?.(o, k, c); const how = worth(c.x, c.y - 1.5, c.z, 4, LEAN ? 1000 : 1700); if (!how) continue; const a = Math.cos(c.turn), s = Math.sin(c.turn), i = slot(had, how > 1, lists) * 16; e[i] = a; e[i + 1] = 0; e[i + 2] = -s; e[i + 3] = 0; e[i + 4] = 0; e[i + 5] = 1; e[i + 6] = 0; e[i + 7] = 0; e[i + 8] = s; e[i + 9] = 0; e[i + 10] = a; e[i + 11] = 0; e[i + 12] = c.x; e[i + 13] = c.y; e[i + 14] = c.z; e[i + 15] = 1; } } const { n } = had; mesh.count = n; mesh.userData.near = had.near; mesh.instanceMatrix.clearUpdateRanges(); mesh.instanceMatrix.addUpdateRange(0, n * 16); mesh.instanceMatrix.needsUpdate = true; }
   }
 }

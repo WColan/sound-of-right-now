@@ -1,9 +1,12 @@
 // One save, which writes itself. It is kept on this device and, where the page runs inside Claude, in the artifact's own database too, under the player's own private part of it.
 // Everything in it can be put together with another copy in any order: settings by which is newer, Moments by their ids. What is deleted leaves a mark, so another device can't bring it back. Each deletion and each return from a copy adds one to `n`, and the higher number is right everywhere.
 import { best, better, keep, old } from './store.js';
+import { merge } from './log.js';
 const ID = /^[\w.~:@+-]{1,150}$/, JPG = /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/, TEXT = ['kind', 'name', 'hill', 'spot', 'from', 'tz', 'weather', 'moon', 'music', 'doing'], NUMS = ['at', 'lat', 'lon', 'face'], thing = v => typeof v === 'object' && !Array.isArray(v);
 /** What is remembered between visits, and what each may look like */
-const SETS = { kit: v => v === 0 || v === 1, face: v => Number.isInteger(v) && v >= 0 && v < 159, view: v => typeof v === 'string', sense: v => [0, 1, 2].includes(v), back: v => [0, 1, 2].includes(v), seen: thing, heard: thing };
+const SETS = { kit: v => v === 0 || v === 1, face: v => Number.isInteger(v) && v >= 0 && v < 159, view: v => typeof v === 'string', sense: v => [0, 1, 2].includes(v), back: v => [0, 1, 2].includes(v), seen: thing, heard: thing, log: thing, wear: v => Array.isArray(v) && v.length === 8 && v.every(n => Number.isInteger(n) && n >= 0 && n < 64) };
+/** Kept by putting both together, not by which is newer */
+const BOTH = { log: merge };
 const get = (k, or) => { try { return JSON.parse(localStorage.getItem(k)) ?? or; } catch { return or; } }, put = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } }, wait = ms => new Promise(r => setTimeout(r, ms)), same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 /** Pictures are too big for the small store, so they have one of their own. Memory stands in where a browser won't allow it. */
@@ -44,7 +47,7 @@ export class Save {
     for (const m of c.moments) { const t = tidy(m); if (!t || t.gone) continue; const jpg = c.pics?.[t.id]; if (typeof jpg === 'string' && JPG.test(jpg)) await this.pics.set(t.id, jpg); else delete t.pic; const mine = this.list[t.id]; delete t.n; if (mine?.gone) t.n = mine.n + 1; if (this.take(t)) n++; } this.write(); put('sugarloaf:set', this.set); this.on(); this.soon(); return n;
   }
   /** Settings from another copy, each kept if it is newer. A clock running ahead can't win for ever. */
-  settle(set) { let any = false; for (const k in set ?? {}) { const o = set[k]; if (!Object.hasOwn(SETS, k) || !o || !Number.isFinite(o.at) || o.v === undefined || o.v === null || !SETS[k](o.v)) continue; const at = Math.min(o.at, Date.now()); if (at > (this.set[k]?.at ?? 0)) { this.set[k] = { v: o.v, at }; any = true; } } if (any) put('sugarloaf:set', this.set); return any; }
+  settle(set) { let any = false; for (const k in set ?? {}) { const o = set[k]; if (!Object.hasOwn(SETS, k) || !o || !Number.isFinite(o.at) || o.v === undefined || o.v === null || !SETS[k](o.v)) continue; const at = Math.min(o.at, Date.now()), mine = this.set[k]; if (Object.hasOwn(BOTH, k)) { const v = BOTH[k](mine?.v, o.v); if (!same(v, mine?.v)) { this.set[k] = { v, at: Math.max(at, mine?.at ?? 0) }; any = true; } continue; } if (at > (this.set[k]?.at ?? 0)) { this.set[k] = { v: o.v, at }; any = true; } } if (any) put('sugarloaf:set', this.set); return any; }
 
   // ---- The other place it is kept
   at(box, id) { return this.far.collection(`${this.root}/${box}`).doc(id); }

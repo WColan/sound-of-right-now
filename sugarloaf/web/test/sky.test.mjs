@@ -1,0 +1,4 @@
+// The sky answers the music. Run with: npm test
+import { test } from 'node:test'; import assert from 'node:assert/strict'; globalThis.matchMedia ??= () => ({ matches: false }); const { Sky } = await import('../src/sky.js');
+test('each note is given a place in the sky, and fades', () => { const s = new Sky(), at = d => { s.update(800); return s.u.uQ.value; }; assert.equal(at(), 0); s.note({ role: 1, midi: 50, az: .4, level: .6, id: 1 }, -1); s.note({ role: 2, midi: 74, az: -.3, level: .6, id: 2 }, -.1); assert.equal(at(), 2); assert.ok(s.u.uN.value[0].w > .5 && s.u.uN.value[0].y > 0 && s.u.uK.value[0].z > 0);
+  assert.ok(s.u.uSwell.value.y > .05 && s.u.uSwell.value.z > .2, 'chord and melody'); s.notes.forEach(e => { e.at -= 20; }); assert.equal(at(), 0); assert.equal(s.u.uSwell.value.z, 0); });

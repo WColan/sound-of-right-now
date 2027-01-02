@@ -1,0 +1,45 @@
+// The mountain's working day: groomers at night, the first chair and the last, patrol coming down behind everybody, and wind that stops the high lifts.
+import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, Group, Mesh, Points, ShaderMaterial } from 'three';
+import { GLSL, U } from './light.js';
+import { DARK, Mold, STEEL, WARM, col, solid } from './mold.js';
+import { Rider } from './rider.js';
+import { shuffle } from './people.js';
+import { riding } from './traffic.js';
+/** Hours since midnight at a place, by its own clock */
+export function hour(ms, tz) { try { const [h, m] = new Date(ms).toLocaleTimeString('en-GB', { timeZone: tz, hour: '2-digit', minute: '2-digit' }).split(':').map(Number); return h % 24 + m / 60; } catch { const d = new Date(ms); return d.getHours() + d.getMinutes() / 60; } }
+/** What is special about getting on a lift now. The first is at 8:30 and the last at 3:50. */
+export const chair = h => h >= 8.25 && h < 9 ? ['first-chair', 'First chair'] : h >= 15.6 && h < 16 ? ['last-chair', 'Last chair'] : null;
+/** The lifts that reach up out of the trees stop for wind, at gusts of `STOP` metres a second */
+export const STOP = 25, exposed = (lift, height) => lift.kind !== 'carpet' && height(...lift.b) > 1050;
+/** Trails a groomer would be on tonight */
+export const tonight = (trails, day, n) => shuffle(trails.map((t, i) => i).filter(i => { const t = trails[i]; return t.name && t.rate < 2 && !t.glade && !t.back && !t.bumps && t.len > 600; }), day).slice(0, n);
+const CATS = 8, PACE = 4.2, NIGHT = -5, GAP = 210, SWEEP = 12.5, OUT = [15.8, 16.8];
+
+function cat(m) { const R = col('#c23a2b', 10), T = col('#17181a'); m.box([0, 1.15, .1], [1.05, .32, 2.0], R); m.box([0, 1.95, -.75], [.92, .62, .85], R); m.box([0, 2.62, -.75], [.98, .07, .92], DARK); for (const s of [-1, 1]) { m.box([s * 1.45, .55, 0], [.52, .48, 2.35], T); m.quad([s * .935, 1.65, -1.5], [s * .935, 1.65, 0], [s * .935, 2.4, 0], [s * .935, 2.4, -1.5], WARM, { f: 4, cap: 0, e: .55 }); m.ball([s * .7, 2.75, -1.55], .11, [1, .95, .82], { e: 1.5, cap: 0 }); m.ball([s * .8, 1.25, -2.0], .10, [1, .95, .82], { e: 1.5, cap: 0 }); } m.quad([-.8, 1.7, -1.61], [.8, 1.7, -1.61], [.8, 2.45, -1.61], [-.8, 2.45, -1.61], WARM, { f: 4, cap: 0, e: .55 }); m.box([0, .55, -3.0], [2.35, .50, .10], col('#d8b13a', 10), { cap: 0 }); for (const s of [-1, 1]) m.box([s * .6, .7, -2.5], [.07, .07, .5], STEEL); m.box([0, .42, 2.95], [2.3, .25, .38], T); m.box([0, .10, 3.55], [2.3, .05, .35], T); m.ball([0, 2.82, -.2], .12, [1, .5, .08], { e: 1.6, cap: 0 }); }
+function sled(m) { const o = col('#e0702a', 10); m.box([0, .16, 0], [.30, .05, 1.0], o); for (const s of [-1, 1]) { m.box([s * .30, .24, 0], [.03, .10, 1.0], o); m.tube([s * .25, .25, -1.0], [s * .22, .85, -2.0], .02, .02, STEEL); } m.box([0, .27, .1], [.26, .08, .75], col('#8c2f2a')); for (const z of [-.3, .3]) m.box([0, .36, z], [.29, .012, .04], WARM, { cap: 0 }); }
+const POOL = [6, 9], pool = () => new ShaderMaterial({ transparent: true, depthWrite: false, blending: AdditiveBlending, uniforms: { ...U }, vertexShader: `attribute vec2 aQ;varying vec2 vQ;varying float vD;void main(){vQ=aQ;vec4 p=modelViewMatrix*vec4(position,1.);vD=-p.z;gl_Position=projectionMatrix*p;}`, fragmentShader: `precision highp float;varying vec2 vQ;varying float vD;${GLSL}void main(){float a=smoothstep(1.,.2,abs(vQ.x))*smoothstep(0.,.12,vQ.y)*pow(1.-vQ.y,1.6);gl_FragColor=vec4(vec3(1.,.92,.76)*a*.62*exp(-vD*uAir.x*.8)*(.9+.1*vn(vQ*30.)),1.);}` });
+
+export class Resort extends Group {
+  constructor(core, glow) {
+    super(); this.core = core; const m = new Mold().at({ x: 0, y: 0, z: 0, dx: 0, dz: 1, v: .5, cap: 0 }), mat = solid(); cat(m); const g = m.done(); this.beam = pool();
+    this.cats = Array.from({ length: CATS }, () => { const o = new Mesh(g, mat), P = new BufferGeometry(), [a, b] = POOL, q = [], ix = []; for (let j = 0; j <= b; j++) for (let i = 0; i <= a; i++) q.push(i / a * 2 - 1, j / b); for (let j = 0; j < b; j++) for (let i = 0; i < a; i++) { const k = j * (a + 1) + i; ix.push(k, k + 1, k + a + 1, k + 1, k + a + 2, k + a + 1); } P.setAttribute('position', new BufferAttribute(new Float32Array((a + 1) * (b + 1) * 3), 3)); P.setAttribute('aQ', new BufferAttribute(new Float32Array(q), 2)); P.setIndex(ix); o.light = new Mesh(P, this.beam); o.light.frustumCulled = false; o.light.renderOrder = 10; o.rotation.order = 'YXZ'; o.visible = o.light.visible = false; this.add(o, o.light); return o; });
+    const G = new BufferGeometry(); G.setAttribute('position', new BufferAttribute(new Float32Array(CATS * 9), 3)); G.setAttribute('aG', new BufferAttribute(new Float32Array(Array.from({ length: CATS }, () => [1, .93, .78, 5.5, 1, .93, .78, 5.5, 1, .5, .1, 4]).flat()), 4)); this.dots = new Points(G, glow); this.dots.frustumCulled = false; this.dots.renderOrder = 11; this.dots.visible = false; this.add(this.dots);
+    this.crew = [0, 1].map(() => { const r = new Rider(1); r.wear.forEach((c, i) => c.copy(new Color(['#c81f2a', '#f2f2f2', '#17191d', '#c81f2a'][i]))); r.visible = false; this.add(r); return r; }); { const s = new Mold().at({ x: 0, y: 0, z: 0, dx: 0, dz: 1, v: .5, cap: 0 }); sled(s); this.sled = new Mesh(s.done(), mat); this.sled.rotation.order = 'YXZ'; this.sled.visible = false; this.add(this.sled); } this.sweep = null; this.wait = 20;
+  }
+  open(day) { this.sweep = null; const T = this.core.map.trails; tonight(T, day, CATS).forEach((i, k) => { Object.assign(this.cats[k], { lane: i + 1, len: T[i].len, start: k * 137, held: 0, yaw: null }); }); }
+  /** Up and down a trail, a little over each time */
+  drive(o, t, dt, S) {
+    const { core } = this, near = Math.hypot(o.position.x - S.x, o.position.z - S.z), sin = Math.sin(o.yaw ?? 0), cos = Math.cos(o.yaw ?? 0), ahead = -(S.x - o.position.x) * sin - (S.z - o.position.z) * cos; if (near < 24 && ahead > -4) o.held += dt; // waits for anyone in its way
+    const run = o.len - 40, way = (t + o.start - o.held) * PACE, leg = Math.floor(way / run), back = ((leg % 2) + 2) % 2, d = 20 + (back ? run - (way - leg * run) : way - leg * run), p = core.spot(o.lane, d, 0), u = Math.max(-p.half + 4, Math.min(p.half - 4, (((leg % 5) + 5) % 5 - 2) * 4.4)), x = p.x - p.wz * u, z = p.z + p.wx * u, to = Math.atan2(-p.wx, -p.wz) + (back ? Math.PI : 0); let q = to - (o.yaw ?? to); q -= Math.round(q / 6.2832) * 6.2832; o.yaw = (o.yaw ?? to) + q * (1 - Math.exp(-dt / .9));
+    const s = Math.sin(o.yaw), c = Math.cos(o.yaw), h = (a, b) => core.height(x + c * a - s * b, z - s * a - c * b); o.position.set(x, (h(0, 2) + h(0, -2)) / 2, z); o.rotation.set(Math.atan2(h(0, 2) - h(0, -2), 4), o.yaw, Math.atan2(h(1.4, 0) - h(-1.4, 0), 2.8));
+    if (near < 700) { const [A, B] = POOL, a = o.light.geometry.attributes.position; for (let j = 0, k = 0; j <= B; j++) for (let i = 0; i <= A; i++, k++) { const f = 3.4 + j / B * 24, r = (i / A * 2 - 1) * (2.2 + j / B * 6.5), X = x + c * r - s * f, Z = z - s * r - c * f; a.setXYZ(k, X, core.height(X, Z) + .10, Z); } a.needsUpdate = true; } o.light.visible = near < 700;
+  }
+  pose(r, x, z, wx, wz, v, lean, dt) { const s = riding(this.core, x, z, wx, wz, v, lean); r.pose(s, dt); r.visible = true; return s.y; }
+  /** S: the rider. alt: the Sun. h: the hour. say: the patrol has something to tell anyone they pass. */
+  tick(dt, S, alt, h, { say, live }) {
+    const night = alt < NIGHT, t = Date.now() / 1000 % 864e3; this.dots.visible = night; const D = this.dots.geometry.attributes.position; this.cats.forEach((o, k) => { o.visible = night && !!o.len; if (!o.visible) { o.light.visible = false; return; } this.drive(o, t, dt, S); const s = Math.sin(o.yaw), c = Math.cos(o.yaw); [[-.7, 2.75, 1.6], [.7, 2.75, 1.6], [0, 2.85, .2]].forEach(([a, y, f], i) => D.setXYZ(k * 3 + i, o.position.x + c * a - s * f, o.position.y + y, o.position.z - s * a - c * f)); }); if (night) D.needsUpdate = true;
+    const w = this.sweep; if (!w) { if (!live || h < OUT[0] || h > OUT[1] || S.out > 2 || S.foot > .5) return; const i = S.trail, T = this.core.map.trails[i]; if (!T || T.glade || T.len - S.at < 250) return; this.wait -= dt; if (this.wait > 0) return; this.sweep = { lane: i + 1, len: T.len, d: Math.max(5, S.at - GAP), t: 0, said: false }; this.wait = 240; return; }
+    w.t += dt; w.d += SWEEP * dt; if (w.d > w.len - 4) { this.sweep = null; for (const r of this.crew) r.visible = false; this.sled.visible = false; return; }
+    this.crew.forEach((r, k) => { const d = Math.max(2, w.d - k * 9), a = d / 17 + k * 2, p = this.core.spot(w.lane, d, 0), room = Math.min(7, p.half * .5), u = Math.sin(a) * room, side = Math.cos(a) * room / 17, x = p.x - p.wz * u, z = p.z + p.wx * u, l = Math.hypot(1, side), wx = (p.wx - p.wz * side) / l, wz = (p.wz + p.wx * side) / l, y = this.pose(r, x, z, wx, wz, SWEEP, -Math.sin(a) * .55, dt); if (k) { const X = x - wx * 2.7, Z = z - wz * 2.7, h = this.core.height(X, Z); this.sled.visible = true; this.sled.position.set(X, h, Z); this.sled.rotation.set(Math.atan2(y - h, 2.7), Math.atan2(-wx, -wz), 0); } if (!k && !w.said && Math.hypot(x - S.x, z - S.z) < 26) { w.said = true; say(); } });
+  }
+}

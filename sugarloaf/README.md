@@ -34,10 +34,44 @@ Kickers, rails, notes and people are added by the game and laid out again each l
 
 A free ride starts on foot at the base, facing the summit. Every trail and all the woods between them are open, and one ride goes on for as long as you like. The only limit is the edge of the measured ground, shown as `Edge of map` from 160 m away.
 
-- **Lifts** (C) lists all 15, nearest first. Choosing one goes to its foot and onto the next chair. The ride takes as long as the real one. Holding Shift, the left trigger (ZL) or the button on screen speeds it up, and Skip goes straight to the top. On a lift, top right is its name, seats, heights and time left.
+- **Lifts** (C) lists all 15, nearest first. Choosing one goes to its foot and onto the next chair. The ride takes as long as the real one. Holding Shift, the left trigger (ZL) or the button on screen speeds it up, and Skip goes straight to the top. Lifts are ridden with skis or board on: glide or stop within 24 m of the foot of one and choose it. At the top the rider glides clear and stops, still wearing them. On a lift, top right is its name, seats, heights and time left.
 - **Trail map** (M) shows every trail, every lift, and where you are. Choosing a trail starts at its top.
 - **The trail you are on** and its rating are always top right. Off the trails it is the nearest one, with how far away. Tapping it opens the trail map.
 - Start, in the menu, can be Base or Top of a trail.
+
+## Snow today
+
+Worked out from the last 72 hours of readings at the summit: snowfall, rain, temperature and wind. The menu names it (Powder, Packed powder, Windblown, Hard packed, Icy, Wet snow) with the new snow in centimetres.
+
+- **Powder** lies deepest in the woods and on trails that are not groomed. Groomed trails are cleared at 4:00, and what falls after that lies on them too. In deep snow a rider floats with speed, turns wider and lands softer.
+- **Moguls**: turns that fall in with the bumps carry a rider through. Going straight at them loses speed. Six or more in a row are counted.
+- **Hard snow** holds an edge less well, and **wet snow** is slower.
+
+`?snow=fresh,since,hard,wet,blown` sets it, for tests.
+
+## Runs, log and trail map
+
+A run ends near the foot of a lift, or on boarding one. Its trails, vertical, distance, time, top speed, powder, moguls, best trick, falls and new trails are shown once the rider has stopped. Runs under 80 m of vertical are not shown.
+
+`Log`, in the menu, has trails ridden, vertical, runs, days, things found and who you have ridden with. On the trail map, ridden trails are drawn thicker, with the date. The log is saved with everything else, and two devices are added together.
+
+## Hidden things
+
+Ten things stand off the trails. Coming close keeps each in Moments.
+
+## The resort's day
+
+By the clock there.
+
+| | |
+|---|---|
+| 8:15 to 9:00 | First chair |
+| 15:36 to 16:00 | Last chair. Lifts can still be ridden after it |
+| 15:48 to 16:48 | Ski patrol comes down behind you, with a sled |
+| From sunset | String lights, a big fire, people and a guitar in the village |
+| Night | Eight groomers at work on groomed trails |
+
+Lifts that reach high ground stop for wind when the summit gusts over 25 m/s (90 km/h), shown as `Wind hold`. Groomers stop for anyone near. Neither they nor the hidden things can be collided with.
 
 ## Uphill
 
@@ -69,11 +103,29 @@ About 880 people stand and sit around the mountain, no two the same, and a diffe
 
 Anyone can be asked to ride with you: stand near them and choose Invite. About one in eight says no, and means it for ten minutes. Up to four come along. Each has their own way of riding, on skis or a snowboard: straight and fast, long carves, short turns, slow and careful, and so on. They follow where you go, wait when you stop, catch up when they are left behind, take the lift with you (one beside you, the rest on the next chairs) and sit down at a fire when you do. The menu lists the group and how each of them rides. To part, choose Say goodbye there or beside them. Going back to the title ends the group. Timed runs and races are ridden without them, and they never change your own run.
 
+Ten of them, the same ten as in SNOW, each have one thing they would like to do with you: Ines, Otto, Pip, Marguerite, Dev, Carol, Anselm, Juno, Bo and Wren. They wait near a lift, a telescope or a seat. What it is and how far along it is are shown top right. It can't be failed, and ends when you have both stopped. Some need the Sun or a planet to be up, and are only asked then. After that they come along whenever they are asked. All ten give a board pattern.
+
 On a lift there is someone new beside you each time, with more than 40 conversations between them, taken in order so that none repeats until all have been heard. Some are parts of one story, told by different people.
+
+People can be talked to on foot, stopped, or going by at under 14 km/h, with skis or board on.
+
+Up to 190 others ski and ride too, most of them from late morning to early afternoon. They come down the trails, wait in line and take the lifts. They steer round you, and are not there in timed runs.
 
 ## Amos
 
 Amos the Moose says hello at the base and walks about there. He stops for anyone who comes near, waves at riders going past, and has something to say about the mountain and today's weather. The model is made for this game (`web/src/amos.js`).
+
+Each day he has three requests, chosen from the day, the weather and what has not been ridden yet. They are listed in the menu. All three on one day give a scarf pattern for the board, and three such days give antlers for the helmet.
+
+## Rider
+
+`Rider`, in the menu, has colours for the jacket, trousers, helmet and snowboard or skis, and patterns for the snowboard or skis.
+
+## Picture
+
+Shadows from the Sun and Moon, light thrown up from snow, soft shade in corners, glow round bright things, and the Sun's rays. The lines in the day sky, the stars and the aurora follow the music.
+
+Needs WebGL 2 with half-float render targets. On a slow device the resolution comes down by itself, then the rays and the shade in corners are left out. Phones and tablets start a little less sharp, with smaller shadow maps, a simpler filter on the snow, and plainer roofs, trees and people in the distance, and the level a device can keep up with is remembered on it. Chairs and people out of the picture are not drawn, apart from those near enough for their shadows to show.
 
 ## Conditions
 
@@ -91,6 +143,7 @@ Always Sugarloaf's, wherever the player is. The device's location is never asked
 | Grab | J K L U I O | Swipe while holding | X Y B, with LB / L1 for more | Y X A, with L for more |
 | Boost | E | Button | RB / R1 | R |
 | Stop on the left edge, the right edge |  |  | Left trigger, right trigger | ZL, ZR |
+| Talk, board a lift, when slow or stopped | E, F | Buttons | A / ✕, B / ○ | A, B |
 | Skins on, off | T, when stopped | Button | X / □, when stopped | Y, when stopped |
 | Radio off | Q | Button | Menu | Menu |
 | Speed up a lift | Hold Shift | Hold button | Either trigger | ZL or ZR |
@@ -118,7 +171,7 @@ The triggers go by how far they are pressed: a little holds a skid that takes of
 
 A small thumb movement is a slight lean. A still or shaky thumb is smoothed, a quick one is not, and coming back from a lean takes less travel than going into it. Turns are sharp when slow and longer at speed, for every kind of control.
 
-The camera keeps its height above the slope, so the way ahead stays in sight on steep ground. The right stick sets how fast the view turns: a small push for a small look, a full push to go round in about two seconds. After letting go the view stays for a moment and then returns gently. `Camera speed` (Slow, Normal, Fast) and `Camera returns` (Soon, Later, Never) are in the menu. The views are Standard, High and Close. All three choices are saved.
+The camera keeps its height above the slope, so the way ahead stays in sight on steep ground. The right stick sets how fast the view turns: a small push for a small look, a full push to go round in about two seconds. A drag takes the view along with the finger, sideways and up and down: drag down to look up. A finger that leaves the screen still moving lets the view run on a little. After letting go the view stays for a moment and then returns gently. On foot it stays where it was put, trails slightly behind the walker, and comes closer where the snow is in the way. Walking goes by how far the stick is pushed, the same in every direction, and turns in an arc. `Camera speed` (Slow, Normal, Fast) and `Camera returns` (Soon, Later, Never) are in the menu. The views are Standard, High and Close. All three choices are saved.
 
 Stopping throws the skis or board across on the side already being turned to, or on the side the rider is heading.
 
@@ -146,8 +199,16 @@ venv/bin/python data/bake.py src look    # Writes the two files, and pictures to
 | `web/src/people.js`, `chats.js`, `group.js` | Who there is, conversations on the lift, and the group |
 | `core/src/course.rs` | The day's ramps, rails, notes and people |
 | `core/src/ride.rs` | Riding, as in SNOW, with the whole mountain open |
-| `web/src/ground.js` `plants.js` `village.js` | Snow and distance, trees, buildings |
+| `web/src/cards.js` | Pictures of the near trees, taken at the start from three heights, which stand in for the far ones and cast the near ones' shadows on phones. Also the drawing of bare twigs |
+| `web/src/ground.js` `plants.js` `village.js` | Snow and distance, trees (chosen a few rows per frame; snow on them by height, `LADEN`, the same near and far), buildings |
+| `web/src/traffic.js` | The others on the trails, in line and on the lifts |
+| `web/src/light.js` `sunmap.js` `picture.js` | Light and noise shared by everything, shadows, and the finished picture |
+| `web/src/pace.js` `view.js` | How sharp to draw, and which chairs and people are worth drawing |
 | `web/src/lifts.js` `signs.js` `map.js` | Lifts, trail signs, trail map |
+| `web/src/snow.js` | Today's snow, from the readings |
+| `web/src/log.js` `asks.js` | What has been ridden, and Amos's requests |
+| `web/src/invite.js` `together.js` | What the ten ask, and riding it with them |
+| `web/src/finds.js` `evening.js` `resort.js` | Hidden things, the village evening, the resort's day |
 | `web/src/radio.js` | The radio at the summit |
 | `web/src/amos.js` | Amos |
 | `web/src/here.js` | Sugarloaf's conditions |
@@ -158,7 +219,7 @@ The rest is described in [SNOW's README](../ride/README.md).
 
 ## Tests
 
-`npm test` checks that every script can be read, that conditions are only ever Sugarloaf's, touch and controller input, the camera, the radio and saves. `cd core && cargo test --release` rides the trails, and wanders far from them.
+`npm test` checks that every script can be read, that conditions are only ever Sugarloaf's, touch and controller input, the camera, how sharp to draw, the radio, saves, the snow, the log, requests, invitations, the resort's day, other skiers, and that the sky follows the music. `cd core && cargo test --release` rides the trails, and wanders far from them.
 
 ## Sources
 
