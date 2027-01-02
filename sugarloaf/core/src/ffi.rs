@@ -185,6 +185,8 @@ pub unsafe extern "C" fn ride_trees_rows(g: *mut Game, x: f32, z: f32, r: f32, f
 /// Twelve numbers, in the order of `Ride`
 #[no_mangle] pub unsafe extern "C" fn drive_want(d: *mut Drive) -> *mut f32 { &mut (*d).want as *mut Ride as *mut f32 }
 #[no_mangle] pub unsafe extern "C" fn drive_event(d: *mut Drive, n: *mut now::Now, kind: i32, a: f32, b: f32, c: f32) { if let Some(e) = &(*n).e { (*d).event(e, kind, a, b, c); } }
+/// Which area's tune the music plays from now on (see tunes.rs)
+#[no_mangle] pub unsafe extern "C" fn drive_area(d: *mut Drive, n: *mut now::Now, area: i32) { let d = &mut *d; d.area = area.clamp(0, crate::tunes::AREAS as i32 - 1) as u8; if let Some(e) = &mut (*n).e { d.give(e); } }
 /// In place of `now_render`
 #[no_mangle] pub unsafe extern "C" fn drive_render(d: *mut Drive, n: *mut now::Now) { let n = &mut *n; if let Some(e) = &mut n.e { (*d).render(e, &mut n.l, &mut n.r); } else { n.l.fill(0.0); n.r.fill(0.0); } }
 /// Seconds into the beat, and how long a beat is
