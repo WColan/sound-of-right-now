@@ -268,16 +268,19 @@ fn arc(kind: usize, x: f32) -> f32 {
     }
 }
 
-pub struct Composer { pub sense: Sense, pub ch: Chapter, place: u64, last_bed: Vec<i32> }
+/// `tune`, when a host sets one (see `Engine::set_tune`), is told in place of the place's own theme in every chapter planned from then on.
+pub struct Composer { pub sense: Sense, pub ch: Chapter, place: u64, last_bed: Vec<i32>, pub tune: Option<Vec<Tone>> }
 
 impl Composer {
     pub fn new(sense: Sense, idx: i64) -> Composer {
         let [a, b] = cell(sense.lat, sense.lon, 0.1);
         let place = hash(&[7, a, b]);
         let ch = Self::plan(&sense, place, idx);
-        Composer { sense, ch, place, last_bed: vec![] }
+        Composer { sense, ch, place, last_bed: vec![], tune: None }
     }
-    pub fn next_chapter(&mut self, sense: Sense) { self.sense = sense; self.ch = Self::plan(&self.sense, self.place, self.ch.idx + 1); self.last_bed.clear(); }
+    pub fn next_chapter(&mut self, sense: Sense) { self.sense = sense; self.ch = Self::plan(&self.sense, self.place, self.ch.idx + 1); self.last_bed.clear(); if let Some(t) = &self.tune { self.ch.theme = t.clone(); } }
+    /// A phrase written again, as `phrase` would, leaving the voicing of what follows as it was
+    pub fn retell(&mut self, p: usize) -> Vec<Ev> { let bed = self.last_bed.clone(); let ev = self.phrase(p); self.last_bed = bed; ev }
     pub fn phrase_len(&self) -> f64 { self.ch.beat * (self.ch.beats * self.ch.bars) as f64 }
 
     fn plan(s: &Sense, place: u64, idx: i64) -> Chapter {
