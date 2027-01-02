@@ -2,7 +2,7 @@
 
 Sugarloaf Mountain in Maine, playable. Riding, people and music come from [SNOW](../ride), and the music engine from [Sound of Now](../now). The ground, trails, lifts and buildings are the real ones.
 
-It is separate from SNOW: its own folder, engine and save. It reads `now/` when built and changes nothing there or in `ride/`. It is at https://snow-loaf.vercel.app, put there with `sh deploy.sh sugarloaf` from the top of the repository.
+It is separate from SNOW: its own folder, engine and save. It reads `now/` when built and changes nothing in `ride/`. The one thing it asks of Sound of Now's engine that the others don't is `Engine::set_tune`, to give it the tune it tells. It is at https://snow-loaf.vercel.app, put there with `sh deploy.sh sugarloaf` from the top of the repository.
 
 ## Run
 
@@ -13,7 +13,7 @@ npm install
 npm run dev      # http://localhost:5292
 ```
 
-`?trail=Tote Road` starts at the top of a trail. `&mode=free|trial|race|tricks` chooses the mode. `&auto` lets the rider steer themself. `&still` stops the clock, for tests that step time with `ride.tick(ms)`.
+`?trail=Tote Road` starts at the top of a trail. `&mode=free|trial|race|tricks` chooses the mode. `&auto` lets the rider steer themself. `&still` stops the clock, for tests that step time with `ride.tick(ms)`. `?tunes` names the tune each time it changes.
 
 ## The mountain
 
@@ -137,6 +137,14 @@ In free ride, coasting up takes speed. From 54 km/h a rider climbs 7 to 8 m, fro
 - **Skins**: `Put on skins`, standing or stopped on snow. The skis stay on the snow and slide, the heels lift, and the poles are used in turn. A snowboard comes apart into two halves. Steeper slopes need crossing back and forth. Riding takes them off.
 
 Timed runs start at the top and keep SNOW's handling.
+
+## Music
+
+Sound of Now's, building with the ride, as in SNOW. Where SNOW has one tune for each mountain, Sugarloaf has one for each lift's area, and each trail plays its area's tune in its own way.
+
+- **Areas.** Trails are grouped by the lift they are reached by: Skyline (with Bateau), SuperQuad, King Pine, Timberline, Bucksaw (with West Mountain), Whiffletree (with Skidway, Sawduster, Snubber and the Moosecalator) and Double Runner. Every area's tune opens the same way, with the mountain's own phrase, and goes on to its own middle and ending, borrowed from a nearby part of the map. Skyline keeps the tune Sugarloaf always had.
+- **Difficulty.** A trail's rating colours its area's tune. Greens narrow the steps between notes, hold them and come home at the end. Blues are the tune as it is. Blacks widen the steps a little and cut the notes shorter. Double blacks widen them more, cut them shortest and turn the last line upside down. The rhythm and where each note falls stay the same, so the lights along every trail fit it.
+- **When it changes.** On a lift, as soon as you sit down, to its area's tune as it is. On a trail, once you have been on it for 4 s, so crossing a corner of one changes nothing. And at once on catching a light on a trail with another tune, so a caught note is always in the tune being played. The new tune is heard from the next note.
 
 ## Summit
 
@@ -289,6 +297,8 @@ venv/bin/python data/bake.py src look    # Writes the two files, and pictures to
 | `web/src/log.js` `asks.js` | What has been ridden, and Amos's requests |
 | `web/src/invite.js` `together.js` | What the ten ask, and riding it with them |
 | `web/src/finds.js` `evening.js` `resort.js` | Hidden things, the village evening, the resort's day |
+| `core/src/tunes.rs` `web/src/tunes.js` | A tune for each lift's area, coloured by a trail's rating, and which one is heard where |
+| `core/src/drive.rs` | The sounds of riding, and handing the engine the tune |
 | `web/src/radio.js` | The radio at the summit |
 | `web/src/amos.js` | Amos |
 | `web/src/here.js` | Sugarloaf's conditions |
@@ -299,7 +309,7 @@ The rest is described in [SNOW's README](../ride/README.md).
 
 ## Tests
 
-`npm test` checks that every script can be read, that conditions are only ever Sugarloaf's, touch and controller input, the camera, how sharp to draw, the radio, saves, the snow, the log, requests, invitations, the resort's day, other skiers, and that the sky follows the music. `cd core && cargo test --release` rides the trails, and wanders far from them.
+`npm test` checks that every script can be read, that conditions are only ever Sugarloaf's, touch and controller input, the camera, how sharp to draw, the radio, which tune is heard where, saves, the snow, the log, requests, invitations, the resort's day, other skiers, and that the sky follows the music. `cd core && cargo test --release` rides the trails, and wanders far from them.
 
 ## Sources
 
