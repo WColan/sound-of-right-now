@@ -39,6 +39,8 @@ A free ride starts on foot at the base, facing the summit. Every trail and all t
 - **Lifts** (C) lists all 15, nearest first. Choosing one goes to its foot and onto the next chair. The ride takes as long as the real one. Holding Shift, the left trigger (ZL) or the button on screen speeds it up, and Skip goes straight to the top. Lifts are ridden with skis or board on: glide or stop within 24 m of the foot of one and choose it. At the top the rider glides clear and stops, still wearing them. On a lift, top right is its name, seats, heights and time left.
 - **Trail map** (M) shows every trail, every lift, and where you are. Choosing a trail starts at its top. See [Runs, log and trail map](#runs-log-and-trail-map).
 - **The trail you are on** and its rating are always top right. Off the trails it is the nearest one, with how far away. Tapping it opens the trail map.
+- **Compass**, top middle: the points of the compass going by, and the bearing you are looking along, as `NW 326°`.
+- **Mini map** (H, or click the left stick): the ground round you from above, with the way you look at the top and `N` on the rim. Trails are in their sign colours as wide as they are, glades dashed, Nordic trails teal, lifts red, and the Outdoor Center a square. The pink arrow is you, pointing the way you face. Names are written along the lines, up to ten, the one underfoot in bold and always there. It shows 150 m, 300 m or 600 m to the edge: H goes on through them to off, clicking it goes through the three, and Settings has all four. Each device keeps its own choice: it starts on at 150 m on a computer and off on a phone or tablet, where it is smaller, under Menu, lets touches through, and is hidden while the controls are listed.
 - Start, in the menu, can be Base or Top of a trail.
 
 ## Snow today
@@ -59,7 +61,7 @@ A run ends near the foot of a lift, or on boarding one. Its trails, vertical, di
 
 An area counts as ridden after 150 m of vertical inside it in one run, on its trails or between them. Areas are counted apart from trails. `Ride` starts near the top of one. Off the trails, the name of the area is shown top right.
 
-Nordic trails start at the Outdoor Center, north of the village. They are groomed and mostly level: keep the tuck control held to skate. One counts once 60% of it has been skied, in any order and over as many outings as it takes until the page is closed. They are counted apart from the others. Choosing one on the map, or the Outdoor Center, puts skis on.
+Nordic trails start at the Outdoor Center, north of the village. They are groomed and mostly level: keep the tuck control held to skate. Each is groomed as Nordic trails are: corduroy down a skate lane in the middle, a classic track of two grooves each side of it, and a low ridge where the groomer's edge stops, with untouched snow beyond. The tracks can be seen from about 75 m away, and fresh snow softens them without filling them. One counts once 60% of it has been skied, in any order and over as many outings as it takes until the page is closed. They are counted apart from the others. Choosing one on the map, or the Outdoor Center, puts skis on.
 
 The trail map goes from the whole mountain to single trails. More names appear as it gets closer, and the ground is painted again as finely as it was measured.
 
@@ -191,7 +193,7 @@ Always Sugarloaf's, wherever the player is. The device's location is never asked
 | Group | Who is riding with you. Only there when there is someone |
 | Log | Amos's requests, and what has been ridden |
 | Moments | Pictures kept |
-| Settings | View, camera, the radio when it is on, controls, details and sources |
+| Settings | View, mini map, camera, the radio when it is on, controls, details and sources |
 | Save | Whether it is being kept, three slots, and copies |
 | Quit to title | Close, from the title |
 
