@@ -28,7 +28,7 @@ npm run dev      # http://localhost:5292
 | Buildings | 673 outlines | OpenStreetMap |
 | Woods, cleared snow, rock | Where they are in photographs from the air | USDA NAIP |
 
-Trail widths are measured from the photographs where the edges can be made out. Groomed trails are smoothed, mogul trails have bumps, and the woods thin out towards the snowfields. Building heights, colours and windows are estimates. Buildings can't be entered.
+Trail widths are measured from the photographs where the edges can be made out. Groomed trails are smoothed, mogul trails have bumps, and the woods thin out towards the snowfields. Building heights, colours and windows are estimates. Buildings can't be entered, save one.
 
 Kickers, rails, notes and people are added by the game and laid out again each local day. They are not the resort's own. The four terrain parks (Skybound, Spurline, Stomping Ground, Haywire) have the most.
 
