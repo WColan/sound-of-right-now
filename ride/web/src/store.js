@@ -1,11 +1,14 @@
 // Best results, and the run that set each best time, kept on this device. Courses last a day, and so do their ghosts.
-const P = 'ride:', get = k => { try { return JSON.parse(localStorage.getItem(P + k)); } catch { return null; } };
+import { inUse, named } from './slots.js';
+/** Where the save is: what its names start with, the first of them also its pictures' database, one name from before there was one save, and the slot in use */
+export const PLACE = { app: 'snow', boxes: ['snow', 'ride'], old: ['ride-pick'], n: inUse('snow') };
+const P = `${named('ride', PLACE.n)}:`, get = k => { try { return JSON.parse(localStorage.getItem(P + k)); } catch { return null; } };
 export const best = key => get(key);
 /** Courses last a day. One from the day before may still be going somewhere. */
 const today = () => Math.floor(Date.now() / 864e5); export const old = key => +key.split(':')[1] < today() - 2;
 export const better = (key, r, than) => !than || (/:(trial|race):/.test(key) ? r.v < than.v : r.v > than.v);
 export function keep(key, day, r) {
-  try { if (day) for (const k of Object.keys(localStorage)) { const d = k.startsWith(P) && +k.split(':')[2]; if (d && d < day - 1) localStorage.removeItem(k); } localStorage.setItem(P + key, JSON.stringify(r)); } catch { try { localStorage.setItem(P + key, JSON.stringify({ ...r, run: undefined })); } catch {} }
+  try { if (day) for (const k of Object.keys(localStorage)) { const d = /^ride(@\d)?:/.test(k) && +k.split(':')[2]; if (d && d < day - 1) localStorage.removeItem(k); } localStorage.setItem(P + key, JSON.stringify(r)); } catch { try { localStorage.setItem(P + key, JSON.stringify({ ...r, run: undefined })); } catch {} }
 }
 const KEYS = ['x', 'y', 'z', 'fx', 'fy', 'fz', 'ux', 'uy', 'uz', 'lean', 'crouch', 'flip', 'grab', 'rise', 'fell', 'snow', 'tuck', 'skid'], BIG = 8, HZ = 15;
 /** Writes down a run fifteen times a second */
