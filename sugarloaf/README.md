@@ -47,7 +47,7 @@ A free ride starts on foot at the base, facing the summit, with skis. A snowboar
 
 Worked out from the last 72 hours of readings at the summit: snowfall, rain, temperature and wind. The menu names it (Powder, Packed powder, Windblown, Hard packed, Icy, Wet snow) with the new snow in centimetres.
 
-- **Backwards**: half a turn in the air on skis lands facing back up the hill, and the ride goes on that way. Another half turn faces forward again. Braking, skating and slowing right down turn the skier round on the snow. On a snowboard it lands with the other foot in front, until another half turn or skating.
+- **Backwards**: half a turn in the air on skis lands facing back up the hill, and the skier then comes round on the snow to face forward. Holding the jump button puts that off, so another half turn can follow. On a snowboard it lands with the other foot in front, until another half turn or skating.
 - **Powder** lies deepest in the woods and on trails that are not groomed. Groomed trails are cleared at 4:00, and what falls after that lies on them too. In deep snow a rider floats with speed, turns wider and lands softer.
 - **Moguls**: turns that fall in with the bumps carry a rider through. Going straight at them loses speed. Six or more in a row are counted.
 - **Hard snow** holds an edge less well, and **wet snow** is slower.
