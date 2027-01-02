@@ -14,6 +14,8 @@ export const WALK = {
 };
 // Nintendo's letters sit the other way round: A is on the right and B at the bottom, X at the top and Y on the left
 const NINTENDO = /Vendor: 057e|^0?57e-|Nintendo|Joy-?Con|^Pro Controller|Switch/i, MARKS = { X: 'Y', Y: 'X', LB: 'L', RB: 'R', LT: 'ZL', '⧉': '−' };
+/** Safari, and everything on an iPhone, gives Nintendo's four buttons by the letters on them, where other browsers give them by where they are. Apple's own names end this way. One Joy-Con alone is held sideways, and is left as it comes. */
+const lettered = id => / Extended Gamepad$/.test(id) && NINTENDO.test(id) && !/Joy-?Con \((L|R)\)/i.test(id);
 const dead = v => Math.abs(v) < .12 ? 0 : Math.sign(v) * (Math.abs(v) - .12) / .88, smooth = (a, b, x) => { x = Math.min(1, Math.max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
 // Finer near the middle, more so at speed. `f`: 0 slow, 1 fast
 const soft = (x, f) => { const k = .74 - .10 * f; return x * (k + (1 - k) * x * x); };
@@ -121,7 +123,7 @@ export class Input {
     let pads = []; try { pads = [...navigator.getGamepads?.() || []].filter(Boolean); this.barred = ''; } catch (e) { this.barred = e.name; }
     this.pad = pads[0]?.id || ''; this.rs = [0, 0]; this.push = [0, 0]; this.pull = 0; /* the triggers: -1 left, 1 right */ let px = 0, py = 0;
     for (const p of pads) {
-      const b = n => p.buttons[n]?.value || (p.buttons[n]?.pressed ? 1 : 0), [ax, ay] = this.walk ? lean(p.axes[0] || 0, p.axes[1] || 0, .14, .94) : [dead(p.axes[0] || 0), dead(p.axes[1] || 0)], x = clamp(ax + b(15) - b(14)), y = clamp(ay + b(13) - b(12));
+      const swap = lettered(p.id), b = n => { const q = p.buttons[swap && n < 4 ? n ^ 1 : n]; return q?.value || (q?.pressed ? 1 : 0); }, [ax, ay] = this.walk ? lean(p.axes[0] || 0, p.axes[1] || 0, .14, .94) : [dead(p.axes[0] || 0), dead(p.axes[1] || 0)], x = clamp(ax + b(15) - b(14)), y = clamp(ay + b(13) - b(12));
       if (x || y || p.buttons.some(q => q.pressed)) { this.last = 'Controller'; this.live = p; }
       const [u, w] = round(p.axes[2] || 0, p.axes[3] || 0); if (u || w) { this.rs = [u, w]; this.last = 'Controller'; this.live = p; }
       if (x) px = x; if (y) { py = y; if (!this.walk) i.pitch = y; } if (x || y || u || w) this.push = [x || u, y || w];  { const l = b(6), r = b(7); if (l || r) this.pull = r - l; i.brake = Math.max(i.brake, l, r); if (Math.abs(r - l) > .06) i.edge = Math.sign(r - l); } const g = this.walk ? 0 : b(2) > .5 ? 1 : b(3) > .5 ? 2 : b(1) > .5 ? 5 : 0; if (g) i.grab = b(4) > .5 || b(5) > .5 ? { 1: 3, 2: 4, 5: 6 }[g] : g;

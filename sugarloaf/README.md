@@ -221,7 +221,7 @@ The camera keeps its height above the slope, so the way ahead stays in sight on 
 
 Stopping throws the skis or board across on the side already being turned to, or on the side the rider is heading.
 
-A controller is found once one of its buttons is pressed with the page in front. A Switch Pro Controller works by USB. Its buttons are shown by their own names, and in menus A chooses and B goes back. On the trail map a stick moves the ring, the triggers go closer and further, A rides or boards what is chosen, and B closes.
+A controller is found once one of its buttons is pressed with the page in front. A Switch Pro Controller works by USB. Its buttons are shown by their own names, and in menus A chooses and B goes back. Safari counts them by letter and other browsers by position; both are put right. On the trail map a stick moves the ring, the triggers go closer and further, A rides or boards what is chosen, and B closes.
 
 The menus work with arrow keys and with a controller. The controls are listed on screen for the first three starts on a device, and in the menu.
 
