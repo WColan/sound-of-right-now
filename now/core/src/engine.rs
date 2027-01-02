@@ -68,6 +68,16 @@ impl Engine {
         }
         e
     }
+    /// Tell `tune` in place of the place's own theme, or the place's own again with `None`: in the notes still to come of the
+    /// phrases already written, and in every chapter after. Only the parts that tell the theme are written again.
+    pub fn set_tune(&mut self, tune: Option<Vec<Tone>>) {
+        let told = |r: Role| matches!(r, Role::Lead | Role::Answer);
+        self.comp.ch.theme = tune.clone().unwrap_or_else(|| theme(&self.comp.sense)); self.comp.tune = tune;
+        let into = self.now - self.comp.ch.idx as f64 * CHAPTER; let pl = self.comp.phrase_len();
+        let from = ((into / pl).max(0.0) as usize).min(self.next_phrase);
+        let mut again: Vec<Ev> = (from..self.next_phrase).flat_map(|p| self.comp.retell(p)).filter(|e| told(e.role) && e.t >= into).collect();
+        self.queue.retain(|e| !told(e.role)); again.extend(self.queue.drain(..)); again.sort_by(|a, b| a.t.total_cmp(&b.t)); self.queue = again.into();
+    }
     pub fn set_output(&mut self, mode: i32) { self.phones = mode == 1; }
     pub fn set_world(&mut self, w: World) { self.world = w; self.sense_at = 0.0; }
 
@@ -286,3 +296,27 @@ mod ring_tests {
 
 #[allow(dead_code)]
 fn _i(_: Inst) {}
+
+#[cfg(test)]
+mod tune_tests {
+    use super::*;
+    use crate::scenes::SCENES;
+    fn notes(e: &Engine, role: bool) -> Vec<(i64, i32)> { e.queue.iter().filter(|v| matches!(v.role, Role::Lead | Role::Answer) == role).map(|v| ((v.t * 1000.0) as i64, v.midi as i32)).collect() }
+    #[test]
+    fn a_host_tune_is_told_at_once_and_in_every_chapter_after() {
+        let mut e = Engine::new(48000.0, SCENES[0].world(), 1798380060.0); for _ in 0..40 { e.block(); }
+        let (lead, rest) = (notes(&e, true), notes(&e, false));
+        let own = e.comp.ch.theme.clone(); e.set_tune(Some(own.clone()));
+        assert_eq!(notes(&e, true), lead, "the same tune again changes nothing"); assert_eq!(notes(&e, false), rest);
+        let mut other = own.clone(); let n = other.len(); other[n - 1].step += 3; other[n - 4].step -= 2;
+        e.set_tune(Some(other.clone()));
+        assert_eq!(notes(&e, false), rest, "only the parts that tell the theme are written again");
+        println!("{} theme notes queued", lead.len()); if lead.len() > 3 { assert_ne!(notes(&e, true), lead, "the new tune is heard"); }
+        assert!(e.queue.iter().zip(e.queue.iter().skip(1)).all(|(a, b)| a.t <= b.t), "still in order");
+        let into = e.now - e.comp.ch.idx as f64 * CHAPTER; assert!(e.queue.iter().all(|v| v.t >= into - 0.05));
+        // On to the next chapter: it is planned with the host's tune, first phrase and all
+        let left = CHAPTER - into; for _ in 0..((left * 48000.0 / BLOCK as f64) as usize + 4) { e.block(); }
+        assert_eq!(e.comp.ch.theme.iter().map(|t| t.step).collect::<Vec<_>>(), other.iter().map(|t| t.step).collect::<Vec<_>>());
+        e.set_tune(None); assert_eq!(e.comp.ch.theme.iter().map(|t| t.step).collect::<Vec<_>>(), theme(&e.comp.sense).iter().map(|t| t.step).collect::<Vec<_>>());
+    }
+}

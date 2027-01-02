@@ -5,3 +5,4 @@ pub mod mate;
 pub mod math;
 pub mod mountain;
 pub mod ride;
+pub mod tunes;

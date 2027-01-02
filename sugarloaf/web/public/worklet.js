@@ -7,6 +7,7 @@ class NowProcessor extends AudioWorkletProcessor {
       const x = this.x, n = this.n;
       if (m.world) new Float64Array(x.memory.buffer, x.now_world(n), p.fields).set(m.world);
       if (m.type === 'ride') new Float32Array(x.memory.buffer, x.drive_want(this.d), m.v.length).set(m.v);
+      if (m.type === 'area') x.drive_area(this.d, n, m.k, m.r ?? 1);
       if (m.type === 'hit') x.drive_event(this.d, n, m.k, m.a || 0, m.b || 0, m.c || 0);
       if (m.type === 'start') x.now_start(n, m.unix);
       if (m.type === 'update') x.now_update(n);

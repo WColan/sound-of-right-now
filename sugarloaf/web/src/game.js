@@ -47,6 +47,7 @@ import { Together } from './together.js';
 import { Watch, corner } from './moments.js';
 import { Album } from './album.js';
 import { Film } from './film.js';
+import { AREAS, Tuning, areaOf, rateOf, trailKeys, tuneKey } from './tunes.js';
 import { Compass, MiniMap, RANGES, bearing } from './guide.js';
 
 const $ = i => document.getElementById(i), body = document.body, params = new URLSearchParams(location.search), clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), ease = (dt, t) => 1 - Math.exp(-dt / t);
@@ -120,8 +121,14 @@ function swap(k) { kit = k; G?.kit(k); if (S) S.kit = k; chose(); }
 function aimAt(i) { face = i; chose(); dirty = true; load(); }
 const move = by => aimAt(order[(order.indexOf(face) + by + order.length) % order.length]);
 function load() {
-  life?.reset(); together?.reset(); watch.reset(); day = today(); info = G.open(here.world, day, face); info.of = here.world; snow(); if (state) light(state, 1); plan(); ground.reset(); trees.reset(info.drop / info.len); built.build(info); scenery.build(info, day, things(G), posts()); resort.open(day); wild.clear(); traffic.clear(); busy.eve = null; shade(); notes.lay(G.notes(info), G, info.tones); heavens(); show.on ? show.stage() : attract(); picks(); line();
+  life?.reset(); together?.reset(); watch.reset(); day = today(); info = G.open(here.world, day, face); info.of = here.world; snow(); if (state) light(state, 1); plan(); ground.reset(); trees.reset(info.drop / info.len); built.build(info); scenery.build(info, day, things(G), posts()); resort.open(day); wild.clear(); traffic.clear(); busy.eve = null; shade(); notes.lay(laid = G.notes(info), G, info.tones); tuned(tuning().set(tuning.t.keys[face] ?? tuneKey(0))); heavens(); show.on ? show.stage() : attract(); picks(); line();
 }
+/** Which tune is heard, an area's coloured by a trail's rating (see tunes.js): the lights laid out, and what follows the rider */
+let laid = null; const tuning = () => tuning.t ??= new Tuning(trailKeys(trails));
+function hear(dt) { const b = life.busy; tuned(tuning().step(dt, b?.kind === 'lift' ? b.L?.name : null, S.trail, S.out)); }
+/** Catching a light of another area's tune is arriving in it */
+function caught(k) { const lane = laid?.[k * 7 + 6]; if (lane === undefined) return; const a = tuning().keys; tuned(tuning.t.set((lane ? a[lane - 1] : a[face]) ?? tuneKey(0))); }
+function tuned(k) { if (k === null || k === undefined) return; sound.area(areaOf(k), rateOf(k)); if (params.has('tunes')) call(AREAS[areaOf(k)].name, tuning.t.lift ? 'Tune' : `Tune, ${RATES[RATE[rateOf(k)]]}`, true, 2500); }
 /** Everything besides trees with a shadow */
 function shade() { trees.also = [...scenery.shadows, ...lifts.shadows, ...finds.shadows, ...village.shadows]; shade.n = village.shadows.length; }
 async function settle() { ready = false; if (!await here.go({ ...HOME })) return false; load(); ready = true; return true; }
@@ -234,7 +241,7 @@ $('trail').onclick = () => { $('trail').blur(); chart.open(); };
 const plus = n => mode === 'free' ? '' : ` +${n}`;
 function happen([what, a, b, c, d, e, f, g, h]) {
   const mine = phase === 'ride'; if (what === 'land') { spray.burst(S, a, now); jolt = Math.max(jolt, a); } if (what === 'crash') { spray.burst(S, 1, now); jolt = 1.3; life.crash = now; } if (what === 'brush') { if (S.snow > .3 && e < 2) spray.shed(a, b, c, d, S.snow, now); if (mine) sound.hit(15, clamp(f / 25)); } if (!mine) { if (what === 'note') notes.take(a); if (phase === 'door') { if (what === 'land') sound.hit(2, a); if (what === 'crash') sound.hit(4); } if (show.on) show.hear(what, a, b, c, d, f, g, h); return; }
-  if (what === 'note') { sound.hit(0, b, c, d); notes.take(a); input.rumble(0, .25, 40); }
+  if (what === 'note') { caught(a); sound.hit(0, b, c, d); notes.take(a); input.rumble(0, .25, 40); }
   if (what === 'jump') sound.hit(1, a); if (what === 'land') { sound.hit(2, a, c, +(Math.abs(d) < .11)); input.rumble(a, a * .6, 90 + 120 * a); }
   if (what === 'trick') { const name = trickName(a, b, c, d); if (!run.top || g * h > run.top.v) run.top = { name, v: g * h }; life.trick = [name, now]; if (g * h > (outing.best || 0)) { outing.best = g * h; outing.trick = name; } if (Math.abs(b) >= 1) together.flip(); call(name, mode === 'free' ? (f ? 'On the beat' : '') : `+${count(g)}${h > 1 ? ` × ${h}` : ''}${f ? ', on the beat' : ''}${e < .5 ? ', rough landing' : ''}`); sound.hit(3, g, h, f); }
   if (what === 'smash') { const o = life.broke(a); if (o) { sound.hit(15, .9); input.rumble(.4, .4, 80); call(`${G.snow(o.x, o.z) > .5 ? 'Snowman' : 'Hay bale'}${plus(b)}`, '', true); } }
@@ -383,7 +390,7 @@ function tick(ms, draw = true) {
   const raw = ms - (last || ms), dt = clamp(raw / 1000, 0, .05); last = ms; input.playing = (phase === 'ride' || phase === 'count') && !paused && !map?.on; const quiet = ready && S && calm(); input.walk = ready && S && phase === 'ride' && (S.foot > .5 || !!life.busy); input.stay = !!quiet; input.near = ready && phase === 'ride' && !input.walk ? life?.target?.length || 0 : 0; input.air = !!S?.air; input.speed = S?.speed ?? 0; input.eta = S?.eta ?? 9; input.over = phase === 'ride' && (!!run?.over || board.may); const i = input.read(dt); if (!ready || !S) return; if (map.on && input.last === 'Controller') map.point(input.push, dt, input.pull); const t0 = performance.now(); now = ms / 1000 % 3600;
   if (raw > 0 && raw < 1000) { log.t.push(raw); if (log.t.length > 600) log.t.shift(); if (!document.hidden && !map.on) adapt(raw); } size(); U.uT.value = now; spray.material.uniforms.uNow.value = now; spray.material.uniforms.uH.value = gl.domElement.height * 1.0; const b = sound.beat; U.uBeat.value = b === 9 ? .3 : Math.exp(-3.2 * (b < 0 ? b + sound.len : b) / sound.len);
   radio.hush(paused || phase === 'door', dt); if (!paused && !gone) {
-    if (phase === 'count') counting(dt); busy.brake = i.brake; life.hurry(i.boost > .5, dt); lifts.move(dt); life.carry(dt); if (phase === 'ride' && (!params.has('auto') || quiet)) { hands(i, dt); i.beat = b; i.view = way + input.turn; G.input(i); } else if (!show.on) G.auto(); S = G.step(dt); const ev = G.events(); if (phase === 'ride') { run.tape.add(S); if (S.air) run.air += dt; rim.tick(); follow(dt); } ev.forEach(happen);
+    if (phase === 'count') counting(dt); busy.brake = i.brake; life.hurry(i.boost > .5, dt); lifts.move(dt); life.carry(dt); if (phase === 'ride' && (!params.has('auto') || quiet)) { hands(i, dt); i.beat = b; i.view = way + input.turn; G.input(i); } else if (!show.on) G.auto(); S = G.step(dt); const ev = G.events(); if (phase === 'ride') { run.tape.add(S); if (S.air) run.air += dt; rim.tick(); follow(dt); hear(dt); } ev.forEach(happen);
     if (phase === 'door' && S.finished && !show.on) attract(); show.tick(dt); look(dt); me.pose(S, dt, true); notes.lean(S); track.add(S, now); spray.from(S, dt, now);
     const others = []; for (let k = 0; k < field.n; k++) { const r = G.rival(k); others.push(Object.assign(r, { id: k + 1 })); rivals[k].pose(r, dt); if (Math.hypot(r.x - S.x, r.z - S.z) < 60) spray.from(r, dt, now, .35); }
     if (run?.ghost && phase === 'ride') { const o = run.ghost.at(S.t); ghost.visible = !!o && !o.over && Math.hypot(o.x - S.x, o.z - S.z) > 1.2; if (o) ghost.pose(o, dt); }

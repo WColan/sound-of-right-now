@@ -6,7 +6,7 @@ use now_core::dsp::instruments::Inst;
 use now_core::dsp::{hz, Noise, OnePole, Svf, BLOCK};
 use now_core::engine::Engine;
 use now_core::rng::Rng;
-use now_core::score::{Ev, Role, CHAPTER};
+use now_core::score::{Ev, Role, Tone, CHAPTER};
 
 /// Told to the sound about thirty times a second
 #[derive(Clone, Copy, Default, Debug)]
@@ -28,6 +28,9 @@ pub struct Drive {
     /// A struck bowl: how long ago, how loud, how high. And a slow clock for the air.
     bowl: Vec<(f32, f32, f32)>, slow: f32, /// Seconds left of a tune the rest makes way for, and how far it has
     song: f32, way: f32,
+    /// The area whose tune is played and the rating (0 green to 3 double black) that colours it, each area's tune, and what the
+    /// engine has been given: the area, the rating, and the place the tunes are for
+    pub area: u8, pub rate: u8, tunes: Vec<Vec<Tone>>, given: (u8, u8, f64, f64),
 }
 
 fn ev(role: Role, inst: Inst, midi: f32, vel: f32, dur: f32, az: f32, el: f32, gain: f32, verb: f32) -> Ev { Ev { t: 0.0, role, inst, midi, vel, dur, atk: 0.02, rel: 0.25, bright: 0.6, glide: 0.0, az, el, size: 0.15, gain, verb, echo: 0.0, players: 1 } }
@@ -35,7 +38,7 @@ fn ev(role: Role, inst: Inst, midi: f32, vel: f32, dur: f32, az: f32, el: f32, g
 impl Drive {
     pub fn new(sr: f32) -> Drive {
         Drive { sr, want: Ride::default(), is: Ride::default(), band: 0.0, step: i64::MIN, soon: vec![], r: Rng::new(11), hp: [Svf::default(); 2], lp: [Svf::default(); 2], cut: 14.0, close: 19000.0, music: -1.0, nz: [Noise::new(77), Noise::new(1234567), Noise::new(991)],
-            wind: [Svf::default(); 2], edge: [Svf::default(); 2], ring: Svf::default(), thump: (0.0, 0.0), hiss: OnePole::default(), enc: [encode_wide(1.1, 0.1, 0.4), encode_wide(-1.1, 0.1, 0.4), encode_wide(0.0, -0.5, 0.3), encode_wide(0.0, -0.3, 0.6)], tone: 0.0, tap: (0.0, 0.0, 900.0, 30.0), tapped: Svf::default(), bowl: vec![], slow: 0.0, song: 0.0, way: 0.0 }
+            wind: [Svf::default(); 2], edge: [Svf::default(); 2], ring: Svf::default(), thump: (0.0, 0.0), hiss: OnePole::default(), enc: [encode_wide(1.1, 0.1, 0.4), encode_wide(-1.1, 0.1, 0.4), encode_wide(0.0, -0.5, 0.3), encode_wide(0.0, -0.3, 0.6)], tone: 0.0, tap: (0.0, 0.0, 900.0, 30.0), tapped: Svf::default(), bowl: vec![], slow: 0.0, song: 0.0, way: 0.0, area: 0, rate: 1, tunes: vec![], given: (0, 1, f64::NAN, f64::NAN) }
     }
     fn later(&mut self, secs: f32, ev: Ev) { if self.soon.len() < 96 { self.soon.push(Soon { wait: (secs.max(0.0) * self.sr) as usize, ev }); } }
     /// Seconds from now to the next sixteenth, or none if one has only just gone by
@@ -102,6 +105,13 @@ impl Drive {
     }
 
     /// One sixteenth of the band
+    /// Give the engine the area's tune, coloured by the rating, when either changes, or the place does. The engine tells it from the next note on,
+    /// and plans every chapter after with it.
+    pub fn give(&mut self, e: &mut Engine) {
+        let s = &e.comp.sense; if e.comp.tune.is_some() && (self.area, self.rate, s.lat, s.lon) == self.given { return; } // a new engine has none
+        if self.tunes.is_empty() || (s.lat, s.lon) != (self.given.2, self.given.3) { self.tunes = crate::tunes::tunes(s); }
+        self.given = (self.area, self.rate, s.lat, s.lon); let t = self.tunes.get(self.area as usize).map(|t| crate::tunes::colour(t, self.rate)); e.set_tune(t);
+    }
     fn sixteenth(&mut self, e: &Engine, k: i64, w: f32) {
         let c = &e.comp.ch; let sub = c.sub as i64; let b = self.band; let pos = k.rem_euclid(sub * c.beats as i64); let (on, beat) = (pos % sub, pos / sub); let half = if sub == 4 { 2 } else { -1 };
         let (now, _, _) = e.harmony(); let st = (c.beat / c.sub as f64) as f32; let w = w + if sub == 4 && on % 2 == 1 { c.swing * st * 2.0 } else { 0.0 }; let j = 0.88 + 0.2 * self.r.f(); let tuned = 26.0 + (c.key + 10).rem_euclid(12) as f32;
@@ -138,7 +148,7 @@ impl Drive {
         let lv = &mut e.level; let to = |x: &mut f32, y: f32| *x = ease(*x, y * mu, 0.4, dt); self.song = (self.song - dt).max(0.0); self.way = ease(self.way, if self.song > 0.0 { 1.0 } else { 0.0 }, 0.7, dt); let aside = 1.0 - 0.72 * self.way; for (k, v) in [(Role::Counter, aside), (Role::Answer, 1.0), (Role::Sky, aside), (Role::Rain, 1.0)] { to(&mut lv[k as usize], v); }
         to(&mut lv[Role::Beat as usize], 1.0); to(&mut lv[Role::Bass as usize], 1.0); let under = 1.0 - 0.45 * self.way; to(&mut lv[Role::Bed as usize], (1.0 - 0.22 * b) * under); to(&mut lv[Role::Ground as usize], (1.0 - 0.45 * b) * under); to(&mut lv[Role::Lead as usize], (1.0 + 0.35 * b + 0.25 * is.boost) * aside); to(&mut lv[Role::Pulse as usize], (1.0 + 0.25 * b) * aside);
         let mut k = 0; while k < self.soon.len() { if self.soon[k].wait < BLOCK { let s = self.soon.swap_remove(k); e.play(s.ev, s.wait); } else { self.soon[k].wait -= BLOCK; k += 1; } }
-        e.block(); self.foley(e, &is);
+        self.give(e); e.block(); self.foley(e, &is);
         e.finish(l, r);
         // In the air the low end falls away; after a fall everything closes in, then opens again.
         let sr = self.sr; let calm = 0.80 + 0.20 * b; self.cut = ease(self.cut, if is.air > 0.02 { 14.0 * 26f32.powf(is.air) } else { 14.0 }, 0.03, dt); self.close = ease(self.close, 19000.0, 1.3, dt);
