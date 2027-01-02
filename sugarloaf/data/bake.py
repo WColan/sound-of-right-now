@@ -5,6 +5,7 @@ import numpy as np, tifffile
 from PIL import Image, ImageDraw
 from scipy.ndimage import gaussian_filter as blur, map_coordinates, median_filter, gaussian_filter1d, uniform_filter, binary_opening, label
 from scipy.spatial import cKDTree
+from areas import areas
 from geo import *
 SRC = sys.argv[1]; HERE = os.path.dirname(os.path.abspath(__file__)); PUBLIC = os.path.join(HERE, "../web/public")
 OSM = json.load(open(os.path.join(SRC, "osm.json")))["elements"]
@@ -41,7 +42,7 @@ raw = []
 for e in OSM:
     if e["type"] != "way" or tag(e, "piste:type") != "downhill": continue
     L = line(e); area = tuple(L[0]) == tuple(L[-1])
-    if area: continue
+    if area: continue   # these go in by themselves, in areas.py
     if at(H, *L[0]) < at(H, *L[-1]) - 2: L = L[::-1]
     length = np.hypot(*np.diff(L, axis=0).T).sum(); groom = tag(e, "piste:grooming", ""); n = name(e)
     raw.append(dict(name=n, rate=RATE.get(tag(e, "piste:difficulty"), 0), groom=groom, glade=tag(e, "gladed") == "yes" or "Glade" in (n or "") or "Can't Dog" in (n or ""), back=groom == "backcountry", pts=L, len=length))
@@ -257,6 +258,7 @@ box = lambda P: (x0 + 30 < P[:, 0].min() and P[:, 0].max() < x0 + 3 * n - 30 and
 peaks = [[tag(e, "name"), round(xz(e["lat"], e["lon"])[0]), round(xz(e["lat"], e["lon"])[1])] for e in OSM if e["type"] == "node" and tag(e, "natural") == "peak" and tag(e, "name")]
 info = dict(lat=LAT0, lon=LON0, core=CORE, mid=MID, far=FAR, summit=round(float(H.max()), 1), base=round(min(float(at(H, *l["a"])) for l in lifts), 1), lifts=lifts, peaks=peaks, buildings=[h for h in (house(e) for e in houses if box(line(e))) if h],
     trails=[dict(name=t["name"], rate=t["rate"], bumps=int(t["groom"] == "mogul" or t in bumps), glade=int(t["glade"]), back=int(t["back"]), park=PARKS.get(t["name"], 0), len=round(float(t["len"])), drop=round(float(at(H, *t["pts"][0]) - at(H, *t["pts"][-1]))), run=dict(via=t["run"]["via"], up=t["run"]["up"][1], down=t["run"]["down"][1], len=round((len(t["run"]["pts"]) - 1) * STEP), drop=round(float(at(H, *t["run"]["pts"][0]) - at(H, *t["run"]["pts"][-1]))))) for t in raw])
+info["areas"] = areas(OSM)
 json.dump(info, open(os.path.join(PUBLIC, "mountain.json"), "w"), separators=(",", ":"), ensure_ascii=False); print("mountain.json", os.path.getsize(os.path.join(PUBLIC, "mountain.json")) // 1024, "KB;", len(raw), "trails", len(lifts), "lifts", len(info["buildings"]), "buildings", sum(t["seen"] for t in raw), "measured")
 if len(sys.argv) > 2:   # pictures to check by eye
     D = sys.argv[2]; os.makedirs(D, exist_ok=True); g = np.gradient(S, 3); sh = np.clip((1 + .8 * g[1] + .8 * g[0]) / np.sqrt(1 + g[0] ** 2 + g[1] ** 2), .2, 1.4); w = down(wood)[..., None]; f = down(fir)[..., None]; c = np.array([250, 252, 255]) * (1 - w) + w * (np.array([120, 100, 90]) * (1 - f) + np.array([40, 75, 55]) * f)

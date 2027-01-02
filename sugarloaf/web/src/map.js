@@ -1,4 +1,5 @@
 // The trail map: the measured mountain seen from the north, as skiers see it from the base, with every trail and lift on it.
+import { Areas, inside, middle, round } from './areas.js';
 import { RATE } from './core.js';
 import { Lens, SHOW, between, plain, shows } from './lens.js';
 import { mark } from './signs.js';
@@ -7,11 +8,13 @@ const $ = i => document.getElementById(i), INK = ['#2fc46b', '#4aa0ff', '#0b0d12
 const WEST = -1960, EAST = 2540, NORTH = -4150, SOUTH = 330, AWAY = .52, TALL = .92, LOW = 480;
 /** Lifts are chosen by this much more than their place in the list */
 export const LIFT = 1000;
+/** And areas by this much */
+export const AREA = 2000;
 /** What a lift is */
 export const sort = l => ({ chair: `${l.seats}-seat chair`, tbar: 'T-bar', carpet: 'Carpet' })[l.kind];
 export const RATES = { green: 'Easier', blue: 'More difficult', black: 'Most difficult', double: 'Extremely difficult' };
 
-const CHOSEN = '#ff7a1a', ROPE = '#c01f2e', TICK = '#0f7a3c', still = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
+const CHOSEN = '#ff7a1a', OPEN = '#6b3fd4', ROPE = '#c01f2e', TICK = '#0f7a3c', still = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
 const el = (tag, text, cls) => { const e = document.createElement(tag); if (text) e.textContent = text; if (cls) e.className = cls; return e; };
 /** A trail's difficulty, as on its signs */
 const badge = rate => { const c = document.createElement('canvas'); c.width = rate === 3 ? 76 : 44; c.height = 48; c.className = 'mark'; c.style.aspectRatio = `${c.width}/48`; const g = c.getContext('2d'); g.lineWidth = 3; mark(g, rate, c.width / 2, 24, 18, '#fff'); return c; };
@@ -24,18 +27,22 @@ export class TrailMap {
     this.high = Math.round((SOUTH - NORTH) * AWAY + (1310 - LOW) * TALL) + 90; this.wide = EAST - WEST; this.lens = new Lens(this.wide, this.high, 72);
     this.lines = trails.map((t, i) => { const n = Math.max(2, Math.ceil(t.len / 14)), p = []; for (let k = 0; k <= n; k++) { const q = core.spot(i + 1, Math.min(t.len - .5, t.len * k / n)); p.push(this.spot(q.x, h(q.x, q.z), q.z)); } return p; });
     this.ropes = lifts.map(l => { const n = 24, p = []; for (let k = 0; k <= n; k++) { const x = l.a[0] + (l.b[0] - l.a[0]) * k / n, z = l.a[1] + (l.b[1] - l.a[1]) * k / n; p.push(this.spot(x, h(x, z) + (k % n ? 8 : 0), z)); } return p; });
+    this.areas = new Areas(core.map.areas).list; this.rims = this.areas.map(a => { const p = round(a.p).map(([x, z]) => this.spot(x, h(x, z), z)); return [...p, p[0]]; }); this.mids = this.rims.map(p => middle(p));
     const trace = p => { const o = new Path2D(); p.forEach(([x, y], i) => i ? o.lineTo(x, y) : o.moveTo(x, y)); return o; }, long = p => p.reduce((a, q, i) => i ? a + Math.hypot(q[0] - p[i - 1][0], q[1] - p[i - 1][1]) : 0, 0);
-    this.drawn = [this.lines, this.ropes].map(a => a.map(trace)); this.longs = [this.lines, this.ropes].map(a => a.map(long)); this.order = trails.map((t, i) => i).filter(i => trails[i].name).sort((a, b) => trails[b].len - trails[a].len);
+    this.drawn = [this.lines, this.ropes, this.rims].map(a => a.map(trace)); this.longs = [this.lines, this.ropes].map(a => a.map(long)); this.order = trails.map((t, i) => i).filter(i => trails[i].name).sort((a, b) => trails[b].len - trails[a].len);
     this.hand(); this.controls();
   }
   /** Where a point is on the map, in metres from its top left */
   spot(x, y, z) { return [EAST - x, this.high - ((z - NORTH) * AWAY + (y - LOW) * TALL)]; }
   get on() { return !$('map').hidden; }
-  get lift() { return this.at >= LIFT; }
-  path(i) { return i >= LIFT ? this.ropes[i - LIFT] : this.lines[i]; }
-  been(i) { const n = this.core.map.trails[i]?.name; return !!n && this.ridden(n) !== undefined; }
-  /** Whether a trail or a lift is among those asked for. Lifts always are. */
-  shown(i) { return i >= LIFT || shows(this.showing, this.been(i)); }
+  get lift() { return this.at >= LIFT && this.at < AREA; }
+  get area() { return this.areas[this.at - AREA]; }
+  path(i) { return [this.lines, this.ropes, this.rims][Math.floor(i / LIFT)][i % LIFT]; }
+  /** The trail, lift or area it stands for */
+  thing(i) { return [this.core.map.trails, this.core.map.lifts, this.areas][Math.floor(i / LIFT)]?.[i % LIFT]; }
+  been(i) { const n = (i < LIFT || i >= AREA) && this.thing(i)?.name; return !!n && this.ridden(n) !== undefined; }
+  /** Whether a trail, a lift or an area is among those asked for. Lifts always are. */
+  shown(i) { return i >= LIFT && i < AREA || shows(this.showing, this.been(i)); }
 
   // ---- Opening, choosing and moving about
   /** `me`: where the player is, if they are out there */
@@ -82,20 +89,20 @@ export class TrailMap {
     // The lines on these buttons are what the lines on the map mean
     $('map-show').replaceChildren(...SHOW.map((s, n) => { const b = el('button'); if (n) b.append(el('i', '', n === 1 ? 'open' : 'been')); b.append(s, el('small')); b.onclick = () => this.show(n); return b; }));
     const seen = new Set(), row = (i, name, kids, more) => { const b = el('button'), t = el('span'), d = el('em'); t.append(el('b', name), el('small', more)); b.append(...kids, t, d); b.onclick = () => this.pick(i); return { i, b, d, key: plain(name) }; };
-    this.rows = [...this.order.filter(i => !seen.has(trails[i].name) && seen.add(trails[i].name)).sort((a, b) => trails[a].name.localeCompare(trails[b].name)).map(i => row(i, trails[i].name, [badge(trails[i].rate)], `${RATES[RATE[trails[i].rate]]}, ${Math.round(trails[i].len).toLocaleString()} m`)), ...lifts.map((l, i) => row(LIFT + i, l.name, [el('i', '', 'rope')], sort(l)))];
+    this.rows = [...this.order.filter(i => !seen.has(trails[i].name) && seen.add(trails[i].name)).sort((a, b) => trails[a].name.localeCompare(trails[b].name)).map(i => row(i, trails[i].name, [badge(trails[i].rate)], `${RATES[RATE[trails[i].rate]]}, ${Math.round(trails[i].len).toLocaleString()} m`)), ...lifts.map((l, i) => row(LIFT + i, l.name, [el('i', '', 'rope')], sort(l))), ...this.areas.map((a, i) => row(AREA + i, a.name, [el('i', '', 'area')], `${RATES[RATE[a.rate]]}, ${acres(a)}`))];
     $('map-rows').replaceChildren(...this.rows.map(r => r.b), this.none = el('p', 'None')); $('map-search').oninput = () => this.sift(); $('map-search').onkeydown = e => { if (e.key === 'Escape') { e.preventDefault(); this.up(); } if (e.key === 'Enter') { const r = this.rows.find(r => !r.b.hidden); if (r) { e.preventDefault(); this.pick(r.i); } } };
   }
   /** From the list: chosen, and brought into view */
   pick(i) { const narrow = this.lens.w < 700, side = narrow ? 40 : $('map-list').offsetWidth + 50; if (narrow) this.find(false); this.choose(i); this.fly(this.lens.frame(this.path(i), [side, 90, 80, 50])); if (narrow) $('map-go').focus({ focusVisible: false }); }
-  sift() { const q = plain($('map-search').value); let any = false; for (const r of this.rows) { const on = r.key.includes(q) && (r.i < LIFT ? this.shown(r.i) : !this.showing); r.b.hidden = !on; any ||= on; } this.none.hidden = any; }
+  sift() { const q = plain($('map-search').value); let any = false; for (const r of this.rows) { const on = r.key.includes(q) && (r.i < LIFT || r.i >= AREA ? this.shown(r.i) : !this.showing); r.b.hidden = !on; any ||= on; } this.none.hidden = any; }
   /** What has been ridden, where it is said in words */
   refresh() {
     const names = this.rows.filter(r => r.i < LIFT), n = names.filter(r => this.been(r.i)).length, many = [names.length, names.length - n, n]; [...$('map-show').children].forEach((b, i) => { b.setAttribute('aria-pressed', i === this.showing); b.lastChild.textContent = many[i]; });
-    for (const r of names) { const been = this.been(r.i); r.d.textContent = been ? '✓' : ''; r.d.title = been ? 'Ridden' : ''; r.b.setAttribute('aria-label', `${r.b.querySelector('b').textContent}, ${been ? 'ridden' : 'not ridden'}`); } this.sift(); $('map-count').textContent = this.tally();
+    for (const r of this.rows) if (r.i < LIFT || r.i >= AREA) { const been = this.been(r.i); r.d.textContent = been ? '✓' : ''; r.d.title = been ? 'Ridden' : ''; r.b.setAttribute('aria-label', `${r.b.querySelector('b').textContent}, ${been ? 'ridden' : 'not ridden'}`); } this.sift(); $('map-count').textContent = this.tally();
   }
   /** The chosen one, in words */
   say() {
-    const { trails, lifts } = this.core.map, l = this.lift && lifts[this.at - LIFT], t = trails[this.at], been = !l && this.been(this.at), e = $('map-been'); $('map-name').replaceChildren(...l ? [l.name] : [badge(t.rate), t.name || 'Unnamed trail']); $('map-more').textContent = l ? [sort(l), `${Math.round(l.length).toLocaleString()} m, ↑ ${l.rise} m`, `${l.minutes} min`].join(' · ') : about(this.core.map, this.at); e.hidden = !!l || !t.name; e.classList.toggle('yes', been); e.textContent = been ? `✓ Ridden ${date(this.ridden(t.name))}` : 'Not ridden'; $('map-go').textContent = l ? 'Board' : 'Ride';
+    const { trails, lifts } = this.core.map, l = this.lift && lifts[this.at - LIFT], t = this.thing(this.at), area = this.area, been = !l && this.been(this.at), e = $('map-been'); $('map-name').replaceChildren(...l ? [l.name] : [badge(t.rate), t.name || 'Unnamed trail']); $('map-more').textContent = l ? [sort(l), `${Math.round(l.length).toLocaleString()} m, ↑ ${l.rise} m`, `${l.minutes} min`].join(' · ') : area ? `${RATES[RATE[t.rate]]} · ${acres(t)} · woods to ride on and off the trails` : about(this.core.map, this.at); e.hidden = !!l || !t.name; e.classList.toggle('yes', been); e.textContent = been ? `✓ Ridden ${date(this.ridden(t.name))}` : 'Not ridden'; $('map-go').textContent = l ? 'Board' : 'Ride';
   }
   /** A controller moves a ring over the map, and whatever is under it is chosen. It starts on what is chosen already. `closer`: -1 to 1, by the triggers. */
   point([x, y], dt, closer = 0) {
@@ -106,7 +113,8 @@ export class TrailMap {
   /** What is at a point of the view: a name, or else the nearest line within `reach` */
   near(X, Y, reach = 14) {
     const { lens } = this, [x, y] = lens.from(X, Y); for (const [i, a, b, w, h] of this.tags) { const [u, v] = lens.to(a, b); if (X >= u && X <= u + w && Y >= v && Y <= v + h) return i; } let best = -1, least = reach / lens.k;
-    const look = (p, i) => { for (let j = 1; j < p.length; j++) { const [a, b] = p[j - 1], dx = p[j][0] - a, dy = p[j][1] - b, t = Math.min(1, Math.max(0, ((x - a) * dx + (y - b) * dy) / (dx * dx + dy * dy || 1))), l = Math.hypot(a + dx * t - x, b + dy * t - y); if (l < least) { least = l; best = i; } } }; this.lines.forEach((p, i) => this.core.map.trails[i].name && this.shown(i) && look(p, i)); this.ropes.forEach((p, i) => look(p, LIFT + i)); return best;
+    const look = (p, i) => { for (let j = 1; j < p.length; j++) { const [a, b] = p[j - 1], dx = p[j][0] - a, dy = p[j][1] - b, t = Math.min(1, Math.max(0, ((x - a) * dx + (y - b) * dy) / (dx * dx + dy * dy || 1))), l = Math.hypot(a + dx * t - x, b + dy * t - y); if (l < least) { least = l; best = i; } } }; this.lines.forEach((p, i) => this.core.map.trails[i].name && this.shown(i) && look(p, i)); this.ropes.forEach((p, i) => look(p, LIFT + i)); if (best >= 0) return best;
+    let size = 1e12; this.areas.forEach((a, i) => { if (a.size < size && this.shown(AREA + i) && inside(this.rims[i], x, y)) { size = a.size; best = AREA + i; } }); return best;
   }
 
   // ---- Drawing
@@ -141,10 +149,10 @@ export class TrailMap {
     const { c, lens, r, core } = this, { k } = lens, { trails, lifts } = core.map, g = c.getContext('2d'), [ox, oy] = lens.to(0, 0), ground = q => g.drawImage(q.c, q.x0, q.y0, q.x1 - q.x0, q.y1 - q.y0);
     g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, c.width, c.height); g.setTransform(r * k, 0, 0, r * k, r * ox, r * oy); g.imageSmoothingQuality = 'high'; ground(this.back); if (this.patch && this.patch.fine < 2.4 && k * r * 3 > 1.2) ground(this.patch);
     // Lines. Full of colour: ridden. White inside: not yet. The colour is always how hard it is.
-    const s = Math.min(2, Math.max(.8, (k / .26) ** .45)) / k, line = (i, ink, w, dash) => { g.setLineDash(dash ? [5 * s, 6.5 * s] : []); g.strokeStyle = ink; g.lineWidth = w * s; g.stroke(this.drawn[+(i >= LIFT)][i % LIFT]); }, trail = i => { const t = trails[i], been = this.been(i), ink = INK[t.rate]; if (!t.name) { g.globalAlpha = .7; line(i, '#fff', 3, t.glade); line(i, ink, 1.2, t.glade); } else if (been) { line(i, '#ffffffe0', 6, t.glade); line(i, ink, 3.8, t.glade); } else { line(i, ink, 4.6, t.glade); line(i, '#fff', 2.2, t.glade); } g.globalAlpha = 1; };
-    g.lineCap = g.lineJoin = 'round'; const rest = []; trails.forEach((t, i) => { if (t.name && this.shown(i) || !this.showing) return rest.push(i); g.globalAlpha = .3; line(i, '#fff', 1.6, t.glade); g.globalAlpha = 1; }); rest.forEach(trail);
+    const s = Math.min(2, Math.max(.8, (k / .26) ** .45)) / k, line = (i, ink, w, dash) => { g.setLineDash(dash ? [5 * s, 6.5 * s] : []); g.strokeStyle = ink; g.lineWidth = w * s; g.stroke(this.drawn[Math.floor(i / LIFT)][i % LIFT]); }, trail = i => { const t = trails[i], been = this.been(i), ink = INK[t.rate]; if (!t.name) { g.globalAlpha = .7; line(i, '#fff', 3, t.glade); line(i, ink, 1.2, t.glade); } else if (been) { line(i, '#ffffffe0', 6, t.glade); line(i, ink, 3.8, t.glade); } else { line(i, ink, 4.6, t.glade); line(i, '#fff', 2.2, t.glade); } g.globalAlpha = 1; };
+    g.lineCap = g.lineJoin = 'round'; this.areas.forEach((a, n) => { const i = AREA + n, mine = i === this.at, been = this.been(i); if (!this.shown(i) && !mine) return; g.globalAlpha = mine || i === this.over ? .34 : been ? .28 : .16; g.fillStyle = OPEN; g.fill(this.drawn[2][n]); g.globalAlpha = 1; line(i, '#ffffffd0', mine ? 7 : 4); line(i, mine ? CHOSEN : OPEN, mine ? 4 : 2, !been && !mine); }); const rest = []; trails.forEach((t, i) => { if (t.name && this.shown(i) || !this.showing) return rest.push(i); g.globalAlpha = .3; line(i, '#fff', 1.6, t.glade); g.globalAlpha = 1; }); rest.forEach(trail);
     lifts.forEach((l, i) => { line(LIFT + i, '#ffffffc0', 4); line(LIFT + i, ROPE, 2); for (const [x, y] of [this.ropes[i][0], this.ropes[i].at(-1)]) { g.fillStyle = ROPE; g.beginPath(); g.arc(x, y, 3.4 * s, 0, 7); g.fill(); } });
-    for (const i of [this.over, this.at]) if (i >= 0) { const mine = i === this.at; line(i, '#fff', 14); line(i, mine ? CHOSEN : '#14161c', 10.5); line(i, i >= LIFT ? ROPE : this.been(i) ? INK[trails[i].rate] : '#fff', 3.6); }
+    for (const i of [this.over, this.at]) if (i >= 0 && i < AREA) { const mine = i === this.at; line(i, '#fff', 14); line(i, mine ? CHOSEN : '#14161c', 10.5); line(i, i >= LIFT ? ROPE : this.been(i) ? INK[trails[i].rate] : '#fff', 3.6); }
     g.setTransform(r, 0, 0, r, 0, 0); g.setLineDash([]); this.label(); for (const t of this.tags) this.tag(g, t); this.place();
   }
   /** Names, where there is room for them: the chosen one first, then lifts, then the longest trails. A line shorter than its name waits until the map is closer. They are laid out over the whole map, so they stay where they are as it is moved. */
@@ -156,11 +164,13 @@ export class TrailMap {
       for (let n = 0; n < times; n++) next: for (const u of [.5, .36, .64, .22, .8, .1]) { const [a, b] = p[Math.floor((p.length - 1) * (n + u) / times)]; for (const [dx, dy] of [[9, -h / 2], [-w - 9, -h / 2], [-w / 2, -h - 8], [-w / 2, 8]]) { const x = a * k + dx, y = b * k + dy; if (!free(x, y, w, h)) continue; taken.push([x, y, w, h]); this.tags.push([i, x / k, y / k, w, h, size, m, been, must]); break next; } }
       if (must && this.tags.length === low) { const [a, b] = p[p.length >> 1], x = Math.min(W - w, a * k + 9), y = Math.max(0, b * k - h / 2); taken.push([x, y, w, h]); this.tags.push([i, x / k, y / k, w, h, size, m, been, must]); }
     };
-    const names = new Set(), name = i => i >= LIFT ? lifts[i - LIFT].name : trails[i].name, once = (i, size, must) => { if (i < 0 || !name(i) || names.has(name(i) + (i >= LIFT))) return; names.add(name(i) + (i >= LIFT)); put(i, size, must); }; once(this.at, 15, true); once(this.over, 15, true); lifts.forEach((l, i) => once(LIFT + i, size)); for (const i of this.order) if (this.shown(i)) once(i, size);
+    // An area's name is over its middle, or as near as there is room
+    const over = (i, size, must) => { const been = this.been(i), w = wide(this.thing(i).name, size, must) + 12 + (been ? size + 2 : 0), h = size + 8, [a, b] = this.mids[i - AREA]; for (const d of [0, 1, -1, 2, -2, 3, -3, 4, -4]) { const x = a * k - w / 2, y = b * k - h / 2 + d * (h + 4); if (!free(x, y, w, h) && !(must && d === -4)) continue; taken.push([x, y, w, h]); this.tags.push([i, x / k, y / k, w, h, size, 0, been, must]); return; } };
+    const names = new Set(), once = (i, size, must) => { const n = i >= 0 && this.thing(i).name, id = n + Math.floor(i / LIFT); if (!n || names.has(id)) return; names.add(id); i >= AREA ? over(i, size + 1, must) : put(i, size, must); }; once(this.at, 15, true); once(this.over, 15, true); lifts.forEach((l, i) => once(LIFT + i, size)); this.areas.forEach((a, i) => this.shown(AREA + i) && once(AREA + i, size)); for (const i of this.order) if (this.shown(i)) once(i, size);
   }
   tag(g, [i, a, b, w, h, size, m, been, must]) {
-    const { lens, core } = this, [x, y] = lens.to(a, b), rope = i >= LIFT, t = rope ? core.map.lifts[i - LIFT] : core.map.trails[i]; if (x > lens.w || y > lens.h || x + w < 0 || y + h < 0) return; g.font = `${must ? 600 : 500} ${size}px ${FONT}`; g.fillStyle = rope ? must ? ROPE : '#a81a28' : must ? '#fff' : '#ffffffdd'; g.beginPath(); g.roundRect(x, y, w, h, 5); g.fill(); if (i === this.at) { g.strokeStyle = CHOSEN; g.lineWidth = 2; g.stroke(); }
-    g.lineWidth = 1; if (!rope) mark(g, t.rate, x + 5 + m / 2 - 1, y + h / 2, size * .38); g.fillStyle = rope ? '#fff' : '#14161c'; g.textBaseline = 'middle'; g.textAlign = 'left'; g.fillText(t.name, x + 5 + m, y + h / 2 + .5); if (been) { g.strokeStyle = TICK; g.lineWidth = 2.4; g.lineCap = g.lineJoin = 'round'; tick(g, x + w - 5 - size * .36, y + h / 2, size * .34); }
+    const { lens } = this, [x, y] = lens.to(a, b), rope = i >= LIFT && i < AREA, area = i >= AREA, t = this.thing(i); if (x > lens.w || y > lens.h || x + w < 0 || y + h < 0) return; g.font = `${must ? 600 : 500} ${size}px ${FONT}`; g.fillStyle = rope ? must ? ROPE : '#a81a28' : area ? OPEN : must ? '#fff' : '#ffffffdd'; g.beginPath(); g.roundRect(x, y, w, h, 5); g.fill(); if (i === this.at) { g.strokeStyle = CHOSEN; g.lineWidth = 2; g.stroke(); }
+    g.lineWidth = 1; if (!rope && !area) mark(g, t.rate, x + 5 + m / 2 - 1, y + h / 2, size * .38); g.fillStyle = rope || area ? '#fff' : '#14161c'; g.textBaseline = 'middle'; g.textAlign = 'left'; g.fillText(t.name, x + 5 + m, y + h / 2 + .5); if (been) { g.strokeStyle = area ? '#fff' : TICK; g.lineWidth = 2.4; g.lineCap = g.lineJoin = 'round'; tick(g, x + w - 5 - size * .36, y + h / 2, size * .34); }
   }
   /** The player and the controller's ring stand over the map, and are moved with it */
   place() {
@@ -169,6 +179,7 @@ export class TrailMap {
     $('map-in').disabled = lens.k >= lens.most * .999; $('map-out').disabled = $('map-all').disabled = lens.k <= lens.whole * 1.001;
   }
 }
+const acres = a => `${Math.round(a.size / 4046.86)} acres`;
 /** A day by its number, such as 31 Dec 2026 */
 export const date = day => new Date(day * 864e5).toLocaleDateString([], { timeZone: 'UTC', day: 'numeric', month: 'short', year: 'numeric' });
 /** The facts about a trail and the run it is part of */

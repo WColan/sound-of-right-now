@@ -22,6 +22,7 @@ npm run dev      # http://localhost:5292
 | Ground | 5.3 × 5.3 km at 3 m, from the summit snowfields to below the village, with Burnt Mountain and Brackett Basin | USGS lidar |
 | Distance | Bigelow Range, Mount Abraham and the valleys | USGS elevation |
 | Trails | 159, with their names, ratings, widths and grooming | OpenStreetMap |
+| Areas | Brackett Basin, Burnt Mountain and Eastern Territory, 283, 248 and 377 acres | OpenStreetMap |
 | Lifts | 15, with their towers, seats and ride times | OpenStreetMap |
 | Buildings | 575 outlines | OpenStreetMap |
 | Woods, cleared snow, rock | Where they are in photographs from the air | USDA NAIP |
@@ -53,7 +54,9 @@ Worked out from the last 72 hours of readings at the summit: snowfall, rain, tem
 
 A run ends near the foot of a lift, or on boarding one. Its trails, vertical, distance, time, top speed, powder, moguls, best trick, falls and new trails are shown once the rider has stopped. Runs under 80 m of vertical are not shown.
 
-`Log`, in the menu, has trails ridden, vertical, runs, days, things found and who you have ridden with. The log is saved with everything else, and two devices are added together.
+`Log`, in the menu, has trails and areas ridden, vertical, runs, days, things found and who you have ridden with. The log is saved with everything else, and two devices are added together.
+
+An area counts as ridden after 150 m of vertical inside it in one run, on its trails or between them. Areas are counted apart from trails. `Ride` starts near the top of one. Off the trails, the name of the area is shown top right.
 
 The trail map goes from the whole mountain to single trails. More names appear as it gets closer, and the ground is painted again as finely as it was measured.
 
@@ -61,6 +64,7 @@ The trail map goes from the whole mountain to single trails. More names appear a
 |---|---|
 | Line full of colour, ✓ by the name | Ridden, in the save slot in use. Choosing it gives the date |
 | Line with a white middle | Not ridden |
+| Violet ground, ✓ by the name | An area. Its edge is dashed until it has been ridden |
 | Dashes | Glade |
 | Pink arrow, `You` | Where you are and which way you face, once out on the mountain |
 | `All`, `Not ridden`, `Ridden` | Which trails stand out, and how many there are of each. The rest are faint and can't be chosen |
@@ -239,7 +243,8 @@ venv/bin/python data/bake.py src look    # Writes the two files, and pictures to
 
 | | |
 |---|---|
-| `data/fetch.py` `bake.py` `geo.py` | Downloads the sources and makes the mountain |
+| `data/fetch.py` `bake.py` `geo.py` `areas.py` | Downloads the sources and makes the mountain. `areas.py <folder>` does the areas alone |
+| `web/src/areas.js` | Areas: being in one, when it counts, where a ride begins |
 | `core/src/mountain.rs` | The measured mountain: height, cover, trails and walls at any point |
 | `core/src/mate.rs` | Those who ride with you |
 | `web/src/people.js`, `chats.js`, `group.js` | Who there is, conversations on the lift, and the group |
