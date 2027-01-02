@@ -117,7 +117,7 @@ function begin() {
 }
 // The controls, beside the first few starts
 const seen = { ride: 0, walk: 0, ...save.get('seen') };
-function tips(kind = 'ride') { const show = seen[kind] < 3; $('tips').classList.toggle('gone', !show); clearTimeout(tips.wait); if (!show) return; list($('tips'), Object.fromEntries(Object.entries((kind === 'ride' ? GUIDE : WALK)[input.last]).filter(([k]) => !/Restart|Pause|view|Look|off/.test(k)))); tips.wait = setTimeout(() => $('tips').classList.add('gone'), 14000); seen[kind]++; save.put('seen', seen); }
+function tips(kind = 'ride') { const show = seen[kind] < 3; $('tips').classList.toggle('gone', !show); clearTimeout(tips.wait); if (!show) return; list($('tips'), Object.fromEntries(Object.entries((kind === 'ride' ? GUIDE : WALK)[input.kind]).filter(([k]) => !/Restart|Pause|view|Look|off/.test(k)))); tips.wait = setTimeout(() => $('tips').classList.add('gone'), 14000); seen[kind]++; save.put('seen', seen); }
 function finish() {
   chose((face + 1) % COUNT); if (mode === 'free') { run.over = true; call(clock(S.t).replace(/\.\d+/, ''), `${(info.len / 1000).toFixed(1)} km, ↓ ${count(info.drop)} m`); return; }
   phase = 'done'; const t = S.t, score = S.score, race = mode === 'race', rows = {}; let medal = '';
@@ -241,7 +241,7 @@ function hands(i, dt) {
 /** Buttons for what can be done right here */
 function chips() {
   const box = $('chips'), on = phase === 'ride' && !paused, c = on ? life.chips(S, run.over) : []; if (on && run.over && !life.busy && !life.scene.on && S.speed < 8) { if (!scenery.lift) c.push({ key: 'R', pad: '⧉', label: 'Back to top', act: () => fade(begin) }); c.push({ key: 'N', pad: 'LB', label: 'Next location', act: next }); }
-  const how = input.last, sign = how + c.map(x => x.key + x.label).join(); if (chips.sign === sign) return; chips.sign = sign; body.classList.toggle('choice', c.length > 0); box.classList.toggle('aloft', life.busy?.kind === 'lift'); box.replaceChildren(...c.map(x => { const b = document.createElement('button'); if (how !== 'Touch') { const k = document.createElement('kbd'); k.textContent = how === 'Controller' ? x.pad : x.key; b.append(k); } b.append(x.label); b.onpointerdown = e => e.stopPropagation(); b.onclick = () => { b.blur(); x.act(); }; return b; }));
+  const how = input.kind, sign = how + c.map(x => x.key + x.label).join(); if (chips.sign === sign) return; chips.sign = sign; body.classList.toggle('choice', c.length > 0); box.classList.toggle('aloft', life.busy?.kind === 'lift'); box.replaceChildren(...c.map(x => { const b = document.createElement('button'); if (how !== 'Touch') { const k = document.createElement('kbd'); k.textContent = how === 'Keyboard' ? x.key : input.mark(x.pad); b.append(k); } b.append(x.label); b.onpointerdown = e => e.stopPropagation(); b.onclick = () => { b.blur(); x.act(); }; return b; }));
 }
 const next = () => fade(() => { face = (face + 1) % COUNT; chose(); load(); begin(); });
 let fading = false, off = false; function fade(f) { if (fading) return false; fading = true; $('veil').classList.add('on'); setTimeout(() => { try { f(); } finally { $('veil').classList.remove('on'); fading = false; } }, params.has('still') ? 0 : 420); return true; }
@@ -370,9 +370,9 @@ async function start(p) {
   opened ??= sound.open(); sound.wake()?.catch(() => {}); let ok = true; try { await opened; } catch (e) { opened = null; ok = false; console.error(e); }
   if (p) await settle(p); if (ok && !sound.node) sound.play(here.world); else if (ok && p) sound.play(here.world); begin(); log.t.length = 0; lock();
 }
-function pause(on = !paused) { if (phase !== 'ride' && phase !== 'count') return; if (!on && dirty) return start(); paused = on; $('stop').hidden = !on; body.classList.toggle('still', on); if (on) { sound.volume(0); pages.home(); picks(); list($('keys'), { ...GUIDE[input.last], ...Object.fromEntries(Object.entries(WALK[input.last]).filter(([k]) => !/Pause|Look/.test(k))) }); $('b-on').focus({ focusVisible: input.last !== 'Touch' }); } else { document.activeElement?.blur?.(); input.clear(); sound.wake()?.catch(() => {}); } }
+function pause(on = !paused) { if (phase !== 'ride' && phase !== 'count') return; if (!on && dirty) return start(); paused = on; $('stop').hidden = !on; body.classList.toggle('still', on); if (on) { sound.volume(0); pages.home(); picks(); list($('keys'), { ...GUIDE[input.kind], ...Object.fromEntries(Object.entries(WALK[input.kind]).filter(([k]) => !/Pause|Look/.test(k))) }); $('b-on').focus({ focusVisible: input.last !== 'Touch' }); } else { document.activeElement?.blur?.(); input.clear(); sound.wake()?.catch(() => {}); } }
 /** The same panel, from the title */
-function menu(on = !menuOpen, same = false) { menuOpen = on; $('stop').hidden = !on; $('door').classList.toggle('under', on); if (on) { if (!same) pages.home(); picks(); list($('keys'), GUIDE[input.last]); pages.focus(same ? null : $('b-on')); } else $('go').focus({ focusVisible: false }); }
+function menu(on = !menuOpen, same = false) { menuOpen = on; $('stop').hidden = !on; $('door').classList.toggle('under', on); if (on) { if (!same) pages.home(); picks(); list($('keys'), GUIDE[input.kind]); pages.focus(same ? null : $('b-on')); } else $('go').focus({ focusVisible: false }); }
 const again = () => { if (phase === 'door' || $('find').open) return; begin(); }, title = () => { sound.wake()?.catch(() => {}); $('stop').hidden = $('done').hidden = true; menuOpen = dirty = false; $('door').classList.remove('under'); mode = 'free'; life.group.clear(); attract(); picks(); };
 async function away(p) { if (!await settle(p) || !opened) return; try { await opened; } catch { opened = null; return; } sound.wake()?.catch(() => {}); sound.play(here.world); }
 /** Taken to another place in the world, and to any of its locations */
